@@ -1,12 +1,14 @@
 import { expect, it } from 'vitest'
 
-import { parseAppearance } from './appearance'
+import { changedAppearance, parseAppearance } from './appearance'
 
 const defaults = parseAppearance(null)
 
 it('keeps what was saved', () => {
-  const saved = { ...defaults, design: 'basalt', theme: 'oled', performance: true }
-  expect(parseAppearance(JSON.stringify(saved))).toEqual(saved)
+  const saved = { ...defaults, design: 'basalt', theme: 'dark', performance: true } as const
+  const changed = changedAppearance(saved)
+  expect(changed).toEqual({ design: 'basalt', theme: 'dark', performance: true })
+  expect(parseAppearance(JSON.stringify(changed))).toEqual(saved)
 })
 
 it('takes the default of anything damaged or unknown', () => {

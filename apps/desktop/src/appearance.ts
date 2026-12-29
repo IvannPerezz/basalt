@@ -17,7 +17,7 @@ export interface Appearance {
 /** Every accepted value. The first one is the default. */
 const choices: { [K in keyof Appearance]: readonly Appearance[K][] } = {
   design: ['glass', 'basalt'],
-  theme: ['dark', 'light', 'oled', 'system'],
+  theme: ['oled', 'dark', 'light', 'system'],
   motion: ['full', 'reduced', 'none'],
   performance: [false, true],
   windowButtons: ['mac', 'windows'],
@@ -42,6 +42,13 @@ export function parseAppearance(saved: string | null): Appearance {
   }
 }
 
+/** Only what is not the default, so a new default reaches whoever did not choose. */
+export function changedAppearance(now: Appearance): Partial<Appearance> {
+  const defaults = parseAppearance(null)
+  const changed = Object.entries(now).filter(([key, value]) => value !== defaults[key as keyof Appearance])
+  return Object.fromEntries(changed)
+}
+
 const KEY = 'appearance'
 
 /** How the app looks. */
@@ -60,7 +67,7 @@ function follow(query: string, key: keyof typeof system): void {
 /** Read before the first paint, so the app never opens with another look. */
 export function startAppearance(): void {
   Object.assign(appearance, parseAppearance(localStorage.getItem(KEY)))
-  watchEffect(() => localStorage.setItem(KEY, JSON.stringify(appearance)))
+  watchEffect(() => localStorage.setItem(KEY, JSON.stringify(changedAppearance(appearance))))
   follow('(prefers-color-scheme: light)', 'light')
   follow('(prefers-reduced-motion: reduce)', 'reducedMotion')
   watchEffect(() => {
