@@ -272,3 +272,26 @@ async fn cached_json_survives_an_outage() {
     // First fetch, one served from disk, one failed refresh.
     assert_eq!(requests(&server).await, 2);
 }
+
+#[tokio::test]
+async fn the_hash_decides_over_a_wrong_size() {
+    let server = server(vec![ResponseTemplate::new(200).set_body_bytes(BODY)]).await;
+    let dir = tempfile::tempdir().unwrap();
+    for (name, size) in [("more", BODY.len() + 1), ("less", BODY.len() - 1)] {
+        let file = Download {
+            path: dir.path().join(name),
+            size: Some(size as u64),
+            ..file(&server.uri(), dir.path())
+        };
+        let unproven = Download {
+            hash: None,
+            path: dir.path().join("unproven"),
+            ..file.clone()
+        };
+        let result = run(&client(1), vec![file], Verify::Hash).await;
+        assert_eq!(result.unwrap().downloaded, 1);
+        assert_eq!(std::fs::read(dir.path().join(name)).unwrap(), BODY);
+        let result = run(&client(1), vec![unproven], Verify::Hash).await;
+        assert!(matches!(result, Err(AppError::Network { .. })));
+    }
+}

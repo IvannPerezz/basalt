@@ -25,6 +25,8 @@ use crate::{
 pub struct Download {
     pub url: String,
     pub path: PathBuf,
+    /// With a hash it is only an estimate: some modpacks announce wrong sizes, and the hash is
+    /// what proves that the file is the right one.
     pub size: Option<u64>,
     /// `None` when the source publishes no digest; such files cannot be verified or resumed.
     pub hash: Option<Hash>,
@@ -45,6 +47,17 @@ pub struct Summary {
     pub downloaded: usize,
     pub bytes: u64,
     pub reused: usize,
+}
+
+impl Download {
+    /// Where a response that never ends is stopped.
+    fn limit(&self) -> Option<u64> {
+        let size = self.size?;
+        Some(match self.hash {
+            Some(_) => size + size / 8 + 65_536,
+            None => size,
+        })
+    }
 }
 
 impl Summary {
@@ -201,7 +214,7 @@ impl Client {
                 }
             };
             size += chunk.len() as u64;
-            if file.size.is_some_and(|expected| size > expected) {
+            if file.limit().is_some_and(|limit| size > limit) {
                 drop(out);
                 fs::remove_file(part).await?;
                 return Err(wrong_size(file, size).into());
@@ -215,20 +228,25 @@ impl Client {
         out.flush().await?;
         drop(out);
 
-        if file.size.is_some_and(|expected| size != expected) {
-            return Err(wrong_size(file, size).into());
-        }
-        if let (Some(hash), Some(hasher)) = (&file.hash, hasher) {
-            let actual = hasher.finish();
-            if !hash.matches(&actual) {
-                fs::remove_file(part).await?;
-                return Err(AppError::HashMismatch {
-                    file: file_name(&file.path),
-                    expected: hash.expected().to_owned(),
-                    actual,
-                }
-                .into());
+        let (Some(hash), Some(hasher)) = (&file.hash, hasher) else {
+            return match file.size {
+                Some(expected) if size != expected => Err(wrong_size(file, size).into()),
+                _ => Ok(size),
+            };
+        };
+        let actual = hasher.finish();
+        if !hash.matches(&actual) {
+            if file.size.is_some_and(|expected| size < expected) {
+                // It was cut, so the next attempt continues from here.
+                return Err(wrong_size(file, size).into());
             }
+            fs::remove_file(part).await?;
+            return Err(AppError::HashMismatch {
+                file: file_name(&file.path),
+                expected: hash.expected().to_owned(),
+                actual,
+            }
+            .into());
         }
         Ok(size)
     }
