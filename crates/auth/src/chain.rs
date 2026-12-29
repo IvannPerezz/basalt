@@ -5,6 +5,7 @@ use basalt_core::{
     secret::Secret,
 };
 use basalt_net::Reply;
+use reqwest::multipart::{Form, Part};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -22,6 +23,7 @@ pub(crate) struct Profile {
     pub id: Uuid,
     pub name: String,
     pub skin: Option<Skin>,
+    pub capes: Vec<ProfileCape>,
 }
 
 /// Skin a player is wearing.
@@ -40,6 +42,15 @@ pub enum SkinVariant {
     Classic,
     #[serde(alias = "SLIM")]
     Slim,
+}
+
+impl SkinVariant {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Classic => "classic",
+            Self::Slim => "slim",
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -83,6 +94,45 @@ struct ProfileAnswer {
     name: String,
     #[serde(default)]
     skins: Vec<ProfileSkin>,
+    #[serde(default)]
+    capes: Vec<ProfileCape>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ProfileCape {
+    pub id: Uuid,
+    state: String,
+    pub url: String,
+    #[serde(default)]
+    pub alias: String,
+}
+
+impl ProfileCape {
+    pub fn active(&self) -> bool {
+        self.state == "ACTIVE"
+    }
+}
+
+/// What a player can change of its looks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LookChange {
+    /// A PNG and its arms.
+    Skin(Vec<u8>, SkinVariant),
+    /// The skin that Minecraft gives to everybody.
+    DefaultSkin,
+    Cape(Option<Uuid>),
+}
+
+impl From<ProfileAnswer> for Profile {
+    fn from(answer: ProfileAnswer) -> Self {
+        let active = answer.skins.into_iter().find(|s| s.state == "ACTIVE");
+        Self {
+            id: answer.id,
+            name: answer.name,
+            skin: active.map(|s| s.skin),
+            capes: answer.capes,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -168,16 +218,43 @@ impl AuthClient {
             }
             .into());
         }
-        let profile: ProfileAnswer = success(&reply, "Minecraft profile")?;
-        Ok(Profile {
-            id: profile.id,
-            name: profile.name,
-            skin: profile
-                .skins
-                .into_iter()
-                .find(|s| s.state == "ACTIVE")
-                .map(|s| s.skin),
-        })
+        Ok(success::<ProfileAnswer>(&reply, "Minecraft profile")?.into())
+    }
+
+    /// Changes the skin or the cape. The answer is the new profile.
+    pub(crate) async fn change_look(
+        &self,
+        token: &Secret,
+        change: &LookChange,
+        cancel: &CancellationToken,
+    ) -> Result<Profile, AppError> {
+        let at = |path: &str| format!("{}/minecraft/profile/{path}", self.endpoints.minecraft);
+        // Never repeated: too many requests here can suspend the account.
+        let reply = self
+            .net
+            .call_once(cancel, |http| {
+                let request = match change {
+                    LookChange::Skin(png, variant) => {
+                        let file = Part::bytes(png.clone()).file_name("skin.png");
+                        let mut form = Form::new().text("variant", variant.name());
+                        if let Ok(file) = file.mime_str("image/png") {
+                            form = form.part("file", file);
+                        }
+                        http.post(at("skins")).multipart(form)
+                    }
+                    LookChange::DefaultSkin => http.delete(at("skins/active")),
+                    LookChange::Cape(Some(id)) => {
+                        http.put(at("capes/active")).json(&json!({ "capeId": id }))
+                    }
+                    LookChange::Cape(None) => http.delete(at("capes/active")),
+                };
+                request.bearer_auth(token.expose())
+            })
+            .await?;
+        if reply.status == 400 {
+            return Err(AppError::InvalidInput("Minecraft refused the look".into()));
+        }
+        Ok(success::<ProfileAnswer>(&reply, "Minecraft profile")?.into())
     }
 
     async fn post(

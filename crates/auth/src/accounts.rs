@@ -7,12 +7,13 @@ use std::{
 };
 
 use basalt_core::{error::AppError, paths::DataDirs, secret::Secret};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::{
-    AuthClient, KeyStore, MicrosoftTokens, Skin,
+    AuthClient, KeyStore, LookChange, MicrosoftTokens, Skin, SkinVariant,
     chain::Profile,
     skin,
     store::{Store, Tokens},
@@ -31,6 +32,26 @@ pub struct Account {
     /// Last time the services confirmed the account, as Unix time in seconds.
     pub verified_at: u64,
     pub active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Cape {
+    pub id: Uuid,
+    pub name: String,
+    pub active: bool,
+    /// `data:` address of its texture.
+    pub texture: Option<String>,
+}
+
+/// How a player looks, and what it could wear.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Look {
+    /// `data:` address of the skin, always 64×64.
+    pub skin: Option<String>,
+    pub variant: SkinVariant,
+    pub capes: Vec<Cape>,
 }
 
 /// Identity to start the game with.
@@ -126,7 +147,7 @@ impl AccountManager {
             minecraft: minecraft.token,
             minecraft_expires: now() + minecraft.expires_in,
         };
-        let account = verified(profile, true);
+        let account = verified(&profile, true);
         let _guard = self.lock(account.id).await;
         self.store.add(&account, &tokens)?;
         Ok(account)
@@ -198,7 +219,7 @@ impl AccountManager {
         tokens.minecraft = minecraft.token.clone();
         tokens.minecraft_expires = now() + minecraft.expires_in;
         self.store.set_tokens(account.id, &tokens)?;
-        let account = verified(profile, account.active);
+        let account = verified(&profile, account.active);
         self.store.update(&account)?;
         Ok((account, minecraft.token))
     }
@@ -215,10 +236,66 @@ impl AccountManager {
         let session = self.session(id, cancel).await?;
         if !session.offline {
             let profile = self.auth.profile(&session.access_token, cancel).await?;
-            let account = self.store.get(id)?;
-            self.store.update(&verified(profile, account.active))?;
+            self.save_profile(id, &profile)?;
         }
         self.store.get(id)
+    }
+
+    fn save_profile(&self, id: Uuid, profile: &Profile) -> Result<(), AppError> {
+        let account = self.store.get(id)?;
+        self.store.update(&verified(profile, account.active))
+    }
+
+    /// Reads how an account looks now, or changes it first.
+    ///
+    /// # Errors
+    /// Network errors, a skin or cape that the services refuse, or any reason why the account can no
+    /// longer play.
+    pub async fn look(
+        &self,
+        id: Uuid,
+        change: Option<LookChange>,
+        cancel: &CancellationToken,
+    ) -> Result<Look, AppError> {
+        let session = self.session(id, cancel).await?;
+        if session.offline {
+            return Err(AppError::Network {
+                message: "the services could not be reached".into(),
+                retryable: true,
+            });
+        }
+        let token = &session.access_token;
+        let profile = match change {
+            Some(change) => self.auth.change_look(token, &change, cancel).await?,
+            None => self.auth.profile(token, cancel).await?,
+        };
+        if profile.id != id {
+            return Err(AppError::InvalidData(
+                "the services returned another player".into(),
+            ));
+        }
+        self.save_profile(id, &profile)?;
+        let mut look = Look {
+            skin: None,
+            variant: SkinVariant::Classic,
+            capes: Vec::new(),
+        };
+        if let Some(skin) = &profile.skin {
+            look.variant = skin.variant;
+            let file = self.auth.texture(&skin.url, &self.dirs, cancel).await?;
+            look.skin = Some(data_url(&skin::read_skin(&file)?.png));
+        }
+        for cape in &profile.capes {
+            // One that cannot be drawn can still be chosen by its name.
+            let file = self.auth.texture(&cape.url, &self.dirs, cancel).await;
+            look.capes.push(Cape {
+                id: cape.id,
+                name: cape.alias.clone(),
+                active: cape.active(),
+                texture: file.ok().map(|png| data_url(&png)),
+            });
+        }
+        Ok(look)
     }
 
     /// Face of an account as an 8×8 PNG, or a neutral one if its skin cannot be read.
@@ -226,7 +303,8 @@ impl AccountManager {
         let Some(skin) = &account.skin else {
             return skin::default_face();
         };
-        match self.auth.skin_face(skin, &self.dirs, cancel).await {
+        let file = self.auth.texture(&skin.url, &self.dirs, cancel).await;
+        match file.and_then(|file| skin::face_from_skin(&file)) {
             Ok(face) => face,
             Err(error) => {
                 tracing::warn!(%error, "using the neutral face");
@@ -247,11 +325,15 @@ impl AccountManager {
     }
 }
 
-fn verified(profile: Profile, active: bool) -> Account {
+fn data_url(png: &[u8]) -> String {
+    format!("data:image/png;base64,{}", STANDARD.encode(png))
+}
+
+fn verified(profile: &Profile, active: bool) -> Account {
     Account {
         id: profile.id,
-        name: profile.name,
-        skin: profile.skin,
+        name: profile.name.clone(),
+        skin: profile.skin.clone(),
         verified_at: now(),
         active,
     }

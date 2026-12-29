@@ -5,7 +5,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use basalt_auth::{Account, DeviceLogin, MicrosoftTokens};
+use basalt_auth::{Account, DeviceLogin, Look, MicrosoftTokens, SkinVariant};
 use basalt_content::{Category, Project, SearchPage, SearchQuery, Source, Version};
 use basalt_core::{
     error::{AppError, IpcError},
@@ -16,9 +16,9 @@ use basalt_core::{
 use basalt_launcher::{
     Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices, ExportRequest,
     FileEntry, GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher,
-    LoaderVersionId, LogFile, LogKind, ManualFile, NewInstance, OtherInstances, PackPlan,
-    PackSource, PlayTarget, ProjectRef, Screenshot, Server, ServerPlace, ServerStatus, Settings,
-    StorageUse, TextFile, Update, Worlds, total_memory_mb,
+    LoaderVersionId, LogFile, LogKind, ManualFile, NewInstance, NewLook, OtherInstances, PackPlan,
+    PackSource, PlayTarget, ProjectRef, SavedSkin, Screenshot, Server, ServerPlace, ServerStatus,
+    Settings, SkinFile, StorageUse, TextFile, Update, Worlds, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -620,6 +620,7 @@ pub enum Choice {
     Pack,
     Content,
     Folder,
+    Skin,
 }
 
 async fn ask(open: impl FnOnce(Box<dyn FnOnce(Vec<FilePath>) + Send>)) -> Result<Vec<PathBuf>> {
@@ -644,6 +645,10 @@ pub async fn choose(window: WebviewWindow, choice: Choice) -> Result<Vec<PathBuf
         Choice::Content => {
             let dialog = dialog.add_filter("Mods, packs", &["jar", "zip"]);
             ask(|answer| dialog.pick_files(move |paths| answer(paths.unwrap_or_default()))).await
+        }
+        Choice::Skin => {
+            let dialog = dialog.add_filter("Skin", &["png"]);
+            ask(|answer| dialog.pick_file(move |path| answer(path.into_iter().collect()))).await
         }
         Choice::Folder => {
             ask(|answer| dialog.pick_folder(move |path| answer(path.into_iter().collect()))).await
@@ -729,6 +734,53 @@ pub async fn account_face(core: State<'_, Core>, id: Uuid) -> Result<String> {
 pub async fn refresh_account(core: State<'_, Core>, id: Uuid) -> Result<Account> {
     let cancel = CancellationToken::new();
     Ok(core.get()?.accounts().refresh_profile(id, &cancel).await?)
+}
+
+/// Skins that the user keeps.
+#[tauri::command]
+pub async fn skins(core: State<'_, Core>) -> Result<Vec<SavedSkin>> {
+    Ok(core.get()?.skins()?)
+}
+
+/// Looks at a file without keeping it.
+#[tauri::command]
+pub async fn read_skin(core: State<'_, Core>, file: PathBuf) -> Result<SkinFile> {
+    Ok(core.get()?.read_skin(file).await?)
+}
+
+#[tauri::command]
+pub async fn add_skin(
+    core: State<'_, Core>,
+    name: String,
+    variant: SkinVariant,
+    texture: String,
+) -> Result<Vec<SavedSkin>> {
+    Ok(core.get()?.add_skin(&name, variant, &texture)?)
+}
+
+#[tauri::command]
+pub async fn edit_skin(
+    core: State<'_, Core>,
+    id: u32,
+    name: String,
+    variant: SkinVariant,
+) -> Result<Vec<SavedSkin>> {
+    Ok(core.get()?.edit_skin(id, &name, variant)?)
+}
+
+#[tauri::command]
+pub async fn remove_skin(core: State<'_, Core>, id: u32) -> Result<Vec<SavedSkin>> {
+    Ok(core.get()?.remove_skin(id)?)
+}
+
+/// Reads how an account looks, or changes it first.
+#[tauri::command]
+pub async fn account_look(
+    core: State<'_, Core>,
+    account: Uuid,
+    change: Option<NewLook>,
+) -> Result<Look> {
+    Ok(core.get()?.account_look(account, change).await?)
 }
 
 #[tauri::command]

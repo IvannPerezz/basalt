@@ -56,6 +56,9 @@ about 10 events per second.
   them, and `downloadByHand` waits for them before installing.
 - `crates/launcher/src/places.rs`: worlds and servers of an instance. `nbt.rs` reads and writes the format of the game,
   keeping what it does not understand, and `ping.rs` asks a server how it is.
+- `crates/launcher/src/skins.rs`: skins that the user keeps, in `launcher.db`, and how an account looks. `auth/src/skin.rs`
+  reads the textures. `apps/desktop/src/skins` has the 3D view, which is our own WebGL: `model.ts` has the shape of the
+  player.
 - `crates/launcher/src/files.rs`: files and screenshots of an instance. `inside` is the only way to a path there: it
   refuses what leaves the game folder, also through links.
 - `crates/packs`: reads and writes `.mrpack` files, reads the ZIP files of CurseForge, and says which hosts their
@@ -168,4 +171,7 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - Backups of worlds go to `backups/`, where the game leaves its own.
 - Plugins are for servers: the core refuses them in an instance.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
+- Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.
+- Skins are drawn again before saving or sending them, so only their pixels stay. The old ones of 64×32 become
+  64×64, with the other arm and leg as a mirror, like in the game.
 - A skin texture is named after the SHA-256 of its file, so it is verified like any download.

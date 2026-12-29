@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera, Compass, House, Library, Plus, Settings } from '@lucide/vue'
+import { Camera, Compass, House, Library, Plus, Settings, Shirt } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -19,6 +19,7 @@ const recent = computed(() => instances.recent.slice(0, 5))
     <SideLink :to="{ name: 'home' }" :label="t('nav.home')"><House /></SideLink>
     <SideLink :to="{ name: 'library' }" :label="t('nav.library')"><Library /></SideLink>
     <SideLink :to="{ name: 'discover' }" :label="t('nav.discover')"><Compass /></SideLink>
+    <SideLink :to="{ name: 'skins' }" :label="t('nav.skins')"><Shirt /></SideLink>
     <SideLink :to="{ name: 'screenshots' }" :label="t('nav.screenshots')"><Camera /></SideLink>
     <hr v-if="recent.length">
     <InstanceMenu v-for="instance in recent" :key="instance.id" v-slot="{ openAt }" :instance>

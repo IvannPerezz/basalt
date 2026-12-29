@@ -66,6 +66,14 @@ const MIGRATIONS: &[&str] = &[
     -- Its files are still arriving. If something interrupts it, there is nothing to keep.
     ALTER TABLE instances ADD COLUMN unfinished INTEGER NOT NULL DEFAULT 0;
 ",
+    "
+    CREATE TABLE skins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        slim INTEGER NOT NULL,
+        texture BLOB NOT NULL
+    ) STRICT;
+",
 ];
 
 const COLUMNS: &str = "id, name, icon, category, game, loader, loader_version, options, installed,
@@ -78,6 +86,13 @@ pub(crate) struct Process {
     pub pid: u32,
     /// Unix time in seconds, as the system reports it.
     pub started: u64,
+}
+
+pub(crate) struct SkinRow {
+    pub id: u32,
+    pub name: String,
+    pub slim: bool,
+    pub texture: Vec<u8>,
 }
 
 pub(crate) struct Store {
@@ -333,6 +348,41 @@ impl Store {
         let all = db.transaction().map_err(database)?;
         replace_content(&all, id, gone, entries)?;
         all.commit().map_err(database)
+    }
+
+    /// The newest is first.
+    pub fn skins(&self) -> Result<Vec<SkinRow>, AppError> {
+        let db = self.db();
+        let mut query = db
+            .prepare("SELECT id, name, slim, texture FROM skins ORDER BY id DESC")
+            .map_err(database)?;
+        let rows = query.query_map([], |row| {
+            Ok(SkinRow {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                slim: row.get(2)?,
+                texture: row.get(3)?,
+            })
+        });
+        rows.and_then(Iterator::collect).map_err(database)
+    }
+
+    pub fn add_skin(&self, name: &str, slim: bool, texture: &[u8]) -> Result<(), AppError> {
+        self.write(
+            "INSERT INTO skins (name, slim, texture) VALUES (?1, ?2, ?3)",
+            params![name, slim, texture],
+        )
+    }
+
+    /// Returns whether it was there.
+    pub fn edit_skin(&self, id: u32, name: &str, slim: bool) -> Result<bool, AppError> {
+        let sql = "UPDATE skins SET name = ?2, slim = ?3 WHERE id = ?1";
+        let changed = self.db().execute(sql, params![id, name, slim]);
+        Ok(changed.map_err(database)? > 0)
+    }
+
+    pub fn remove_skin(&self, id: u32) -> Result<(), AppError> {
+        self.write("DELETE FROM skins WHERE id = ?1", [id])
     }
 
     pub fn begin_change(&self, id: &str, change: &Change) -> Result<i64, AppError> {

@@ -147,18 +147,38 @@ impl Client {
         cancel: &CancellationToken,
         build: impl Fn(&reqwest::Client) -> RequestBuilder,
     ) -> Result<Reply, AppError> {
-        self.retry(cancel, || async {
-            let response = self.dispatch(build(&self.http)).await?;
-            let status = response.status();
-            if status.is_server_error() || matches!(status.as_u16(), 408 | 425 | 429) {
-                return Err(Self::failure(&response));
-            }
-            Ok(Reply {
-                status: status.as_u16(),
-                body: response.bytes().await.map_err(network_error)?.to_vec(),
-            })
+        self.retry(cancel, || self.reply(&build)).await
+    }
+
+    /// Like [`Self::call`], for what must not be sent twice.
+    ///
+    /// # Errors
+    /// Network errors or cancellation.
+    pub async fn call_once(
+        &self,
+        cancel: &CancellationToken,
+        build: impl Fn(&reqwest::Client) -> RequestBuilder,
+    ) -> Result<Reply, AppError> {
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => Err(AppError::Cancelled),
+            reply = self.reply(&build) => reply.map_err(|failure| failure.error),
+        }
+    }
+
+    async fn reply(
+        &self,
+        build: &impl Fn(&reqwest::Client) -> RequestBuilder,
+    ) -> Result<Reply, Failure> {
+        let response = self.dispatch(build(&self.http)).await?;
+        let status = response.status();
+        if status.is_server_error() || matches!(status.as_u16(), 408 | 425 | 429) {
+            return Err(Self::failure(&response));
+        }
+        Ok(Reply {
+            status: status.as_u16(),
+            body: response.bytes().await.map_err(network_error)?.to_vec(),
         })
-        .await
     }
 
     fn failure(response: &Response) -> Failure {

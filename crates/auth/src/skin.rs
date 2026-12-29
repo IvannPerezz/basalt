@@ -1,4 +1,4 @@
-//! Player faces cut from skin textures.
+//! Skin textures: their files, their shape and the face of the player.
 
 use std::io::Cursor;
 
@@ -7,20 +7,21 @@ use basalt_net::{Download, Hash, Url, Verify};
 use png::{BitDepth, ColorType, Decoder, Encoder, Limits, Transformations};
 use tokio_util::sync::CancellationToken;
 
-use crate::{AuthClient, Skin};
+use crate::{AuthClient, SkinVariant};
 
 const SIDE: usize = 8;
 const WIDTH: usize = 64;
 type Rgba = [u8; 4];
 
 impl AuthClient {
-    pub(crate) async fn skin_face(
+    /// File of a skin or a cape, which stays in the cache.
+    pub(crate) async fn texture(
         &self,
-        skin: &Skin,
+        url: &str,
         dirs: &DataDirs,
         cancel: &CancellationToken,
     ) -> Result<Vec<u8>, AppError> {
-        let hash = texture_hash(&skin.url)?;
+        let hash = texture_hash(url)?;
         let path = dirs.cache().join("skins").join(format!("{hash}.png"));
         let file = Download {
             url: format!("{}/texture/{hash}", self.endpoints.textures),
@@ -32,7 +33,7 @@ impl AuthClient {
         self.net
             .download_all(vec![file], Verify::Hash, cancel, &|_, _| {})
             .await?;
-        face_from_skin(&tokio::fs::read(path).await?)
+        Ok(tokio::fs::read(path).await?)
     }
 }
 
@@ -50,60 +51,137 @@ fn texture_hash(url: &str) -> Result<String, AppError> {
     Ok(hash.to_ascii_lowercase())
 }
 
+/// Pixels of a skin of 64×64 or 64×32.
+struct Pixels {
+    height: usize,
+    data: Vec<Rgba>,
+}
+
+impl Pixels {
+    fn read(skin: &[u8]) -> Result<Self, AppError> {
+        let invalid = |why: &str| AppError::InvalidData(format!("skin: {why}"));
+        let mut decoder = Decoder::new_with_limits(Cursor::new(skin), Limits { bytes: 1 << 20 });
+        decoder
+            .set_transformations(Transformations::normalize_to_color8() | Transformations::ALPHA);
+        let mut reader = decoder.read_info().map_err(|e| invalid(&e.to_string()))?;
+        let (width, height) = (reader.info().width, reader.info().height);
+        if width != 64 || !matches!(height, 32 | 64) {
+            return Err(invalid(&format!("unexpected size {width}x{height}")));
+        }
+        let size = reader
+            .output_buffer_size()
+            .ok_or_else(|| invalid("too large"))?;
+        let mut data = vec![0; size];
+        let frame = reader
+            .next_frame(&mut data)
+            .map_err(|e| invalid(&e.to_string()))?;
+        let data = match frame.color_type {
+            ColorType::GrayscaleAlpha => data
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|[gray, alpha]| [*gray, *gray, *gray, *alpha])
+                .collect(),
+            ColorType::Rgba => data.as_chunks::<4>().0.to_vec(),
+            _ => return Err(invalid("unexpected colors")),
+        };
+        Ok(Self {
+            height: height as usize,
+            data,
+        })
+    }
+
+    fn at(&self, x: usize, y: usize) -> Rgba {
+        self.data[y * WIDTH + x]
+    }
+
+    /// Old skins could not have transparency: a layer without any is unused, as in the game.
+    fn has_hat(&self) -> bool {
+        self.height == 64 || (0..32).any(|y| (32..WIDTH).any(|x| self.at(x, y)[3] < 128))
+    }
+}
+
 /// Cuts the face of a 64×64 or 64×32 skin, with its outer layer on top, as an 8×8 PNG.
 /// The UI enlarges it with nearest-neighbor scaling.
 ///
 /// # Errors
 /// Fails if `skin` is not a PNG of one of those sizes.
 pub fn face_from_skin(skin: &[u8]) -> Result<Vec<u8>, AppError> {
-    let invalid = |why: &str| AppError::InvalidData(format!("skin: {why}"));
-    let mut decoder = Decoder::new_with_limits(Cursor::new(skin), Limits { bytes: 1 << 20 });
-    decoder.set_transformations(Transformations::normalize_to_color8() | Transformations::ALPHA);
-    let mut reader = decoder.read_info().map_err(|e| invalid(&e.to_string()))?;
-    let (width, height) = (reader.info().width, reader.info().height);
-    if width != 64 || !matches!(height, 32 | 64) {
-        return Err(invalid(&format!("unexpected size {width}x{height}")));
-    }
-    let size = reader
-        .output_buffer_size()
-        .ok_or_else(|| invalid("too large"))?;
-    let mut data = vec![0; size];
-    let frame = reader
-        .next_frame(&mut data)
-        .map_err(|e| invalid(&e.to_string()))?;
-    let pixel = |x: usize, y: usize| -> Rgba {
-        let i = y * WIDTH + x;
-        match frame.color_type {
-            ColorType::GrayscaleAlpha => {
-                let gray = data[i * 2];
-                [gray, gray, gray, data[i * 2 + 1]]
-            }
-            _ => [
-                data[i * 4],
-                data[i * 4 + 1],
-                data[i * 4 + 2],
-                data[i * 4 + 3],
-            ],
-        }
-    };
-    if !matches!(
-        frame.color_type,
-        ColorType::GrayscaleAlpha | ColorType::Rgba
-    ) {
-        return Err(invalid("unexpected colors"));
-    }
-
-    // Old skins could not have transparency: a layer without any is unused, as in the game.
-    let layer_is_used = height == 64 || (0..32).any(|y| (32..WIDTH).any(|x| pixel(x, y)[3] < 128));
+    let skin = Pixels::read(skin)?;
+    let hat = skin.has_hat();
     let mut face = [[0; 4]; SIDE * SIDE];
     for (i, out) in face.iter_mut().enumerate() {
         let (x, y) = (i % SIDE, i / SIDE);
-        *out = pixel(8 + x, 8 + y);
-        if layer_is_used {
-            *out = over(pixel(40 + x, 8 + y), *out);
+        *out = skin.at(8 + x, 8 + y);
+        if hat {
+            *out = over(skin.at(40 + x, 8 + y), *out);
         }
     }
-    encode(&face)
+    encode(&face, SIDE)
+}
+
+/// A skin with the current shape, and the arms it seems to be drawn for.
+pub struct Texture {
+    /// 64×64, with nothing of the original file but its colors.
+    pub png: Vec<u8>,
+    pub variant: SkinVariant,
+}
+
+/// Areas of the inner layer: x, y, width and height.
+const INNER: [[usize; 4]; 3] = [[0, 0, 32, 16], [0, 16, 56, 16], [16, 48, 32, 16]];
+
+/// Reads a skin that comes from outside. The old ones, with one arm and one leg, get the others like
+/// in the game.
+///
+/// # Errors
+/// Fails if `skin` is not a PNG of 64×64 or 64×32.
+pub fn read_skin(skin: &[u8]) -> Result<Texture, AppError> {
+    let old = Pixels::read(skin)?;
+    // Slim arms leave the last column of the wide ones empty.
+    let slim = old.height == 64 && (20..32).all(|y| old.at(54, y)[3] == 0);
+    let mut all = vec![[0; 4]; WIDTH * WIDTH];
+    all[..old.data.len()].copy_from_slice(&old.data);
+    if old.height == 32 {
+        if !old.has_hat() {
+            for y in 0..16 {
+                all[y * WIDTH + 32..(y + 1) * WIDTH].fill([0; 4]);
+            }
+        }
+        // Each side of a limb as a mirror: the outer one is now the inner one.
+        for (from, to) in [((0, 16), (16, 48)), ((40, 16), (32, 48))] {
+            for (x, y, width, height, new_x) in [
+                (4, 0, 4, 4, 4),
+                (8, 0, 4, 4, 8),
+                (0, 4, 4, 12, 8),
+                (4, 4, 4, 12, 4),
+                (8, 4, 4, 12, 0),
+                (12, 4, 4, 12, 12),
+            ] {
+                for row in 0..height {
+                    for column in 0..width {
+                        let source = old.at(from.0 + x + width - 1 - column, from.1 + y + row);
+                        all[(to.1 + y + row) * WIDTH + to.0 + new_x + column] = source;
+                    }
+                }
+            }
+        }
+    }
+    // The body cannot be transparent.
+    for [x, y, width, height] in INNER {
+        for row in y..y + height {
+            for pixel in &mut all[row * WIDTH + x..row * WIDTH + x + width] {
+                pixel[3] = 255;
+            }
+        }
+    }
+    Ok(Texture {
+        png: encode(&all, WIDTH)?,
+        variant: if slim {
+            SkinVariant::Slim
+        } else {
+            SkinVariant::Classic
+        },
+    })
 }
 
 /// Draws `top` on `bottom`, respecting its alpha.
@@ -123,15 +201,16 @@ fn over(top: Rgba, bottom: Rgba) -> Rgba {
     out
 }
 
-fn encode(face: &[Rgba; SIDE * SIDE]) -> Result<Vec<u8>, AppError> {
+fn encode(pixels: &[Rgba], width: usize) -> Result<Vec<u8>, AppError> {
     let mut png = Vec::new();
-    let mut encoder = Encoder::new(&mut png, 8, 8);
+    let side = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    let mut encoder = Encoder::new(&mut png, side(width), side(pixels.len() / width));
     encoder.set_color(ColorType::Rgba);
     encoder.set_depth(BitDepth::Eight);
     encoder
         .write_header()
-        .and_then(|mut writer| writer.write_image_data(face.as_flattened()))
-        .map_err(|e| AppError::Internal(format!("cannot write the face: {e}")))?;
+        .and_then(|mut writer| writer.write_image_data(pixels.as_flattened()))
+        .map_err(|e| AppError::Internal(format!("cannot write the picture: {e}")))?;
     Ok(png)
 }
 
@@ -150,7 +229,7 @@ pub fn default_face() -> Vec<u8> {
         face[6 * SIDE + x] = SHADE;
     }
     // Encoding a fixed image into memory does not fail.
-    encode(&face).unwrap_or_default()
+    encode(&face, SIDE).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -243,5 +322,47 @@ mod tests {
         ] {
             assert!(texture_hash(&bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn slim_arms_are_recognized() {
+        let slim = skin(64, |x, y| {
+            if (54..56).contains(&x) && (20..32).contains(&y) {
+                [0; 4]
+            } else {
+                RED
+            }
+        });
+        assert_eq!(read_skin(&slim).unwrap().variant, SkinVariant::Slim);
+        let wide = read_skin(&skin(64, |_, _| RED)).unwrap();
+        assert_eq!(wide.variant, SkinVariant::Classic);
+    }
+
+    #[test]
+    fn old_skins_get_the_other_limbs_as_a_mirror() {
+        // Each pixel says where it was.
+        let mark = |x: usize, y: usize| {
+            let byte = |n| u8::try_from(n).unwrap();
+            [byte(x), byte(y), 0, 255]
+        };
+        let new = read_skin(&skin(32, mark)).unwrap();
+        let new = Pixels::read(&new.png).unwrap();
+        assert_eq!(new.height, 64);
+        // Front, outer side and back of the leg, and front of the arm.
+        assert_eq!(new.at(20, 52), mark(7, 20));
+        assert_eq!(new.at(24, 52), mark(3, 20));
+        assert_eq!(new.at(16, 52), mark(11, 20));
+        assert_eq!(new.at(28, 63), mark(15, 31));
+        assert_eq!(new.at(36, 52), mark(47, 20));
+        // An opaque hat was never drawn.
+        assert_eq!(new.at(40, 8)[3], 0);
+    }
+
+    #[test]
+    fn the_body_is_never_transparent() {
+        let new = read_skin(&skin(64, |_, _| [1, 2, 3, 0])).unwrap();
+        let new = Pixels::read(&new.png).unwrap();
+        assert_eq!((new.at(8, 8)[3], new.at(20, 52)[3]), (255, 255));
+        assert_eq!((new.at(40, 8)[3], new.at(20, 36)[3]), (0, 0));
     }
 }

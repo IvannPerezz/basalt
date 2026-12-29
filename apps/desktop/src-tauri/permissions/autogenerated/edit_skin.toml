@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-edit-skin"
+description = "Enables the edit_skin command without any pre-configured scope."
+commands.allow = ["edit_skin"]
+
+[[permission]]
+identifier = "deny-edit-skin"
+description = "Denies the edit_skin command without any pre-configured scope."
+commands.deny = ["edit_skin"]

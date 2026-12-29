@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { getCurrentWebview } from '@tauri-apps/api/webview'
 import {
   Ellipsis,
   ExternalLink,
@@ -37,6 +36,7 @@ import UiTabs from '../ui/UiTabs.vue'
 import VirtualList from '../ui/VirtualList.vue'
 import { sourceOf } from './sources'
 import { KINDS, type Kind } from './kinds'
+import { useDrops } from '../shell/drops'
 import { isPack } from '../shell/openings'
 import { arrange, ORDERS, pick } from './list'
 import ProjectIcon from './ProjectIcon.vue'
@@ -177,7 +177,6 @@ const undoable = computed(() => {
 })
 
 /** Files dropped on the window. Data packs also need a world. */
-const over = ref(false)
 const dropped = ref<string[]>([])
 const asking = ref(false)
 const worlds = ref<string[]>([])
@@ -219,23 +218,10 @@ function trust(): void {
   void bring(dropped.value)
 }
 const names = computed(() => dropped.value.map((file) => file.split(/[\\/]/).at(-1)).join(', '))
-let stopDrops: (() => void) | undefined
-let gone = false
-onMounted(async () => {
-  const stop = await getCurrentWebview().onDragDropEvent(({ payload }) => {
-    if (payload.type === 'enter') over.value = payload.paths.length > 0
-    else if (payload.type !== 'over') over.value = false
-    if (payload.type !== 'drop') return
-    // Modpacks are for the whole window.
-    const files = payload.paths.filter((path) => !isPack(path))
-    if (files.length) receive(files)
-  })
-  if (gone) stop()
-  else stopDrops = stop
-})
-onBeforeUnmount(() => {
-  gone = true
-  stopDrops?.()
+// Modpacks are for the whole window.
+const over = useDrops((paths) => {
+  const files = paths.filter((path) => !isPack(path))
+  if (files.length) receive(files)
 })
 </script>
 

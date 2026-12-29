@@ -25,12 +25,15 @@ The UI never shows anything listed here.
   - Complete a real modpack with restricted files through the dialog, which is what closes this phase
   - ZIP packs open from the file dialog. Dropping one on the window does nothing, because a `.zip` can also be
     a resource pack
-- [ ] Phase 8: parity. Worlds, servers, files and screenshots are built. Left:
+- [ ] Phase 8: parity. Worlds, servers, files, screenshots and skins are built. Left:
   - Opening a world or a server directly was not tested with the game: it waits for the same approval as phase 2
   - The worlds of the tests are made by us. Check one of 26.x, whose `level.dat` moved some values
   - Restore a backup, recent worlds and servers in the home page
   - The `--server` argument of versions before 1.20 does not look for the port in the DNS
   - The file editor has no search or colors, and files cannot be dropped on it
   - The pictures of the tests are made by us, not by the game
-  - Skins, plugins, shared settings, shortcuts, mclo.gs and Discord
+  - Changing the skin or the cape was only tested with an invented service: the real one waits for the same
+    approval as phase 2
+  - The default skins of the game are not offered, and the skins of other players cannot be looked up
+  - Plugins, shared settings, shortcuts, mclo.gs and Discord
 - [ ] Phase 9: release

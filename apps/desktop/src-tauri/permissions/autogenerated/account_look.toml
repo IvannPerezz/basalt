@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-account-look"
+description = "Enables the account_look command without any pre-configured scope."
+commands.allow = ["account_look"]
+
+[[permission]]
+identifier = "deny-account-look"
+description = "Denies the account_look command without any pre-configured scope."
+commands.deny = ["account_look"]

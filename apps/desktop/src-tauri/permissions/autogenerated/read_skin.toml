@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-skin"
+description = "Enables the read_skin command without any pre-configured scope."
+commands.allow = ["read_skin"]
+
+[[permission]]
+identifier = "deny-read-skin"
+description = "Denies the read_skin command without any pre-configured scope."
+commands.deny = ["read_skin"]

@@ -112,6 +112,15 @@ export const commands = {
 	/** Reads the name and skin of an account again. */
 	refreshAccount: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Account>("refresh_account", { id }, options),
 	useAccount: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("use_account", { id }, options),
+	/** Skins that the user keeps. */
+	skins: (options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("skins", undefined, options),
+	/** Looks at a file without keeping it. */
+	readSkin: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<SkinFile>("read_skin", { file }, options),
+	addSkin: (name: string, variant: SkinVariant, texture: string, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("add_skin", { name, variant, texture }, options),
+	editSkin: (id: number, name: string, variant: SkinVariant, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("edit_skin", { id, name, variant }, options),
+	removeSkin: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("remove_skin", { id }, options),
+	/** Reads how an account looks, or changes it first. */
+	accountLook: (account: string, change: NewLook | null, options?: InvokeOptions) => __TAURI_INVOKE<Look>("account_look", { account, change }, options),
 	removeAccount: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_account", { id }, options),
 	/** Opens the browser and waits until the user finishes there. */
 	signIn: (options?: InvokeOptions) => __TAURI_INVOKE<Account>("sign_in", undefined, options),
@@ -196,6 +205,14 @@ export type AppInfo = {
 	memory_mb: number,
 };
 
+export type Cape = {
+	id: string,
+	name: string,
+	active: boolean,
+	/**  `data:` address of its texture. */
+	texture?: string | null,
+};
+
 export type Category = {
 	name: string,
 	kind: ProjectKind,
@@ -210,7 +227,7 @@ export type ChangeKind = "install" | "update" | "remove" | "import" |
 "pack";
 
 /**  What the user can choose with the dialog of the system. */
-export type Choice = "pack" | "content" | "folder";
+export type Choice = "pack" | "content" | "folder" | "skin";
 
 /**  An exact version of a plan that was accepted. */
 export type Chosen = {
@@ -584,6 +601,14 @@ export type LogFile = {
 
 export type LogKind = "log" | "crash_report";
 
+/**  How a player looks, and what it could wear. */
+export type Look = {
+	/**  `data:` address of the skin, always 64×64. */
+	skin?: string | null,
+	variant: SkinVariant,
+	capes: Cape[],
+};
+
 /**  A file that the user has to download. */
 export type ManualFile = {
 	/**  Version that it belongs to. */
@@ -605,6 +630,11 @@ export type NewInstance = {
 	game: string,
 	loader?: LoaderVersionId | null,
 };
+
+/**  What to change of an account. */
+export type NewLook = { type: "skin"; texture: string; variant: SkinVariant } | 
+/**  The skin that Minecraft gives to everybody. */
+{ type: "default_skin" } | { type: "cape"; id?: string | null };
 
 /**  What the window does while playing. */
 export type OnPlay = "keep" | "minimize" | 
@@ -757,6 +787,14 @@ export type Resolution = {
 	height: number,
 };
 
+export type SavedSkin = {
+	id: number,
+	name: string,
+	variant: SkinVariant,
+	/**  `data:` address of a PNG of 64×64. */
+	texture: string,
+};
+
 export type Screenshot = {
 	/**  Identifier of its instance. */
 	instance: string,
@@ -831,6 +869,14 @@ export type Settings = {
 export type Skin = {
 	url: string,
 	variant: SkinVariant,
+};
+
+/**  A skin of a file, before keeping it. */
+export type SkinFile = {
+	name: string,
+	/**  What it seems to be. */
+	variant: SkinVariant,
+	texture: string,
 };
 
 export type SkinVariant = "classic" | "CLASSIC" | "slim" | "SLIM";

@@ -7,10 +7,10 @@ mod oauth;
 mod skin;
 mod store;
 
-pub use accounts::{Account, AccountManager, PlaySession};
-pub use chain::{Skin, SkinVariant};
+pub use accounts::{Account, AccountManager, Cape, Look, PlaySession};
+pub use chain::{LookChange, Skin, SkinVariant};
 pub use oauth::{BrowserLogin, DeviceLogin, MicrosoftTokens};
-pub use skin::{default_face, face_from_skin};
+pub use skin::{Texture, default_face, face_from_skin, read_skin};
 pub use store::{KeyStore, SystemKeyStore};
 
 use basalt_core::{error::AppError, identity};

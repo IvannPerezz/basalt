@@ -13,6 +13,7 @@ mod ping;
 mod places;
 mod run;
 mod settings;
+mod skins;
 mod storage;
 mod store;
 #[cfg(test)]
@@ -58,6 +59,7 @@ pub use manual::ManualFile;
 pub use ping::ServerStatus;
 pub use places::{GameMode, PlayTarget, Server, ServerPlace, World, Worlds};
 pub use settings::{GameOptions, Hooks, OnPlay, Resolution, Settings, Variable};
+pub use skins::{NewLook, SavedSkin, SkinFile};
 pub use storage::{JavaRuntime, StorageUse};
 
 use instance::{Instance, clean_group, clean_name, decode_icon, new_id};

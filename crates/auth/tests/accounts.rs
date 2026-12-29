@@ -7,7 +7,8 @@ use std::{
 };
 
 use basalt_auth::{
-    Account, AccountManager, AuthClient, Endpoints, KeyStore, MicrosoftTokens, default_face,
+    Account, AccountManager, AuthClient, Endpoints, KeyStore, LookChange, MicrosoftTokens,
+    SkinVariant, default_face,
 };
 use basalt_core::{
     error::{AppError, AuthError, ErrorCode},
@@ -523,4 +524,81 @@ async fn an_unreadable_skin_shows_the_neutral_face() {
     let manager = world.manager();
     let account = world.sign_in(&manager).await.unwrap();
     assert_eq!(manager.face(&account, &world.cancel).await, default_face());
+}
+
+#[tokio::test]
+async fn the_look_is_read_and_changed_only_once() {
+    let world = World::new().await;
+    let cape = "11111111-2222-3333-4444-555555555555";
+    let mut answer = profile(ID, "Steve");
+    answer["skins"] = json!([]);
+    answer["capes"] = json!([
+        { "id": cape, "state": "ACTIVE", "url": "http://elsewhere.example/x", "alias": "Migrator" },
+    ]);
+    // The variant and the file travel in a form, and the cape in JSON.
+    Mock::given(method("POST"))
+        .and(path("/minecraft/profile/skins"))
+        .and(header("authorization", "Bearer mc-token"))
+        .and(body_string_contains("name=\"variant\"\r\n\r\nslim"))
+        .and(body_string_contains(
+            "Content-Type: image/png\r\n\r\nthe-png",
+        ))
+        .respond_with(json_answer(200, &answer))
+        .expect(1)
+        .mount(&world.server)
+        .await;
+    Mock::given(method("PUT"))
+        .and(path("/minecraft/profile/capes/active"))
+        .and(body_partial_json(json!({ "capeId": cape })))
+        .respond_with(json_answer(200, &answer))
+        .expect(1)
+        .mount(&world.server)
+        .await;
+    world
+        .expect("DELETE", "/minecraft/profile/skins/active", 200, &answer, 1)
+        .await;
+    // Insisting could suspend the account.
+    world
+        .expect(
+            "DELETE",
+            "/minecraft/profile/capes/active",
+            429,
+            &json!({}),
+            1,
+        )
+        .await;
+    let world = world.healthy(DAY).await;
+    let manager = world.manager();
+    let id = world.sign_in(&manager).await.unwrap().id;
+    let change = |change| manager.look(id, Some(change), &world.cancel);
+
+    let look = change(LookChange::Skin(b"the-png".into(), SkinVariant::Slim))
+        .await
+        .unwrap();
+    assert!(look.skin.is_none());
+    let [one] = &look.capes[..] else {
+        panic!("{look:?}")
+    };
+    // Its address is not one of Minecraft, so it is not even asked for.
+    assert!(one.active && one.name == "Migrator" && one.texture.is_none());
+    assert!(manager.active().unwrap().unwrap().skin.is_none());
+
+    change(LookChange::Cape(Some(one.id))).await.unwrap();
+    change(LookChange::DefaultSkin).await.unwrap();
+    let limited = change(LookChange::Cape(None)).await;
+    assert_eq!(code(limited), ErrorCode::RateLimited);
+}
+
+#[tokio::test]
+async fn a_refused_skin_says_so() {
+    let world = World::new().await;
+    world
+        .on("POST", "/minecraft/profile/skins", 400, &json!({}))
+        .await;
+    let world = world.healthy(DAY).await;
+    let manager = world.manager();
+    let id = world.sign_in(&manager).await.unwrap().id;
+    let skin = LookChange::Skin(vec![1], SkinVariant::Classic);
+    let refused = manager.look(id, Some(skin), &world.cancel).await;
+    assert_eq!(code(refused), ErrorCode::InvalidInput);
 }
