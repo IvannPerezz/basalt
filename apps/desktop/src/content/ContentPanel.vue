@@ -17,7 +17,7 @@ import {
   Trash2,
   Undo2,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
@@ -111,23 +111,27 @@ watch(busy, (now) => now || void load())
 
 /** Chosen rows, as in a folder: a click chooses one, with Ctrl adds it and with Shift adds a range. */
 const selected = ref<ReadonlySet<string>>(new Set())
-let last = ''
+const last = ref('')
 const chosen = computed(() => shown.value.filter(({ path }) => selected.value.has(path)))
 watch([kind, search, state, inGroup], () => (selected.value = new Set()))
 function click(event: MouseEvent, item: ContentItem): void {
   const paths = shown.value.map(({ path }) => path)
-  selected.value = pick(selected.value, paths, item.path, last, event.shiftKey, event.ctrlKey || event.metaKey)
-  if (!event.shiftKey) last = item.path
+  selected.value = pick(selected.value, paths, item.path, last.value, event.shiftKey, event.ctrlKey || event.metaKey)
+  if (!event.shiftKey) last.value = item.path
 }
 const rows = useTemplateRef('rows')
+const own = useId()
+const rowId = (path: string) => `${own}-${encodeURIComponent(path)}`
+/** The row where the keyboard is, for screen readers. */
+const active = computed(() => (chosen.value.some(({ path }) => path === last.value) ? rowId(last.value) : undefined))
 function keys(event: KeyboardEvent): void {
   if (event.target !== event.currentTarget) return
   const paths = shown.value.map(({ path }) => path)
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
   if (step) {
-    const next = Math.min(Math.max(paths.indexOf(last) + step, 0), paths.length - 1)
-    last = paths[next] ?? ''
-    selected.value = new Set([last])
+    const next = Math.min(Math.max(paths.indexOf(last.value) + step, 0), paths.length - 1)
+    last.value = paths[next] ?? ''
+    selected.value = new Set([last.value])
     rows.value?.reveal(next)
   } else if (event.key === 'a' && (event.ctrlKey || event.metaKey)) selected.value = new Set(paths)
   else if (event.key === 'Escape') selected.value = new Set()
@@ -304,21 +308,25 @@ const over = useDrops((paths) => {
       <VirtualList
         v-else
         ref="rows"
-        v-slot="{ item }"
+        v-slot="{ item, index }"
         :items="shown"
         :row="ROW"
         class="h-full"
         tabindex="0"
-        role="listbox"
+        role="grid"
+        :aria-rowcount="shown.length"
+        :aria-activedescendant="active"
         aria-multiselectable="true"
         :aria-label="t(`kind.${kind}`)"
         @keydown="keys"
       >
         <FileRow
+          :id="rowId(item.path)"
           :key="item.path"
           :item
           :chosen="selected.has(item.path)"
-          role="option"
+          grid
+          :aria-rowindex="index + 1"
           :aria-selected="selected.has(item.path)"
           @click="click($event, item)"
         >
@@ -371,11 +379,11 @@ const over = useDrops((paths) => {
   border-radius: var(--r-card);
   background: var(--surface-2);
 }
-.files :deep([role='listbox'] > div),
-.files :deep([role='listbox'] > div > div) {
+.files :deep([role='grid'] > div),
+.files :deep([role='grid'] > div > div) {
   min-width: 0;
 }
-.files :deep([role='listbox']:focus-visible) {
+.files :deep([role='grid']:focus-visible) {
   outline-offset: -3px;
 }
 </style>

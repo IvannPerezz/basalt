@@ -191,6 +191,7 @@ function clear(): void {
 
 <template>
   <div class="mx-auto grid max-w-6xl content-start gap-4 p-6">
+    <h1 class="sr-only">{{ t('nav.discover') }}</h1>
     <header class="flex flex-wrap items-center justify-between gap-3">
       <UiTabs :model-value="kind" :options="kinds" :label="t('content.kind')" @update:model-value="show" />
       <UiSelect

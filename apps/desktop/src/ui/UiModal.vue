@@ -38,19 +38,29 @@ const mounted = usePresence(
   },
 )
 
+let opener: Element | null = null
 watch(
   open,
   async (isOpen) => {
     await nextTick()
     if (!scrim.value) return
-    // It keeps the focus inside and gives it back to the opener.
+    // It keeps the focus inside.
     if (isOpen && !dialog.value?.open) {
+      opener = document.activeElement
       dialog.value?.showModal()
       motionOf(scrim.value).set({ opacity: 0 })
     }
     void motionOf(scrim.value).to({ opacity: isOpen ? 1 : 0 }, isOpen ? 'ui' : 'exit')
   },
   { immediate: true },
+)
+// Removing a dialog loses the focus, so it goes back to the opener.
+watch(
+  mounted,
+  (still) => {
+    if (!still && document.activeElement === document.body && opener instanceof HTMLElement) opener.focus()
+  },
+  { flush: 'post' },
 )
 </script>
 

@@ -26,7 +26,9 @@ export function useFloating(fit = false) {
   }
 
   function trigger(): HTMLElement | null {
-    return anchor.value?.querySelector('button') ?? null
+    // A card can have more buttons than the one that opens it.
+    const own = anchor.value?.querySelector<HTMLElement>('button[aria-haspopup]')
+    return own ?? anchor.value?.querySelector('button') ?? null
   }
 
   function place(element: HTMLElement): void {
