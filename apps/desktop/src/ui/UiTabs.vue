@@ -7,14 +7,14 @@ import { motionOf } from '../motion'
 const {
   options,
   role = 'tablist',
-  tiles = false,
+  separate = false,
 } = defineProps<{
   /** With an icon, the label is only read aloud and shown as a tooltip. */
   options: readonly { value: T; label: string; icon?: Component }[]
   label: string
   role?: 'tablist' | 'radiogroup'
-  /** Separate blocks that share the whole width. */
-  tiles?: boolean
+  /** One pill for each option, sharing the whole width. */
+  separate?: boolean
 }>()
 const model = defineModel<T>({ required: true })
 
@@ -59,7 +59,7 @@ async function move(event: KeyboardEvent): Promise<void> {
 </script>
 
 <template>
-  <div ref="track" class="track" :class="[role, { tiles }]" :role :aria-label="label" @keydown="move">
+  <div ref="track" class="track" :class="[role, { separate }]" :role :aria-label="label" @keydown="move">
     <span ref="pill" class="pill" />
     <button
       v-for="option in options"
@@ -113,7 +113,7 @@ async function move(event: KeyboardEvent): Promise<void> {
   color: var(--surface-1);
 }
 
-.track.tiles {
+.track.separate {
   display: grid;
   width: 100%;
   grid-auto-columns: minmax(0, 1fr);
@@ -122,16 +122,14 @@ async function move(event: KeyboardEvent): Promise<void> {
   padding: 0;
   background: none;
 }
-.track.tiles .pill {
+.track.separate .pill {
   --clip-inset: 0px;
-  --clip-round: var(--r-area);
 }
-.track.tiles button {
-  height: 48px;
-  border-radius: var(--r-area);
+.track.separate button {
+  height: 38px;
   padding: 0 4px;
 }
-:global([data-design='glass'] .track.tiles button:not(.on)) {
+:global([data-design='glass'] .track.separate button:not(.on)) {
   background: var(--plain);
 }
 

@@ -16,6 +16,7 @@ export interface Choice {
 /** Long list to choose one version, with a search. */
 const { choices, loading = false } = defineProps<{
   choices: readonly Choice[]
+  /** Only read aloud: the button that opens the list already shows it. */
   label: string
   loading?: boolean
   /** Text when there is nothing to choose. */
@@ -75,7 +76,6 @@ function move(event: KeyboardEvent): void {
 
 <template>
   <div class="grid min-w-0 content-start gap-2" @keydown="move">
-    <span :id class="font-semibold text-strong">{{ label }}</span>
     <label class="field">
       <Search :size="16" />
       <input
@@ -106,7 +106,7 @@ function move(event: KeyboardEvent): void {
         :row="ROW"
         class="h-full"
         role="listbox"
-        :aria-labelledby="id"
+        :aria-label="label"
       >
         <div
           :id="`${id}-${i}`"

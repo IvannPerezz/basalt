@@ -189,7 +189,7 @@ async function create(): Promise<void> {
       </div>
       <div class="grid gap-1.5">
         <span class="font-semibold text-strong">{{ t('create.loader') }}</span>
-        <UiTabs v-model="loader" :options="loaderOptions" :label="t('create.loader')" role="radiogroup" tiles />
+        <UiTabs v-model="loader" :options="loaderOptions" :label="t('create.loader')" role="radiogroup" separate />
       </div>
       <div>
         <VersionPicker
