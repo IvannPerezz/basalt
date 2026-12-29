@@ -50,9 +50,12 @@ about 10 events per second.
   rest of the app uses. `AccountManager::session` is the only way to get a token to play.
 - `core::paths::safe_join` is the only way to join a path that comes from outside.
 
-- `crates/content`: `ContentProvider` (Modrinth), dependencies (`resolve`), what a JAR says (`jar`) and safe
+- `crates/content`: `ContentProvider` (`Modrinth`, `CurseForge`, and `Sources`, which joins them), dependencies (`resolve`), what a JAR says (`jar`) and safe
   HTML (`markup`). `launcher/src/content` plans, installs and undoes the content of instances.
-- `crates/packs`: reads and writes `.mrpack` files, and says which hosts their files can come from.
+- `crates/launcher/src/manual.rs`: files that the user has to download from their page. `ManualDialog.vue` shows
+  them, and `downloadByHand` waits for them before installing.
+- `crates/packs`: reads and writes `.mrpack` files, reads the ZIP files of CurseForge, and says which hosts their
+  files can come from.
   `launcher/src/content/pack.rs` installs and updates them, `export.rs` makes them, and
   `launcher/src/foreign.rs` reads the instances of other launchers.
 - `src-tauri/src/opening.rs`: files and links opened from the system. They only open a dialog or a page.
@@ -106,6 +109,16 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - Modrinth search: read `all_project_types`; `project_type` says `mod` for many plugins.
 - CurseForge: the key goes only to allowlisted CurseForge hosts, `mediafilez.forgecdn.net` is not a
   way around it, and API responses are never written to disk.
+- Its key is kept like the tokens and the window can never read it. `CURSEFORGE_API_KEY` is only read by
+  development builds. Without a key, nothing of CurseForge is shown.
+- The terms of CurseForge do not allow to store what its API answers, so `LinkTo` only saves the identifiers and the
+  names are asked for again after opening the app. There are no fixtures of it: the tests write answers
+  with the shape of the documentation.
+- Identifiers of CurseForge start with `curseforge:` everywhere outside its client. `Source::of` and `sourceOf`
+  read it, so no command needs to say the source of a project.
+- A file without an address, or of a project that does not allow it, is never looked for in another way.
+  The SHA-1 of what the user downloads is checked on our copy. The original stays in its place.
+- A mod that others need is not installed if the same mod id is already there from the other source.
 - TLS uses `aws-lc-rs`, the provider rustls recommends; `ring` is deprecated there.
 - Existing files are checked by size; `--repair` checks hashes. Files are only renamed into place
   after their hash is verified. Metadata without a stable size always checks the hash.
@@ -141,7 +154,8 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - The commands of another launcher are shown, and copied only if the user asks for it.
 - The file dialogs open from Rust: the window has no permission to open them nor to read files.
 - Our links are `basalt://modrinth/<project>`. `modrinth://` belongs to Modrinth App and is not registered.
-- Pictures of projects only come from `cdn.modrinth.com`; other hosts would learn what the user looks at.
+- Pictures of projects only come from `cdn.modrinth.com` and `media.forgecdn.net`; other hosts would learn what the
+  user looks at.
 - Plugins are for servers: the core refuses them in an instance.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - A skin texture is named after the SHA-256 of its file, so it is verified like any download.
