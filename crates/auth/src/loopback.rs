@@ -86,9 +86,16 @@ async fn answer(
     let request = timeout(READ_TIMEOUT, read_head(&mut stream)).await.ok()??;
     let result = parse(&request, port, state);
     let spanish = prefers_spanish(&request);
+    // Xbox and Minecraft can still reject the account, so the page never says it is done.
     let (status, text) = match (&result, spanish) {
-        (Some(Ok(_)), true) => ("200 OK", "Listo. Ya puedes cerrar esta pestaña y volver a"),
-        (Some(Ok(_)), false) => ("200 OK", "Done. You can close this tab and return to"),
+        (Some(Ok(_)), true) => (
+            "200 OK",
+            "Microsoft ha aceptado el acceso. Cierra esta pestaña y termina en",
+        ),
+        (Some(Ok(_)), false) => (
+            "200 OK",
+            "Microsoft accepted the sign-in. Close this tab and finish in",
+        ),
         (Some(Err(_)), true) => ("200 OK", "No se ha iniciado sesión. Vuelve a"),
         (Some(Err(_)), false) => ("200 OK", "You are not signed in. Return to"),
         (None, _) => ("404 Not Found", "Nothing here:"),
