@@ -68,6 +68,9 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is t
   interrupted. Pills change their size with `clip-path`, which does not deform their ends.
 - Two designs to choose from, `glass` and `basalt` (`appearance.design`), with the same accent. Style
   components through the variables of `style.css` and check both, in light and dark.
+- Dialogs, menus and toasts are translucent in both designs (`.glass`). A menu inside a dialog is
+  mounted next to its panel, not in it, or it would not see the page. Text on `.glass` must keep AA
+  over a white picture, or a black one in light.
 - The appearance is saved in `localStorage`, not SQLite: it must be known before the first paint.
 - Inter and Archivo come inside the app. The page never requests fonts.
 - A minimized WebView2 still says that the page is visible: use the window events to pause things.

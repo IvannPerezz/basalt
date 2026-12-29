@@ -178,6 +178,19 @@ onMounted(enter)
         </label>
       </section>
 
+      <section class="grid gap-3 lg:col-span-2">
+        <h2 class="text-lg">Transparencia</h2>
+        <!-- Stands for the picture of an instance. -->
+        <div class="scenery relative h-72 overflow-hidden rounded-card">
+          <div class="glass absolute top-4 left-4 flex gap-2 rounded-panel p-3">
+            <UiMenu v-slot="{ toggle, attrs }" :items="menu" label="Menú sobre una imagen">
+              <UiButton v-bind="attrs" @click="toggle"><Ellipsis /> Menú sobre la imagen</UiButton>
+            </UiMenu>
+            <UiButton variant="primary" @click="openFrom">Ventana sobre la imagen</UiButton>
+          </div>
+        </div>
+      </section>
+
       <section class="grid content-start gap-3">
         <h2 class="text-lg">Botones de ventana</h2>
         <p class="text-soft">
@@ -365,6 +378,14 @@ onMounted(enter)
 </template>
 
 <style scoped>
+.scenery {
+  background:
+    linear-gradient(168deg, transparent 72%, #3f8f3a 72.3%),
+    linear-gradient(194deg, transparent 66%, #6cc04a 66.3%),
+    linear-gradient(148deg, transparent 60%, #27607a 60.3%),
+    radial-gradient(circle at 72% 34%, #fff3c4 0 34px, transparent 35px),
+    linear-gradient(#3b6fe0, #f08bb4 55%, #ffb45e);
+}
 .field {
   display: flex;
   height: 38px;

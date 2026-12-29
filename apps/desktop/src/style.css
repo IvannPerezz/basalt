@@ -27,13 +27,15 @@
   --plain-hover: rgba(255, 255, 255, 0.14);
   --plain-line: rgba(255, 255, 255, 0.1);
   --knob: #ffffff;
-  --glass: rgba(36, 36, 42, 0.84);
+  --glass: rgba(32, 32, 38, 0.66);
   --glass-solid: #2a2b31;
-  --glass-filter: blur(50px) saturate(1.9) brightness(0.92);
-  --glass-line: rgba(255, 255, 255, 0.11);
+  /* Keeps the text legible over a white picture. */
+  --glass-dim: 0.8;
+  --glass-line: rgba(255, 255, 255, 0.14);
   --glass-shine: rgba(255, 255, 255, 0.09);
-  --scrim: rgba(0, 0, 0, 0.5);
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  /* Light, or there would be nothing to see through a dialog. */
+  --scrim: rgba(0, 0, 0, 0.2);
+  --shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
   --window-idle: #4a4a4d;
 }
 
@@ -54,13 +56,13 @@
   --plain: rgba(0, 0, 0, 0.06);
   --plain-hover: rgba(0, 0, 0, 0.11);
   --plain-line: rgba(0, 0, 0, 0.1);
-  --glass: rgba(250, 250, 252, 0.88);
+  --glass: rgba(248, 248, 250, 0.72);
   --glass-solid: #fafafc;
-  --glass-filter: blur(50px) saturate(1.8);
+  --glass-dim: 1;
   --glass-line: rgba(0, 0, 0, 0.12);
   --glass-shine: rgba(255, 255, 255, 0.8);
-  --scrim: rgba(0, 0, 0, 0.28);
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.2);
+  --scrim: rgba(0, 0, 0, 0.14);
+  --shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
   --window-idle: #d1d1d6;
 }
 [data-theme='oled'] {
@@ -69,7 +71,7 @@
   --surface-3: #101013;
   --surface-4: #1b1b20;
   --surface-5: #35363c;
-  --glass: rgba(18, 18, 22, 0.84);
+  --glass: rgba(12, 12, 14, 0.66);
   --glass-solid: #151519;
 }
 
@@ -83,7 +85,7 @@
   --r-item: 9px;
   --r-area: 12px;
 }
-/* The other design: solid stone instead of glass, filled blocks and slanted slabs. */
+/* The other design: warm stone, filled blocks and slanted slabs. */
 [data-design='basalt'] {
   --font: 'Archivo Variable';
   --r-button: 7px;
@@ -100,12 +102,10 @@
   --surface-5: #544a40;
   --text: #d2cac0;
   --text-soft: #b0a699;
-  --glass: var(--surface-3);
+  --glass: rgba(38, 31, 25, 0.66);
   --glass-solid: var(--surface-3);
-  --glass-filter: none;
-  --glass-line: var(--surface-5);
+  --glass-line: rgba(255, 235, 210, 0.16);
   --glass-shine: transparent;
-  --shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
   --text-strong: #fff8ef;
   --plain: rgba(255, 235, 210, 0.07);
   --plain-hover: rgba(255, 235, 210, 0.14);
@@ -120,7 +120,8 @@
   --text: #3b322b;
   --text-soft: #5a5048;
   --accent-text: #8f3405;
-  --shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  --glass: rgba(249, 243, 235, 0.72);
+  --glass-line: rgba(70, 45, 20, 0.16);
   --text-strong: #2a211a;
   --plain: rgba(70, 45, 20, 0.08);
   --plain-hover: rgba(70, 45, 20, 0.15);
@@ -132,6 +133,7 @@
   --surface-3: #1a1714;
   --surface-4: #2b2621;
   --surface-5: #453d35;
+  --glass: rgba(16, 12, 9, 0.66);
 }
 [data-design='basalt'] :is(h1, h2, h3) {
   font-weight: 800;
@@ -184,14 +186,32 @@ button {
   outline-offset: 2px;
 }
 
-/* Translucent material, only for floating layers. Never put one inside another. */
+/*
+ * Translucent material, only for floating layers. Never put one inside another: the inner one would
+ * not see the page. Its texts have more contrast, because anything can be behind.
+ */
 .glass {
+  --text: #dfe4ea;
+  --text-soft: #d0d6dd;
+  --danger-text: #ffc4cd;
+  --accent-text: #ffc6a5;
   background: var(--glass);
-  backdrop-filter: var(--glass-filter);
+  backdrop-filter: blur(24px) saturate(2.1) brightness(var(--glass-dim));
   box-shadow:
     inset 0 0 0 1px var(--glass-line),
     inset 0 1px 0 var(--glass-shine),
     var(--shadow);
+}
+[data-design='basalt'] .glass {
+  --text: #e8e0d6;
+  --text-soft: #ddd5ca;
+}
+[data-theme='light'] .glass {
+  --text: #232528;
+  --text-soft: #383c42;
+  --danger-text: #860d28;
+  --accent-text: #742a05;
+  --good-text: #064d2a;
 }
 [data-performance='true'] .glass {
   background: var(--glass-solid);
@@ -211,6 +231,8 @@ button {
     --glass-line: var(--text-strong);
   }
   .glass {
+    --text: var(--text-strong);
+    --text-soft: var(--text-strong);
     background: var(--glass-solid);
     backdrop-filter: none;
   }

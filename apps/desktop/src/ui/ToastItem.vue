@@ -83,9 +83,5 @@ onBeforeUnmount(hold)
 
 :global([data-design='basalt'] .toast) {
   border-radius: var(--r-card);
-  background: var(--surface-4);
-  box-shadow:
-    inset 0 0 0 1px var(--plain-line),
-    var(--shadow);
 }
 </style>

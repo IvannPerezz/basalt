@@ -104,6 +104,8 @@ watch(
   background: var(--scrim);
 }
 .panel {
+  /* The scrim already darkens what is behind. */
+  --glass-dim: 1;
   position: relative;
   width: min(520px, calc(100vw - 48px));
   max-height: calc(100vh - 96px);
