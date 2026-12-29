@@ -24,6 +24,8 @@ basalt-minecraft = { workspace = true, features = ["specta"] }
 base64 = { workspace = true }
 open = { workspace = true }
 serde = { workspace = true }
+# The code that Tauri generates for the settings of the plugins uses it.
+serde_json = { workspace = true }
 specta = { workspace = true }
 tauri = { workspace = true, features = ["common-controls-v6", "compression", "wry", "x11"] }
 tauri-plugin-dialog = { workspace = true }
