@@ -16,16 +16,16 @@ use basalt_core::{
 use basalt_launcher::{
     Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices, ExportRequest,
     FileEntry, GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher,
-    LoaderVersionId, LogFile, LogKind, ManualFile, NewInstance, NewLook, OtherInstances, PackPlan,
-    PackSource, PlayTarget, PluginServer, ProjectRef, SavedSkin, Screenshot, Server, ServerForm,
-    ServerGuess, ServerPlace, ServerStatus, Settings, SkinFile, StorageUse, TextFile, Update,
-    Worlds, total_memory_mb,
+    LoaderVersionId, LogFile, LogKind, LogPlace, ManualFile, NewInstance, NewLook, OtherInstances,
+    PackPlan, PackSource, PlayTarget, PluginServer, ProjectRef, SavedSkin, Screenshot, Server,
+    ServerForm, ServerGuess, ServerPlace, ServerStatus, Settings, SharedLog, SkinFile, StorageUse,
+    TextFile, Update, Worlds, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
-use tauri::{State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::opening::{Opening, Waiting};
@@ -178,6 +178,45 @@ pub async fn read_log(
     name: String,
 ) -> Result<Vec<Line>> {
     Ok(core.get()?.read_log(&id, kind, &name).await?)
+}
+
+/// Sends a log to mclo.gs. The window asks the user first.
+#[tauri::command]
+pub async fn share_log(
+    core: State<'_, Core>,
+    id: String,
+    log: Option<LogPlace>,
+) -> Result<SharedLog> {
+    Ok(core.get()?.share_log(&id, log).await?)
+}
+
+#[tauri::command]
+pub async fn unshare_log(core: State<'_, Core>, id: String) -> Result<()> {
+    Ok(core.get()?.unshare_log(&id).await?)
+}
+
+/// Leaves a shortcut on the desktop. Returns the name of its file.
+#[tauri::command]
+pub async fn create_shortcut(
+    app: AppHandle,
+    core: State<'_, Core>,
+    id: String,
+    target: Option<PlayTarget>,
+    name: String,
+) -> Result<String> {
+    let desktop = app
+        .path()
+        .desktop_dir()
+        .map_err(|_| AppError::NotFound("desktop".into()))?;
+    // An AppImage runs from a folder that changes each time.
+    let program = std::env::var_os("APPIMAGE").map_or_else(
+        || std::env::current_exe().map_err(AppError::from),
+        |image| Ok(image.into()),
+    )?;
+    let core = core.get()?;
+    Ok(core
+        .create_shortcut(&id, target, &name, &program, &desktop)
+        .await?)
 }
 
 #[tauri::command]

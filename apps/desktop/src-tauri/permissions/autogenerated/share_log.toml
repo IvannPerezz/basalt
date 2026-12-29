@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-share-log"
+description = "Enables the share_log command without any pre-configured scope."
+commands.allow = ["share_log"]
+
+[[permission]]
+identifier = "deny-share-log"
+description = "Denies the share_log command without any pre-configured scope."
+commands.deny = ["share_log"]

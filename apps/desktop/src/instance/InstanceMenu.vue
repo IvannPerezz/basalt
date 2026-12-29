@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeftRight, Copy, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, Package, Play, Settings, Square, Trash2, Wrench } from '@lucide/vue'
+import { AppWindow, ArrowLeftRight, Copy, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, Package, Play, Settings, Square, Trash2, Wrench } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -7,6 +7,7 @@ import { report } from '../errors'
 import { commands, type InstanceView } from '../ipc/bindings'
 import { openExport, openGame, openNewGroup, openOptions, openRemove } from '../shell/dialogs'
 import { useInstances } from '../stores/instances'
+import { createShortcut } from './shortcut'
 import { notify } from '../ui/toasts'
 import UiMenu, { type MenuItem } from '../ui/UiMenu.vue'
 
@@ -78,6 +79,7 @@ const items = computed<MenuItem[]>(() => {
     ...(pack ? [] : [{ label: t('game.change'), icon: ArrowLeftRight, disabled: !free, action: () => openGame(id) }]),
     group.value,
     { label: t('instance.duplicate'), icon: Copy, disabled: !free, action: () => void duplicate() },
+    { label: t('instance.shortcut'), icon: AppWindow, action: () => void createShortcut(id, instance.name) },
     { label: t('pack.export'), icon: Package, disabled: !free, action: () => openExport(id) },
     {
       label: t('instance.repair'),

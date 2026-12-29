@@ -29,6 +29,7 @@ basalt-loaders = { workspace = true }
 basalt-minecraft = { workspace = true }
 basalt-net = { workspace = true }
 basalt-packs = { workspace = true }
+regex = { workspace = true }
 reqwest = { workspace = true }
 base64 = { workspace = true }
 dirs = { workspace = true }
@@ -46,6 +47,9 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
 zip = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true }
 
 [dev-dependencies]
 wiremock = { workspace = true }

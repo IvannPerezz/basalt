@@ -8,6 +8,7 @@ use std::{
 };
 
 use basalt_core::identity;
+use basalt_launcher::{PlayTarget, read_shortcut};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Url};
 use tauri_specta::Event as _;
@@ -19,6 +20,11 @@ pub enum Opening {
     Pack(PathBuf),
     /// Project of Modrinth: `basalt://modrinth/<project>`.
     Project(String),
+    /// A shortcut of ours. Links cannot ask for it.
+    Play {
+        instance: String,
+        target: Option<PlayTarget>,
+    },
 }
 
 /// There is something to open. The window asks for it, because it may not be ready yet.
@@ -51,6 +57,9 @@ fn read_file(path: &Path) -> Option<Opening> {
 
 /// Reads the arguments of the app, without its own name. `folder` is where it was started.
 pub fn from_arguments(arguments: &[String], folder: &Path) -> Option<Opening> {
+    if let Some((instance, target)) = read_shortcut(arguments) {
+        return Some(Opening::Play { instance, target });
+    }
     arguments
         .iter()
         .find_map(|one| read_file(&folder.join(one)).or_else(|| read_link(&Url::parse(one).ok()?)))
@@ -91,6 +100,7 @@ mod tests {
             Some(Opening::Project("sodium".into()))
         );
         for bad in [
+            format!("{scheme}://play/a"),
             format!("{scheme}://modrinth/"),
             format!("{scheme}://modrinth/a/b"),
             format!("{scheme}://modrinth/..%2Fa"),

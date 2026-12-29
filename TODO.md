@@ -37,5 +37,7 @@ The UI never shows anything listed here.
   - Plugins were tested with an invented folder, not with a server that is running. Those of CurseForge do not say
     which software they are for, so they are taken as Bukkit ones
   - Shared settings were tested without the real game. Packs that are folders are not shared
-  - Shortcuts, mclo.gs and Discord
+  - Discord
+  - Uploading to mclo.gs was only tested with an invented service: the real one was asked for its errors and limits
+  - Shortcuts of macOS and Linux were not opened, only written by the tests
 - [ ] Phase 9: release

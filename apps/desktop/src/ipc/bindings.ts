@@ -27,6 +27,11 @@ export const commands = {
 	console: (id: string, from: number, options?: InvokeOptions) => __TAURI_INVOKE<Console>("console", { id, from }, options),
 	logs: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<LogFile[]>("logs", { id }, options),
 	readLog: (id: string, kind: LogKind, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Line[]>("read_log", { id, kind, name }, options),
+	/** Sends a log to mclo.gs. The window asks the user first. */
+	shareLog: (id: string, log: LogPlace | null, options?: InvokeOptions) => __TAURI_INVOKE<SharedLog>("share_log", { id, log }, options),
+	unshareLog: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("unshare_log", { id }, options),
+	/** Leaves a shortcut on the desktop. Returns the name of its file. */
+	createShortcut: (id: string, target: PlayTarget | null, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_shortcut", { id, target, name }, options),
 	settings: (options?: InvokeOptions) => __TAURI_INVOKE<Settings>("settings", undefined, options),
 	saveSettings: (settings: Settings, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_settings", { settings }, options),
 	detectJava: (options?: InvokeOptions) => __TAURI_INVOKE<JavaInstall[]>("detect_java", undefined, options),
@@ -627,6 +632,12 @@ export type LogFile = {
 
 export type LogKind = "log" | "crash_report";
 
+/**  One of the files listed by [`Launcher::logs`]. */
+export type LogPlace = {
+	kind: LogKind,
+	name: string,
+};
+
 /**  How a player looks, and what it could wear. */
 export type Look = {
 	/**  `data:` address of the skin, always 64×64. */
@@ -671,7 +682,12 @@ export type Opening =
 /**  Modpack file. */
 { type: "pack"; value: string } | 
 /**  Project of Modrinth: `basalt://modrinth/<project>`. */
-{ type: "project"; value: string };
+{ type: "project"; value: string } | 
+/**  A shortcut of ours. Links cannot ask for it. */
+{ type: "play"; value: {
+	instance: string,
+	target?: PlayTarget | null,
+} };
 
 /**  There is something to open. The window asks for it, because it may not be ready yet. */
 export type OpeningArrived = null;
@@ -926,6 +942,11 @@ export type Settings = {
 export type Share = {
 	options: boolean,
 	resource_packs: boolean,
+};
+
+export type SharedLog = {
+	id: string,
+	url: string,
 };
 
 /**  Skin a player is wearing. */

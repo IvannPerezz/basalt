@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, FolderOpen, Search, TextSearch } from '@lucide/vue'
+import { Copy, FolderOpen, Search, Share2, TextSearch } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -13,6 +13,7 @@ import UiButton from '../ui/UiButton.vue'
 import UiChip from '../ui/UiChip.vue'
 import UiSelect from '../ui/UiSelect.vue'
 import VirtualList from '../ui/VirtualList.vue'
+import ShareLogDialog from './ShareLogDialog.vue'
 import { append, filterRows, LEVELS, toRows, wanted, type Row } from './logs'
 
 const { instance } = defineProps<{ instance: InstanceView }>()
@@ -159,6 +160,11 @@ async function copy(): Promise<void> {
     report(error)
   }
 }
+const sharing = ref(false)
+const file = computed(() => {
+  const found = files.value.find((one) => key(one) === source.value)
+  return found ? { kind: found.kind, name: found.name } : null
+})
 const folder = () => commands.openPlace({ type: 'instance', id: instance.id }).catch(report)
 </script>
 
@@ -172,6 +178,9 @@ const folder = () => commands.openPlace({ type: 'instance', id: instance.id }).c
       </label>
       <UiButton icon :aria-label="t('logs.copy')" :title="t('logs.copy')" :disabled="!shown.length" @click="copy">
         <Copy />
+      </UiButton>
+      <UiButton icon :aria-label="t('logs.share')" :title="t('logs.share')" :disabled="!rows.length" @click="sharing = true">
+        <Share2 />
       </UiButton>
       <UiButton icon :aria-label="t('instance.folder')" :title="t('instance.folder')" @click="folder">
         <FolderOpen />
@@ -215,6 +224,7 @@ const folder = () => commands.openPlace({ type: 'instance', id: instance.id }).c
         </div>
       </VirtualList>
     </div>
+    <ShareLogDialog v-model:open="sharing" :instance="instance.id" :log="file" />
   </section>
 </template>
 

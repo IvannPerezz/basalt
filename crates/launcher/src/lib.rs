@@ -14,11 +14,13 @@ mod places;
 mod run;
 mod settings;
 mod sharing;
+mod shortcut;
 mod skins;
 mod storage;
 mod store;
 #[cfg(test)]
 mod tests;
+mod upload;
 
 use std::{
     collections::HashMap,
@@ -62,8 +64,10 @@ pub use ping::ServerStatus;
 pub use places::{GameMode, PlayTarget, Server, ServerPlace, World, Worlds};
 pub use settings::{GameOptions, Hooks, OnPlay, Resolution, Settings, Variable};
 pub use sharing::Share;
+pub use shortcut::read_shortcut;
 pub use skins::{NewLook, SavedSkin, SkinFile};
 pub use storage::{JavaRuntime, StorageUse};
+pub use upload::{LogPlace, SharedLog};
 
 use instance::{Instance, clean_group, clean_name, decode_icon, new_id};
 use store::Store;
@@ -153,6 +157,8 @@ pub struct Launcher {
     waiting: Mutex<manual::Waiting>,
     /// Plugins of each server, while the app is open.
     plugins: Mutex<HashMap<String, Vec<content::Known>>>,
+    /// What allows to delete the logs that were shared since the app opened.
+    shared_logs: Mutex<HashMap<String, String>>,
     downloads_folder: Option<PathBuf>,
     /// The last search. A new one replaces it.
     searching: Mutex<CancellationToken>,
@@ -249,6 +255,7 @@ impl Launcher {
             details: Mutex::default(),
             waiting: Mutex::default(),
             plugins: Mutex::default(),
+            shared_logs: Mutex::default(),
             // Tests must not look at the files of whoever runs them.
             downloads_folder: if https_only {
                 dirs::download_dir()
@@ -459,6 +466,7 @@ impl Launcher {
         for folder in instance_folders(&self.dirs, id)? {
             blocking(move || remove_all(&folder)).await?;
         }
+        self.remove_shortcut_icon(id)?;
         self.store.remove(id)?;
         self.events.emit(Event::Removed(id.into()));
         Ok(())

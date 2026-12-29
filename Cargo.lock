@@ -479,6 +479,7 @@ dependencies = [
  "flate2",
  "hickory-resolver",
  "png",
+ "regex",
  "reqwest",
  "rusqlite",
  "serde",
@@ -491,6 +492,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "uuid",
+ "windows",
  "wiremock",
  "zip",
 ]

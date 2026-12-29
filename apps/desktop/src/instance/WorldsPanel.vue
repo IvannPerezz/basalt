@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Archive, Earth, Ellipsis, FolderOpen, Play, SearchX, Trash2 } from '@lucide/vue'
+import { AppWindow, Archive, Earth, Ellipsis, FolderOpen, Play, SearchX, Trash2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -14,6 +14,7 @@ import UiButton from '../ui/UiButton.vue'
 import UiMenu, { type MenuItem } from '../ui/UiMenu.vue'
 import UiModal from '../ui/UiModal.vue'
 import PlaceRow from './PlaceRow.vue'
+import { createShortcut } from './shortcut'
 
 const { instance } = defineProps<{ instance: InstanceView }>()
 const { t } = useI18n()
@@ -78,6 +79,15 @@ const folder = () => commands.openPlace({ type: 'instance', id: instance.id }).c
 
 const actions = (world: World): MenuItem[] => [
   { label: t('worlds.back_up'), icon: Archive, disabled: busy.value, action: () => void backUp(world) },
+  ...(worlds.value?.direct
+    ? [
+        {
+          label: t('instance.shortcut'),
+          icon: AppWindow,
+          action: () => void createShortcut(instance.id, world.name, { type: 'world', folder: world.folder }),
+        },
+      ]
+    : []),
   {
     label: t('worlds.remove'),
     icon: Trash2,

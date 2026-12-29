@@ -65,6 +65,7 @@ about 10 events per second.
   refuses what leaves the game folder, also through links.
 - `crates/launcher/src/sharing.rs`: `options.txt` and resource packs that instances share. The shared settings are in
   `shared/options.txt`, and `run/<id>/options.txt` is what the instance had the last time, to know what the user changed.
+- `crates/launcher/src/shortcut.rs`: shortcuts on the desktop. `upload.rs`: sends a log to mclo.gs.
 - `crates/packs`: reads and writes `.mrpack` files, reads the ZIP files of CurseForge, and says which hosts their
   files can come from.
   `launcher/src/content/pack.rs` installs and updates them, `export.rs` makes them, and
@@ -183,6 +184,8 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   the same form: versions write some in different ways, and one that is wrong makes the game forget all of them.
 - Only ZIP packs are shared, not those of a modpack, as hard links. Each instance chooses which ones it uses, and one
   that was removed from an instance does not come back to it.
+- Shortcuts call the app with `--play <instance>`, not with a link: pages can open links, so those never start a game.
+- A log is only sent to mclo.gs after a dialog. It also hides IP addresses, and what allows to delete it stays in memory.
 - Java keeps the plugins of a running server open in Windows, so changing them fails with `file_in_use`.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.

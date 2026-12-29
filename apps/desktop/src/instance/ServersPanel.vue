@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, Ellipsis, Pencil, Play, Plus, RefreshCw, SearchX, Server as ServerIcon, Trash2 } from '@lucide/vue'
+import { AppWindow, Copy, Ellipsis, Pencil, Play, Plus, RefreshCw, SearchX, Server as ServerIcon, Trash2 } from '@lucide/vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -13,6 +13,7 @@ import UiButton from '../ui/UiButton.vue'
 import UiMenu, { type MenuItem } from '../ui/UiMenu.vue'
 import UiModal from '../ui/UiModal.vue'
 import PlaceRow from './PlaceRow.vue'
+import { createShortcut } from './shortcut'
 
 const { instance } = defineProps<{ instance: InstanceView }>()
 const { t, n } = useI18n()
@@ -107,6 +108,12 @@ async function copy(address: string): Promise<void> {
 
 const actions = (server: Server): MenuItem[] => [
   { label: t('servers.copy'), icon: Copy, action: () => void copy(server.address) },
+  {
+    label: t('instance.shortcut'),
+    icon: AppWindow,
+    action: () =>
+      void createShortcut(instance.id, server.name || server.address, { type: 'server', address: server.address }),
+  },
   { label: t('servers.edit'), icon: Pencil, disabled: busy.value, action: () => edit(server) },
   {
     label: t('servers.remove'),
