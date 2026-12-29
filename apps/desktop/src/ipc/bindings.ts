@@ -646,6 +646,8 @@ export type Update = {
 	version: string,
 	number: string,
 	channel: VersionChannel,
+	/**  What changes, as safe HTML. */
+	changelog?: string | null,
 	/**  Another installed project that asks for a different version. */
 	held_by?: string | null,
 };

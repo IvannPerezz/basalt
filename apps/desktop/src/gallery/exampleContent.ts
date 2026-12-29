@@ -200,6 +200,10 @@ export const contentAnswers: Record<string, (values: Values) => unknown> = {
         version: `${one.project}-39`,
         number: '1.39.0',
         channel: 'release',
+        changelog:
+          i === 2
+            ? null
+            : '<h2>Novedades</h2><ul><li>Arreglado un fallo de ejemplo al cambiar de mundo</li><li>Va algo más rápido</li><li>Textos nuevos</li></ul>',
         held_by: i === 1 ? 'Farolillos' : null,
       })),
   enable_content: ({ id, paths, enabled }) => {

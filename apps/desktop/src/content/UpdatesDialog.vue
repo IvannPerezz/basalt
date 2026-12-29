@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import { ChevronDown, CircleCheck, TriangleAlert } from '@lucide/vue'
+import { CircleCheck } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { errorText } from '../errors'
 import { commands, type InstallPlan, type InstanceView, type Update } from '../ipc/bindings'
 import { useContent } from '../stores/content'
-import CollapseBox from '../ui/CollapseBox.vue'
 import SkeletonBox from '../ui/SkeletonBox.vue'
+import StageBox from '../ui/StageBox.vue'
 import StateMessage from '../ui/StateMessage.vue'
-import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiModal from '../ui/UiModal.vue'
 import PlanList from './PlanList.vue'
-import ProjectIcon from './ProjectIcon.vue'
-import RichText from './RichText.vue'
+import UpdateCard from './UpdateCard.vue'
 
 const { instance } = defineProps<{ instance: InstanceView }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -50,19 +48,12 @@ function choose(path: string, on: boolean): void {
   else next.delete(path)
   chosen.value = next
 }
-
-const changes = ref<Record<string, string>>({})
-const reading = ref('')
-async function read(version: string): Promise<void> {
-  reading.value = reading.value === version ? '' : version
-  if (changes.value[version] !== undefined) return
-  try {
-    const { changelog } = await commands.projectVersion(version)
-    changes.value[version] = changelog ?? `<p>${t('project.no_changes')}</p>`
-  } catch (error) {
-    changes.value[version] = `<p>${errorText(error)}</p>`
-  }
-}
+const chooseAll = () => (chosen.value = new Set(updates.value?.map((one) => one.path)))
+const stage = computed(() => {
+  if (failure.value) return 'failure'
+  if (plans.value) return 'review'
+  return updates.value ? 'list' : 'loading'
+})
 
 /** Data packs belong to a world, so each one has its own plan. */
 async function review(): Promise<void> {
@@ -102,58 +93,49 @@ async function apply(found: { world: string | null; plan: InstallPlan }[]): Prom
 
 <template>
   <UiModal v-model:open="open" wide :title="t('content.updates')">
-    <p v-if="failure" role="alert" class="flex items-center gap-3 text-(--danger-text)">
-      {{ failure }} <UiButton @click="check">{{ t('state.retry') }}</UiButton>
-    </p>
-    <div v-else-if="plans" class="grid gap-4">
-      <p>{{ t('content.update_review') }}</p>
-      <PlanList v-for="{ world, plan } in plans" :key="world ?? ''" :plan />
-    </div>
-    <div v-else-if="!updates" class="grid gap-3" aria-busy="true">
-      <SkeletonBox v-for="i in 3" :key="i" class="h-11" />
-    </div>
-    <StateMessage
-      v-else-if="!updates.length"
-      :icon="CircleCheck"
-      :title="t('content.up_to_date')"
-      :text="t('content.up_to_date_help')"
-    />
-    <ul v-else class="grid gap-1">
-      <li v-for="one in updates" :key="one.path" class="py-1">
-        <div class="flex items-center gap-3">
-          <ProjectIcon :url="one.project.icon_url" :size="38" />
-          <button type="button" class="min-w-0 flex-1 text-left" :aria-expanded="reading === one.version" @click="read(one.version)">
-            <span class="flex items-center gap-1.5 font-semibold text-strong">
-              <span class="truncate">{{ one.project.title }}</span>
-              <ChevronDown :size="15" class="flex-none transition-transform" :class="{ 'rotate-180': reading === one.version }" />
-            </span>
-            <span class="block truncate text-xs text-soft">
-              {{ one.from }} → {{ one.number }}<template v-if="one.world"> · {{ one.world }}</template>
-            </span>
-          </button>
-          <ToggleSwitch
-            :model-value="chosen.has(one.path)"
-            :label="one.project.title"
-            @update:model-value="choose(one.path, $event)"
-          />
-        </div>
-        <p v-if="one.held_by" class="mt-1 flex gap-2 text-(--warn-text)">
-          <TriangleAlert :size="16" class="mt-0.5 flex-none" /> {{ t('content.held', { name: one.held_by }) }}
+    <StageBox :stage>
+      <p v-if="failure" role="alert" class="flex items-center gap-3 text-(--danger-text)">
+        {{ failure }} <UiButton @click="check">{{ t('state.retry') }}</UiButton>
+      </p>
+      <div v-else-if="plans" class="grid gap-4">
+        <p>{{ t('content.update_review') }}</p>
+        <PlanList v-for="{ world, plan } in plans" :key="world ?? ''" :plan />
+      </div>
+      <div v-else-if="!updates" class="grid gap-2" aria-busy="true">
+        <SkeletonBox v-for="i in 3" :key="i" class="h-16" />
+      </div>
+      <StateMessage
+        v-else-if="!updates.length"
+        :icon="CircleCheck"
+        :title="t('content.up_to_date')"
+        :text="t('content.up_to_date_help')"
+      />
+      <ul v-else class="grid gap-2">
+        <UpdateCard
+          v-for="(one, i) in updates"
+          :key="one.path"
+          :update="one"
+          :game="instance.game"
+          :order="i"
+          :model-value="chosen.has(one.path)"
+          @update:model-value="choose(one.path, $event)"
+        />
+      </ul>
+    </StageBox>
+    <template v-if="!failure && updates?.length" #actions>
+      <template v-if="plans">
+        <UiButton @click="plans = undefined">{{ t('nav.back') }}</UiButton>
+        <UiButton variant="primary" :loading="working" @click="apply(plans)">{{ t('content.update') }}</UiButton>
+      </template>
+      <template v-else>
+        <p class="mr-auto self-center text-soft tabular-nums" aria-live="polite">
+          {{ t('content.chosen', { count: picked.length, total: updates.length }) }}
         </p>
-        <CollapseBox :open="reading === one.version">
-          <RichText v-if="changes[one.version] !== undefined" class="max-h-64 overflow-y-auto py-3" :html="changes[one.version] ?? ''" />
-          <SkeletonBox v-else class="my-2 h-12" />
-        </CollapseBox>
-      </li>
-    </ul>
-    <template #actions>
-      <UiButton @click="open = false">{{ t('state.cancel') }}</UiButton>
-      <UiButton v-if="plans" variant="primary" :loading="working" @click="apply(plans)">
-        {{ t('content.update') }}
-      </UiButton>
-      <UiButton v-else-if="updates?.length" variant="primary" :disabled="!picked.length" :loading="working" @click="review">
-        {{ t('content.update_count', { count: picked.length }) }}
-      </UiButton>
+        <UiButton v-if="picked.length < updates.length" @click="chooseAll">{{ t('content.choose_all') }}</UiButton>
+        <UiButton variant="primary" :disabled="!picked.length" :loading="working" @click="review">
+          {{ picked.length ? t('content.update_count', { count: picked.length }) : t('content.update') }}
+        </UiButton>
+      </template>
     </template>
   </UiModal>
 </template>

@@ -117,6 +117,8 @@ pub struct Update {
     pub version: String,
     pub number: String,
     pub channel: Channel,
+    /// What changes, as safe HTML.
+    pub changelog: Option<String>,
     /// Another installed project that asks for a different version.
     pub held_by: Option<String>,
 }
@@ -433,6 +435,7 @@ impl Launcher {
                     version: new.id.clone(),
                     number: new.number.clone(),
                     channel: new.channel,
+                    changelog: new.changelog.clone(),
                     held_by: held
                         .get(link.project.as_str())
                         .filter(|(version, _)| *version != new.id)
