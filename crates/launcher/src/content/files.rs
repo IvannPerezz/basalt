@@ -175,6 +175,8 @@ pub(super) fn scan(game: &Path, known: Vec<Entry>, loader: Option<&str>) -> Resu
             list(game, &place, ProjectKind::DataPack, &mut found);
         }
     }
+    // Only Windows lists folders in order.
+    found.sort_by(|a, b| a.path.cmp(&b.path));
     let mut known: HashMap<String, Entry> = known
         .into_iter()
         .map(|entry| (entry.path.clone(), entry))
