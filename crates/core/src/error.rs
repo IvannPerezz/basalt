@@ -31,6 +31,10 @@ pub enum ErrorCode {
     GameNotOwned,
     NoGameProfile,
     SecretStorage,
+    Busy,
+    AlreadyRunning,
+    NoAccount,
+    HookFailed,
     Cancelled,
     Internal,
 }
@@ -99,6 +103,16 @@ pub enum AppError {
     RateLimited(String),
     #[error(transparent)]
     Auth(#[from] AuthError),
+    /// The instance is being installed or played.
+    #[error("{0} is in use")]
+    Busy(String),
+    #[error("another launcher is using the same data folder")]
+    AlreadyRunning,
+    #[error("no account; sign in first")]
+    NoAccount,
+    /// A command of the user, before or after the game.
+    #[error("a hook failed: {0}")]
+    Hook(String),
     #[error("operation cancelled")]
     Cancelled,
     #[error("internal error: {0}")]
@@ -135,6 +149,10 @@ impl AppError {
                 AuthError::NoGameProfile => ErrorCode::NoGameProfile,
                 AuthError::SecretStorage(_) => ErrorCode::SecretStorage,
             },
+            Self::Busy(_) => ErrorCode::Busy,
+            Self::AlreadyRunning => ErrorCode::AlreadyRunning,
+            Self::NoAccount => ErrorCode::NoAccount,
+            Self::Hook(_) => ErrorCode::HookFailed,
             Self::Cancelled => ErrorCode::Cancelled,
             Self::Internal(_) => ErrorCode::Internal,
         }

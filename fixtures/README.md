@@ -13,6 +13,7 @@ the lists being complete. Field names and values are unmodified, except the SVG 
 | `forge/install_*`, `forge/version_*`, `neoforge/install_*` | Files inside the official installers, without their images |
 | `neoforge/` | `maven.neoforged.net/api/maven/versions/releases/net/neoforged/` |
 | `modrinth/` | `api.modrinth.com/v2` |
+| `crashes/` | Output of the game with broken test mods or an old Java, without the user folder |
 
 There are no CurseForge fixtures: its API needs a key, and its terms forbid storing responses.
 Tests for that provider must use hand-written data.

@@ -1,6 +1,7 @@
 //! Downloads everything a version needs.
 
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
@@ -32,6 +33,8 @@ pub struct Installer<'a> {
     pub platform: Platform,
     /// [`Verify::Hash`] repairs damaged files.
     pub verify: Verify,
+    /// Java chosen by the user for each major version, instead of the runtimes of Mojang.
+    pub java_by_major: &'a BTreeMap<u32, PathBuf>,
     pub cancel: &'a CancellationToken,
     /// Receives bytes done and total.
     pub progress: &'a (dyn Fn(u64, u64) + Sync),
@@ -133,6 +136,7 @@ impl Installer<'_> {
         let required = version.java();
         let mut runtime = None;
         let mut java_major = required.major_version;
+        let java = java.or_else(|| Some(self.java_by_major.get(&java_major)?.as_path()));
         let java = if let Some(path) = java {
             let install = java::probe(path).await?;
             java::check_compatible(&install, &required)?;

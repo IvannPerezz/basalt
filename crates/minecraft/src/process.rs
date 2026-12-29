@@ -203,6 +203,67 @@ pub async fn run_tool(
     )))
 }
 
+/// Splits a command written by the user into program and arguments. Double quotes keep spaces.
+///
+/// There is no shell: nothing else has a special meaning, not even `\`, common in Windows paths.
+///
+/// # Errors
+/// [`AppError::InvalidInput`] if a quote is not closed.
+pub fn split_command(text: &str) -> Result<Vec<String>, AppError> {
+    let mut parts = Vec::new();
+    let mut part: Option<String> = None;
+    let mut quoted = false;
+    for c in text.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                part.get_or_insert_default();
+            }
+            c if c.is_whitespace() && !quoted => parts.extend(part.take()),
+            c => part.get_or_insert_default().push(c),
+        }
+    }
+    if quoted {
+        return Err(AppError::InvalidInput(format!("unclosed quote: {text}")));
+    }
+    parts.extend(part);
+    Ok(parts)
+}
+
+/// Runs a command of the user before or after the game and waits for it.
+///
+/// # Errors
+/// [`AppError::Hook`] if it cannot start or reports a failure, or cancellation.
+pub async fn run_hook(
+    command: &[String],
+    dir: &Path,
+    env: &[(String, String)],
+    cancel: &CancellationToken,
+) -> Result<(), AppError> {
+    let Some((program, args)) = command.split_first() else {
+        return Ok(());
+    };
+    let failed = |why: String| AppError::Hook(format!("{program}: {why}"));
+    let mut command = Command::new(program);
+    command
+        .args(args)
+        .current_dir(dir)
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    hide_console(&mut command);
+    let status = tokio::select! {
+        () = cancel.cancelled() => return Err(AppError::Cancelled),
+        status = command.status() => status.map_err(|e| failed(e.to_string()))?,
+    };
+    if status.success() {
+        return Ok(());
+    }
+    Err(failed(format!("exit code {:?}", status.code())))
+}
+
 /// Removes settings of other Java programs that would change or break this one.
 fn clean_environment(command: &mut Command, keep: &[(String, String)]) {
     for name in ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"] {
@@ -215,7 +276,14 @@ fn clean_environment(command: &mut Command, keep: &[(String, String)]) {
 fn command(launch: &LaunchCommand) -> Result<Command, AppError> {
     fs::create_dir_all(&launch.game_dir)?;
     launch.write_argfile()?;
-    let mut command = Command::new(&launch.java);
+    let mut command = match launch.wrapper.split_first() {
+        Some((program, args)) => {
+            let mut command = Command::new(program);
+            command.args(args).arg(&launch.java);
+            command
+        }
+        None => Command::new(&launch.java),
+    };
     match &launch.argfile {
         Some(path) => {
             let mut arg = std::ffi::OsString::from("@");
@@ -296,6 +364,51 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
         panic!("the process stopped with its handle");
+    }
+
+    #[test]
+    fn splits_commands_without_a_shell() {
+        let split = |text| split_command(text).unwrap();
+        assert_eq!(
+            split(r#"  "C:\My Tools\a.exe" -x  "" b"c d" "#),
+            [r"C:\My Tools\a.exe", "-x", "", "bc d"]
+        );
+        assert_eq!(split("a; b $HOME & c"), ["a;", "b", "$HOME", "&", "c"]);
+        assert!(split("  ").is_empty());
+        assert!(split_command("\"a").is_err());
+    }
+
+    #[tokio::test]
+    async fn the_wrapper_starts_java() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut launch = shell("unused", dir.path());
+        // The wrapper prints the command it was given instead of running it.
+        launch.wrapper = if cfg!(windows) {
+            vec!["cmd.exe".into(), "/c".into(), "echo".into()]
+        } else {
+            vec!["echo".into()]
+        };
+        let log = dir.path().join("log");
+        let mut game = GameProcess::start(&launch, log.clone()).unwrap();
+        game.wait().await.unwrap();
+        let text = fs::read_to_string(log).unwrap();
+        assert!(text.contains(&launch.java.display().to_string()) && text.contains("unused"));
+    }
+
+    #[tokio::test]
+    async fn a_failed_hook_is_reported() {
+        let run = async |code: &str| {
+            let command = if cfg!(windows) {
+                ["cmd.exe", "/c", "exit", code].map(String::from).to_vec()
+            } else {
+                ["sh", "-c", &format!("exit {code}")]
+                    .map(String::from)
+                    .to_vec()
+            };
+            run_hook(&command, Path::new("."), &[], &CancellationToken::new()).await
+        };
+        run("0").await.unwrap();
+        assert!(matches!(run("3").await, Err(AppError::Hook(_))));
     }
 
     #[tokio::test]

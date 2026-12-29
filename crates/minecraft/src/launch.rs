@@ -53,6 +53,9 @@ pub struct LaunchOptions {
     pub jvm_args: Option<Vec<String>>,
     pub env: Vec<(String, String)>,
     pub resolution: Option<(u32, u32)>,
+    pub fullscreen: bool,
+    /// Program, and its arguments, that starts Java. Empty to start it directly.
+    pub wrapper: Vec<String>,
     pub quick_play: Option<QuickPlay>,
 }
 
@@ -65,6 +68,7 @@ pub struct LaunchCommand {
     pub jvm: Vec<String>,
     pub game: Vec<String>,
     pub env: Vec<(String, String)>,
+    pub wrapper: Vec<String>,
     pub game_dir: PathBuf,
     /// Java 9+ reads `jvm` from this file, which avoids the length limit of Windows.
     pub argfile: Option<PathBuf>,
@@ -159,6 +163,10 @@ impl LaunchCommand {
         if let Some(arguments) = &version.arguments {
             game.extend(resolve(&arguments.game, platform, features).map(fill));
         }
+        // Versions before 1.6 have no options: they take anything as the name of the player.
+        if options.fullscreen && game.iter().any(|arg| arg == "--gameDir") {
+            game.push("--fullscreen".into());
+        }
         if !modern_quick_play {
             match &options.quick_play {
                 Some(QuickPlay::Server { host, port }) => {
@@ -183,6 +191,7 @@ impl LaunchCommand {
             jvm,
             game,
             env,
+            wrapper: options.wrapper.clone(),
             game_dir: options.game_dir.clone(),
             argfile: modern_java.then(|| options.run_dir.join("java.args")),
             secret: options.session.access_token.clone(),
@@ -196,6 +205,7 @@ impl LaunchCommand {
             jvm: args,
             game: Vec::new(),
             env: Vec::new(),
+            wrapper: Vec::new(),
             game_dir: dir.into(),
             argfile: None,
             secret: Secret::new(""),
@@ -430,6 +440,8 @@ mod tests {
             jvm_args: None,
             env: Vec::new(),
             resolution: None,
+            fullscreen: false,
+            wrapper: Vec::new(),
             quick_play: None,
         }
     }

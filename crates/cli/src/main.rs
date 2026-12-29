@@ -3,6 +3,7 @@
 mod account;
 
 use std::{
+    collections::BTreeMap,
     io::{IsTerminal, Write, stderr},
     path::PathBuf,
     process::ExitCode,
@@ -225,6 +226,7 @@ async fn install(
             } else {
                 Verify::Size
             },
+            java_by_major: &BTreeMap::new(),
             cancel,
             progress,
         };
@@ -334,6 +336,8 @@ fn command(
             jvm_args: None,
             env: Vec::new(),
             resolution: None,
+            fullscreen: false,
+            wrapper: Vec::new(),
             quick_play: None,
         },
     )
