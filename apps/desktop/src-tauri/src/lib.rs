@@ -154,10 +154,12 @@ pub fn run() -> tauri::Result<()> {
             let core = open_launcher(app.handle());
             if let Ok(launcher) = &core.0 {
                 let launcher = launcher.clone();
+                let app = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     if let Err(error) = launcher.resume() {
                         tracing::error!(%error, "running games could not be found");
                     }
+                    window::ready(&app);
                 });
             }
             app.manage(core);

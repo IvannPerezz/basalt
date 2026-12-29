@@ -15,6 +15,8 @@ const MAIN: &str = "main";
 
 #[derive(Default)]
 struct State {
+    /// Set once the games of the last time were found. Those never hide the window.
+    ready: bool,
     games: HashSet<String>,
     /// What was done to the window when the first game opened.
     done: Option<OnPlay>,
@@ -58,6 +60,11 @@ fn with<T>(app: &AppHandle, change: impl FnOnce(&mut State) -> T) -> Option<T> {
     Some(change(&mut state))
 }
 
+/// From now on a game that opens can hide the window.
+pub fn ready(app: &AppHandle) {
+    with(app, |state| state.ready = true);
+}
+
 /// Whether there is no window because the user wanted it closed while playing.
 pub fn hidden_by_game(app: &AppHandle) -> bool {
     with(app, |state| {
@@ -75,10 +82,10 @@ pub fn follow_game(app: &AppHandle, id: &str, running: bool) {
         } else {
             state.games.remove(id);
         }
-        (before, state.games.len())
+        (before, state.games.len(), state.ready)
     });
     match change {
-        Some((0, 1)) => {
+        Some((0, 1, true)) => {
             let core = app.try_state::<Core>();
             let settings = core.and_then(|core| core.0.as_ref().ok()?.settings().ok());
             let wanted = settings.map(|s| s.on_play).unwrap_or_default();
@@ -100,7 +107,7 @@ pub fn follow_game(app: &AppHandle, id: &str, running: bool) {
                 }
             }
         }
-        Some((1, 0)) if with(app, |state| state.done.take()).flatten().is_some() => show(app),
+        Some((1, 0, _)) if with(app, |state| state.done.take()).flatten().is_some() => show(app),
         _ => {}
     }
 }

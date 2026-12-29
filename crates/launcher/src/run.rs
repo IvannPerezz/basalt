@@ -302,6 +302,7 @@ impl Launcher {
                     rosetta: false,
                 };
                 let stop = self.reserve(&id, Some(running))?;
+                self.announce(&id)?;
                 let this = Arc::clone(self);
                 tokio::spawn(async move { this.follow_again(&id, process, stop).await });
             } else {
