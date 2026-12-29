@@ -14,6 +14,7 @@ Minecraft: Java Edition launcher in Rust, Tauri 2 and Vue 3. Code, comments and 
 | Frontend checks | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
 | Regenerate IPC types | `UPDATE_BINDINGS=1 cargo test -p basalt-desktop` |
 | Core without UI | `cargo run -p basalt-cli -- --help` |
+| Real install check, no account | `cargo run --release -p basalt-cli -- --data-dir <temp> check 26.4.1` |
 
 Always start Tauri through `npm run tauri`: `scripts/tauri.mjs` injects the identity.
 
@@ -32,6 +33,14 @@ Adding a command: write it in `commands.rs`, list it in `collect_commands!` (`li
 Errors: add the variant to `AppError` and `ErrorCode`; the type check then demands its translation
 in `i18n/en.ts` and `i18n/es.ts`. Long tasks report through `TaskReporter`, which limits progress to
 about 10 events per second.
+
+- `crates/net`: every download goes through `Client::download_all`, which verifies and renames.
+- `crates/minecraft`: `Installer::install` → `Installed::prepare` → `LaunchCommand::build` →
+  `GameProcess::start`.
+- `core::paths::safe_join` is the only way to join a path that comes from outside.
+
+Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is the game folder;
+`run/<id>` holds natives and the argument file; everything else is shared.
 
 ## Conventions
 
@@ -52,4 +61,12 @@ about 10 events per second.
 - Modrinth search: read `all_project_types`; `project_type` says `mod` for many plugins.
 - CurseForge: the key goes only to allowlisted CurseForge hosts, `mediafilez.forgecdn.net` is not a
   way around it, and API responses are never written to disk.
+- TLS uses `aws-lc-rs`, the provider rustls recommends; `ring` is deprecated there.
+- Existing files are checked by size; `--repair` checks hashes. Files are only renamed into place
+  after their hash is verified. Metadata without a stable size always checks the hash.
+- Java 9+ gets its arguments from a file in the Windows legacy code page, because `java.exe` does
+  not read UTF-8 (user folders have accents). Java 8 gets `CLASSPATH`. The token is never written.
+- The game output goes to a file, not a pipe, so the game survives when the launcher closes.
+- `default-user-jvm` flags from Mojang apply unless the user sets their own; choosing the memory
+  removes only the memory ones.
 - The OAuth loopback server listens on both `127.0.0.1` and `::1`.
