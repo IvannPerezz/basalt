@@ -1,0 +1,36 @@
+//! App identity. Edit `identity.json` at the repository root, never this file.
+
+pub const NAME: &str = env!("APP_NAME");
+pub const IDENTIFIER: &str = env!("APP_IDENTIFIER");
+pub const DEEP_LINK_SCHEME: &str = env!("APP_DEEP_LINK_SCHEME");
+pub const REPOSITORY: &str = env!("APP_REPOSITORY");
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// `User-Agent` sent with every HTTP request.
+#[must_use]
+pub fn user_agent() -> String {
+    format!("{NAME}/{VERSION} (+{REPOSITORY})")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn user_agent_identifies_the_app_and_its_version() {
+        let ua = user_agent();
+        assert!(ua.starts_with(&format!("{NAME}/{VERSION} ")));
+        assert!(ua.contains(REPOSITORY));
+        assert!(ua.is_ascii());
+    }
+
+    #[test]
+    fn deep_link_scheme_is_a_valid_url_scheme() {
+        assert!(DEEP_LINK_SCHEME.starts_with(|c: char| c.is_ascii_lowercase()));
+        assert!(
+            DEEP_LINK_SCHEME
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "+-.".contains(c))
+        );
+    }
+}

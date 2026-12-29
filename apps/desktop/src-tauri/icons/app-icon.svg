@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Three basalt columns seen from above. Original artwork, GPL-3.0-only. -->
+  <defs>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#353b47" /><stop offset="1" stop-color="#171a20" />
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#b)" />
+  <g stroke="#171a20" stroke-width="20" stroke-linejoin="round">
+    <path fill="#ff9a62" d="M512 206l150 87v173l-150 87-150-87V293z" />
+    <path fill="#9aa5b8" d="M362 466l150 87v173l-150 87-150-87V553z" />
+    <path fill="#c9d1de" d="M662 466l150 87v173l-150 87-150-87V553z" />
+  </g>
+</svg>

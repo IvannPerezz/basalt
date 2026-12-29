@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Permissions of the main window. Keep this list minimal: no generic shell or fs access.",
+  "windows": ["main"],
+  "permissions": ["allow-app-info"]
+}

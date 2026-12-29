@@ -1,0 +1,28 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #16181c;
+  color: #ecedee;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 100vh;
+}
+
+h1 {
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+p {
+  margin: 0.5rem 0 0;
+  color: #b0b3b8;
+  font-variant-numeric: tabular-nums;
+}
