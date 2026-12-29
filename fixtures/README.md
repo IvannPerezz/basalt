@@ -10,6 +10,7 @@ the lists being complete. Field names and values are unmodified, except the SVG 
 | `fabric/` | `meta.fabricmc.net/v2/versions/loader/...` |
 | `quilt/` | `meta.quiltmc.org/v3/versions/loader/...` (kept in the unsorted order of the API) |
 | `forge/` | `files.minecraftforge.net/net/minecraftforge/forge/` |
+| `forge/install_*`, `forge/version_*`, `neoforge/install_*` | Files inside the official installers, without their images |
 | `neoforge/` | `maven.neoforged.net/api/maven/versions/releases/net/neoforged/` |
 | `modrinth/` | `api.modrinth.com/v2` |
 

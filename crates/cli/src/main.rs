@@ -17,6 +17,7 @@ use basalt_core::{
     secret::Secret,
     task::{EventSink, TaskEvent, TaskReporter, TaskState},
 };
+use basalt_loaders::{Catalog, Loader, LoaderInstaller, preselected};
 use basalt_minecraft::{
     install::{Installed, Installer},
     java,
@@ -50,6 +51,11 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
+    /// List the versions of a mod loader, or the games it supports.
+    Loaders {
+        loader: Loader,
+        game: Option<String>,
+    },
     /// Download everything a version needs.
     Install(Target),
     /// Install a version and print its launch command, with placeholder account data.
@@ -72,6 +78,12 @@ enum Command {
 struct Target {
     /// Version id, `release` or `snapshot`.
     version: String,
+    /// Mod loader: fabric, quilt, forge or neoforge.
+    #[arg(long)]
+    loader: Option<Loader>,
+    /// Version of the mod loader. By default, the recommended or the newest stable one.
+    #[arg(long, requires = "loader")]
+    loader_version: Option<String>,
     /// Java executable to use instead of the one from Mojang.
     #[arg(long)]
     java: Option<PathBuf>,
@@ -126,6 +138,37 @@ async fn run(cli: Cli, cancel: &CancellationToken) -> Result<(), AppError> {
                 if all || version.kind == VersionKind::Release {
                     println!("{:<20} {}", version.id, version.release_time);
                 }
+            }
+        }
+        Command::Loaders { loader, game } => {
+            let catalog = Catalog {
+                net: &net,
+                dirs: &dirs,
+                cancel,
+            };
+            let Some(game) = game else {
+                println!("{}", catalog.games(loader).await?.join("\n"));
+                return Ok(());
+            };
+            let versions = catalog.versions(loader, &game).await?;
+            let default = preselected(&versions).map(|v| v.version.clone());
+            for v in versions {
+                let mark = if Some(&v.version) == default.as_ref() {
+                    '*'
+                } else {
+                    ' '
+                };
+                print!("{mark} {:<28} {:?}", v.version, v.channel);
+                if v.recommended {
+                    print!(" recommended");
+                }
+                if v.latest {
+                    print!(" latest");
+                }
+                if let Some(reason) = v.unavailable {
+                    print!(" unavailable: {reason:?}");
+                }
+                println!();
             }
         }
         Command::Install(target) => {
@@ -185,8 +228,23 @@ async fn install(
             cancel,
             progress,
         };
-        installer
-            .install(&target.version, target.java.as_deref())
+        let java = target.java.as_deref();
+        let Some(loader) = target.loader else {
+            return installer.install(&target.version, java).await;
+        };
+        let manifest = VersionManifest::load(net, dirs, cancel).await?;
+        let game = &manifest.find(&target.version)?.id;
+        let version = if let Some(version) = &target.loader_version {
+            version.clone()
+        } else {
+            let catalog = Catalog { net, dirs, cancel };
+            let versions = catalog.versions(loader, game).await?;
+            preselected(&versions)
+                .map(|v| v.version.clone())
+                .ok_or_else(|| AppError::NotFound(format!("{loader} for Minecraft {game}")))?
+        };
+        LoaderInstaller { game: &installer }
+            .install(loader, game, &version, java)
             .await
     })
     .await?;

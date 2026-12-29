@@ -365,6 +365,7 @@ version = "0.0.0"
 dependencies = [
  "basalt-auth",
  "basalt-core",
+ "basalt-loaders",
  "basalt-minecraft",
  "basalt-net",
  "clap",
@@ -413,6 +414,19 @@ dependencies = [
 [[package]]
 name = "basalt-loaders"
 version = "0.0.0"
+dependencies = [
+ "basalt-core",
+ "basalt-minecraft",
+ "basalt-net",
+ "futures",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "zip",
+]
 
 [[package]]
 name = "basalt-minecraft"

@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 basalt-auth = { path = "crates/auth" }
 basalt-core = { path = "crates/core" }
+basalt-loaders = { path = "crates/loaders" }
 basalt-minecraft = { path = "crates/minecraft" }
 basalt-net = { path = "crates/net" }
 
