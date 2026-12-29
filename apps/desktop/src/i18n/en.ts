@@ -3,6 +3,14 @@ import type { ErrorCode } from '../ipc/bindings'
 // `satisfies` makes the build fail when a backend error code has no translation.
 export const en = {
   app: { version: 'Version {version}' },
+  window: { minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close' },
+  play: {
+    install: 'Install',
+    installing: 'Installing {percent}%',
+    play: 'Play',
+    starting: 'Starting…',
+    stop: 'Stop',
+  },
   error: {
     io: 'A file could not be read or written.',
     invalid_input: 'Some of the information entered is not valid.',

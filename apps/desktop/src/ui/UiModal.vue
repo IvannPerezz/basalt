@@ -1,0 +1,111 @@
+<script setup lang="ts">
+import { X } from '@lucide/vue'
+import { nextTick, toRef, useId, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { motionOf, usePresence } from '../motion'
+import UiButton from './UiButton.vue'
+
+const { origin = null } = defineProps<{
+  title: string
+  /** Element it grows from, such as the "+" button. By default, its own center. */
+  origin?: HTMLElement | null
+}>()
+const open = defineModel<boolean>('open', { required: true })
+const { t } = useI18n()
+
+const id = useId()
+const dialog = useTemplateRef('dialog')
+const scrim = useTemplateRef('scrim')
+const panel = useTemplateRef('panel')
+
+const mounted = usePresence(
+  toRef(open),
+  panel,
+  () => ({ scale: origin ? 0.4 : 0.94, opacity: 0 }),
+  (element) => {
+    if (!origin) return
+    const [from, to] = [origin.getBoundingClientRect(), element.getBoundingClientRect()]
+    const x = from.left + from.width / 2 - to.left
+    const y = from.top + from.height / 2 - to.top
+    element.style.transformOrigin = `${x}px ${y}px`
+  },
+)
+
+watch(
+  open,
+  async (isOpen) => {
+    await nextTick()
+    if (!scrim.value) return
+    // It keeps the focus inside and gives it back to the opener.
+    if (isOpen && !dialog.value?.open) {
+      dialog.value?.showModal()
+      motionOf(scrim.value).set({ opacity: 0 })
+    }
+    void motionOf(scrim.value).to({ opacity: isOpen ? 1 : 0 }, isOpen ? 'ui' : 'exit')
+  },
+  { immediate: true },
+)
+</script>
+
+<template>
+  <Teleport to="body">
+    <dialog
+      v-if="mounted"
+      ref="dialog"
+      class="dialog"
+      :class="{ leaving: !open }"
+      :aria-labelledby="id"
+      @cancel.prevent="open = false"
+    >
+      <div ref="scrim" class="scrim" @click="open = false" />
+      <section ref="panel" class="panel glass">
+        <header class="mb-4 flex items-center justify-between gap-4">
+          <h2 :id class="text-xl">{{ title }}</h2>
+          <UiButton icon variant="quiet" :aria-label="t('window.close')" @click="open = false">
+            <X />
+          </UiButton>
+        </header>
+        <slot />
+        <footer v-if="$slots.actions" class="mt-6 flex justify-end gap-2">
+          <slot name="actions" />
+        </footer>
+      </section>
+    </dialog>
+  </Teleport>
+</template>
+
+<style scoped>
+.dialog {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  place-items: center;
+  background: none;
+  color: inherit;
+}
+/* The page can already be used while the dialog leaves. */
+.dialog.leaving {
+  pointer-events: none;
+}
+.dialog::backdrop {
+  background: none;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+.panel {
+  position: relative;
+  width: min(520px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  border-radius: 20px;
+  padding: 20px;
+}
+</style>

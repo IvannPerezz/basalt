@@ -2,6 +2,14 @@ import type { Messages } from './en'
 
 export const es: Messages = {
   app: { version: 'Versión {version}' },
+  window: { minimize: 'Minimizar', maximize: 'Maximizar', restore: 'Restaurar', close: 'Cerrar' },
+  play: {
+    install: 'Instalar',
+    installing: 'Instalando {percent} %',
+    play: 'Jugar',
+    starting: 'Iniciando…',
+    stop: 'Detener',
+  },
   error: {
     io: 'No se ha podido leer o escribir un archivo.',
     invalid_input: 'Algunos datos introducidos no son válidos.',

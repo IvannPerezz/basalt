@@ -31,11 +31,18 @@ pub fn run() -> tauri::Result<()> {
         .invoke_handler(ipc.invoke_handler())
         .setup(move |app| {
             ipc.mount_events(app)?;
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title(identity::NAME)
                 .inner_size(1280.0, 800.0)
-                .min_inner_size(900.0, 600.0)
-                .build()?;
+                .min_inner_size(900.0, 600.0);
+            // macOS keeps its own buttons over the page. Elsewhere the page draws them.
+            #[cfg(target_os = "macos")]
+            let window = window
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(true);
+            #[cfg(not(target_os = "macos"))]
+            let window = window.decorations(false);
+            window.build()?;
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -26,6 +26,9 @@ Always start Tauri through `npm run tauri`: `scripts/tauri.mjs` injects the iden
 - `crates/*`: all the logic. They never depend on Tauri and must be usable from `crates/cli`.
 - `apps/desktop/src-tauri`: thin commands that validate, delegate and convert errors.
 - `apps/desktop/src`: Vue. `ipc/bindings.ts` is generated; a test fails when it is stale.
+- `apps/desktop/src/motion`: the only place with springs. `motionOf(element)` moves an element and
+  `usePresence` keeps it mounted while it leaves. `ui/` has the components and `gallery/` shows them
+  in development builds.
 - `fixtures/`: real API responses for tests.
 
 Adding a command: write it in `commands.rs`, list it in `collect_commands!` (`lib.rs`) and in
@@ -61,6 +64,11 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is t
 - TypeScript stays on 6.0: `typescript-eslint` 8.79 does not support 7.
 - npm workspaces, not pnpm: nothing extra to install.
 - Own accent color. Modrinth's green is part of its identity; only its neutral greys are reused.
+- Springs are our own: about 200 lines against a dependency, and they keep the velocity when
+  interrupted. Pills change their size with `clip-path`, which does not deform their ends.
+- Inter comes inside the app. The page never requests fonts.
+- A minimized WebView2 still says that the page is visible: use the window events to pause things.
+- Springs bounce a little on purpose, in both designs.
 - Never order or parse game versions as semver; use the Mojang manifest.
 - Quilt and NeoForge lists arrive unsorted and must be ordered by us. Fabric and Quilt answer with an
   error for a game they do not support, so ask for the list of games first.
