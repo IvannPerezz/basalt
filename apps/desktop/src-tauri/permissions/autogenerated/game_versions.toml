@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-game-versions"
+description = "Enables the game_versions command without any pre-configured scope."
+commands.allow = ["game_versions"]
+
+[[permission]]
+identifier = "deny-game-versions"
+description = "Denies the game_versions command without any pre-configured scope."
+commands.deny = ["game_versions"]

@@ -351,6 +351,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "specta",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -365,6 +366,7 @@ version = "0.0.0"
 dependencies = [
  "basalt-auth",
  "basalt-core",
+ "basalt-launcher",
  "basalt-loaders",
  "basalt-minecraft",
  "basalt-net",
@@ -401,14 +403,51 @@ dependencies = [
 name = "basalt-desktop"
 version = "0.0.0"
 dependencies = [
+ "basalt-auth",
  "basalt-core",
+ "basalt-launcher",
+ "basalt-loaders",
+ "basalt-minecraft",
+ "base64 0.23.1",
+ "open",
  "serde",
  "serde_json",
  "specta",
  "specta-typescript",
  "tauri",
  "tauri-build",
+ "tauri-plugin-single-instance",
  "tauri-specta",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "basalt-launcher"
+version = "0.0.0"
+dependencies = [
+ "basalt-auth",
+ "basalt-core",
+ "basalt-loaders",
+ "basalt-minecraft",
+ "basalt-net",
+ "base64 0.23.1",
+ "dirs 6.0.0",
+ "flate2",
+ "png",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "specta",
+ "sysinfo",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -421,6 +460,7 @@ dependencies = [
  "futures",
  "serde",
  "serde_json",
+ "specta",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -4243,6 +4283,22 @@ dependencies = [
  "syn 2.0.119",
  "tauri-codegen",
  "tauri-utils",
+]
+
+[[package]]
+name = "tauri-plugin-single-instance"
+version = "2.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "726b6da0dd5bd1344f84f4108a622c07d01923baacb5c803a605189672c5352f"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "thiserror 2.0.27",
+ "tokio",
+ "tracing",
+ "windows-sys 0.61.2",
+ "zbus",
 ]
 
 [[package]]

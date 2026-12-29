@@ -26,12 +26,14 @@ pub(crate) struct Profile {
 
 /// Skin a player is wearing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Skin {
     pub url: String,
     pub variant: SkinVariant,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum SkinVariant {
     #[serde(alias = "CLASSIC")]

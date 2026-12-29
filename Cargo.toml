@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 basalt-auth = { path = "crates/auth" }
 basalt-core = { path = "crates/core" }
+basalt-launcher = { path = "crates/launcher" }
 basalt-loaders = { path = "crates/loaders" }
 basalt-minecraft = { path = "crates/minecraft" }
 basalt-net = { path = "crates/net" }
@@ -53,6 +54,7 @@ wiremock = "0.6"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 tauri = { version = "2.13", default-features = false }
+tauri-plugin-single-instance = "2"
 tauri-build = { version = "2.8", default-features = false }
 
 # Release candidates: pinned exactly because rc releases break each other.

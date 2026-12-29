@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-account-face"
+description = "Enables the account_face command without any pre-configured scope."
+commands.allow = ["account_face"]
+
+[[permission]]
+identifier = "deny-account-face"
+description = "Denies the account_face command without any pre-configured scope."
+commands.deny = ["account_face"]

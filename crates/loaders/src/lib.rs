@@ -8,13 +8,14 @@ mod profile;
 
 use std::{fmt, str::FromStr};
 
-pub use catalog::{Catalog, Channel, LoaderVersion, Unavailable, preselected};
+pub use catalog::{Catalog, LoaderVersion, ReleaseChannel, Unavailable, preselected};
 pub use install::LoaderInstaller;
 
 use basalt_core::error::AppError;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum Loader {
     Fabric,

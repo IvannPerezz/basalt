@@ -23,6 +23,7 @@ const RENEW_BEFORE: u64 = 60 * 60;
 
 /// What the UI may know about an account. Tokens are never part of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Account {
     pub id: Uuid,
     pub name: String,

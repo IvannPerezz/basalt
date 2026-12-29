@@ -14,7 +14,7 @@ use basalt_core::{
     paths::{DataDirs, safe_join},
 };
 use basalt_net::{Client, Download, Hash, Verify};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
@@ -29,7 +29,8 @@ const MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 const EXECUTABLE: &str = if cfg!(windows) { "java.exe" } else { "java" };
 
 /// A Java installation that has been run to confirm it works.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct JavaInstall {
     pub path: PathBuf,
     pub version: String,

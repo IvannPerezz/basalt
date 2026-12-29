@@ -2,7 +2,7 @@ use std::{
     path::Path,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicU64, AtomicUsize, Ordering},
     },
     time::{Duration, SystemTime},
 };
@@ -44,6 +44,7 @@ const MAX_RETRY_AFTER: Duration = Duration::from_secs(120);
 pub struct Client {
     pub(crate) http: reqwest::Client,
     pub(crate) config: NetConfig,
+    concurrency: Arc<AtomicUsize>,
     requests: Arc<AtomicU64>,
 }
 
@@ -83,9 +84,19 @@ impl Client {
             .map_err(|e| AppError::Internal(format!("cannot create the HTTP client: {e}")))?;
         Ok(Self {
             http,
+            concurrency: Arc::new(AtomicUsize::new(config.concurrency)),
             config,
             requests: Arc::default(),
         })
+    }
+
+    /// Changes the number of simultaneous downloads, starting with the next batch.
+    pub fn set_concurrency(&self, downloads: usize) {
+        self.concurrency.store(downloads.max(1), Ordering::Relaxed);
+    }
+
+    pub(crate) fn concurrency(&self) -> usize {
+        self.concurrency.load(Ordering::Relaxed)
     }
 
     /// Number of HTTP requests sent since the client was created.

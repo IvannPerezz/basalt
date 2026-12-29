@@ -15,11 +15,23 @@ workspace = true
 custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
+basalt-auth = { workspace = true, features = ["specta"] }
 basalt-core = { workspace = true, features = ["specta"] }
+basalt-launcher = { workspace = true, features = ["specta"] }
+basalt-loaders = { workspace = true, features = ["specta"] }
+basalt-minecraft = { workspace = true, features = ["specta"] }
+base64 = { workspace = true }
+open = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true }
 tauri = { workspace = true, features = ["common-controls-v6", "compression", "wry", "x11"] }
+tauri-plugin-single-instance = { workspace = true }
 tauri-specta = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+uuid = { workspace = true }
 
 [dev-dependencies]
 specta-typescript = { workspace = true }

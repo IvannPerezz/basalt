@@ -1,24 +1,134 @@
 //! Tauri shell. Commands only validate, delegate to the core crates and convert errors.
 
 mod commands;
+mod window;
 
-use basalt_core::{identity, task::TaskEvent};
+use std::path::PathBuf;
+
+use basalt_auth::SystemKeyStore;
+use basalt_core::{
+    error::{AppError, IpcError},
+    identity,
+    paths::DataDirs,
+    task::TaskEvent,
+};
+use basalt_launcher::{Activity, Event, Events, InstanceView, Launcher};
 use serde::Serialize;
-use tauri::{WebviewUrl, WebviewWindowBuilder};
-use tauri_specta::{Builder, collect_commands, collect_events};
+use tauri::{AppHandle, Manager, RunEvent};
+use tauri_specta::{Builder, Event as _, collect_commands, collect_events};
+
+use commands::{Core, SignIn};
+use window::Playing;
 
 /// Task event as seen by the frontend.
 #[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
 pub struct TaskUpdate(pub TaskEvent);
 
+/// An instance is new or has changed.
+#[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
+pub struct InstanceUpdate(pub InstanceView);
+
+#[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
+pub struct InstanceRemoved(pub String);
+
+/// Installing or starting an instance failed.
+#[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
+pub struct InstanceProblem {
+    instance: String,
+    error: IpcError,
+}
+
+struct ToWindow(AppHandle);
+
+impl Events for ToWindow {
+    fn emit(&self, event: Event) {
+        let app = &self.0;
+        // Fails only while the window is closed, and it reads everything again when it opens.
+        let sent = match event {
+            Event::Task(event) => TaskUpdate(event).emit(app),
+            Event::Instance(view) => {
+                let running = matches!(view.activity, Some(Activity::Running { .. }));
+                window::follow_game(app, &view.id, running);
+                InstanceUpdate(*view).emit(app)
+            }
+            Event::Removed(id) => InstanceRemoved(id).emit(app),
+            Event::Problem { instance, error } => InstanceProblem { instance, error }.emit(app),
+        };
+        if let Err(error) = sent {
+            tracing::warn!(%error, "event not sent");
+        }
+    }
+}
+
 fn ipc() -> Builder<tauri::Wry> {
     Builder::new()
-        .commands(collect_commands![commands::app_info])
-        .events(collect_events![TaskUpdate])
-        // Only byte counts use u64; they stay far below 2^53.
+        .commands(collect_commands![
+            commands::app_info,
+            commands::instances,
+            commands::create_instance,
+            commands::edit_instance,
+            commands::duplicate_instance,
+            commands::delete_instance,
+            commands::install_instance,
+            commands::play_instance,
+            commands::stop_instance,
+            commands::game_versions,
+            commands::loader_games,
+            commands::loader_versions,
+            commands::console,
+            commands::logs,
+            commands::read_log,
+            commands::settings,
+            commands::save_settings,
+            commands::detect_java,
+            commands::check_java,
+            commands::storage,
+            commands::remove_java,
+            commands::clear_cache,
+            commands::open_place,
+            commands::accounts,
+            commands::account_face,
+            commands::refresh_account,
+            commands::use_account,
+            commands::remove_account,
+            commands::sign_in,
+            commands::start_device_sign_in,
+            commands::finish_device_sign_in,
+            commands::cancel_sign_in,
+        ])
+        .events(collect_events![
+            TaskUpdate,
+            InstanceUpdate,
+            InstanceRemoved,
+            InstanceProblem
+        ])
+        // Only byte counts and times use u64; they stay far below 2^53.
         .dangerously_cast_bigints_to_number()
-        // Types only travel from Rust to the UI, so one shape per type is enough.
+        // Every type has the same shape in both directions.
         .disable_serde_phases()
+}
+
+/// Folder of the data. `BASALT_DATA_DIR` changes it, to try things apart from the real one.
+fn data_dirs() -> Result<DataDirs, AppError> {
+    let variable = format!("{}_DATA_DIR", identity::NAME.to_uppercase());
+    match std::env::var_os(variable).map(PathBuf::from) {
+        Some(path) if path.is_absolute() => Ok(DataDirs::new(path)),
+        _ => DataDirs::default_location(),
+    }
+}
+
+fn open_launcher(app: &AppHandle) -> Core {
+    let opened = data_dirs().and_then(|dirs| {
+        Launcher::open(
+            dirs,
+            Box::new(SystemKeyStore),
+            Box::new(ToWindow(app.clone())),
+        )
+    });
+    if let Err(error) = &opened {
+        tracing::error!(%error, "the launcher could not open its data");
+    }
+    Core(opened.map_err(IpcError::from))
 }
 
 /// Starts the desktop app and blocks until it exits.
@@ -26,26 +136,45 @@ fn ipc() -> Builder<tauri::Wry> {
 /// # Errors
 /// Returns an error if the webview or the main window cannot be created.
 pub fn run() -> tauri::Result<()> {
+    #[cfg(debug_assertions)]
+    tracing_subscriber::fmt()
+        .with_max_level(tracing_subscriber::filter::LevelFilter::WARN)
+        .init();
     let ipc = ipc();
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        // First of all: a second copy only brings the first one to the front.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            window::show(app);
+        }))
         .invoke_handler(ipc.invoke_handler())
         .setup(move |app| {
             ipc.mount_events(app)?;
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                .title(identity::NAME)
-                .inner_size(1280.0, 800.0)
-                .min_inner_size(900.0, 600.0);
-            // macOS keeps its own buttons over the page. Elsewhere the page draws them.
-            #[cfg(target_os = "macos")]
-            let window = window
-                .title_bar_style(tauri::TitleBarStyle::Overlay)
-                .hidden_title(true);
-            #[cfg(not(target_os = "macos"))]
-            let window = window.decorations(false);
-            window.build()?;
+            app.manage(Playing::default());
+            app.manage(SignIn::default());
+            let core = open_launcher(app.handle());
+            if let Ok(launcher) = &core.0 {
+                let launcher = launcher.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(error) = launcher.resume() {
+                        tracing::error!(%error, "running games could not be found");
+                    }
+                });
+            }
+            app.manage(core);
+            window::create(app.handle())?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?;
+    app.run(|app, event| {
+        if let RunEvent::ExitRequested { api, code, .. } = event
+            && code.is_none()
+            && window::hidden_by_game(app)
+        {
+            // Only the window was closed, to free its memory while playing.
+            api.prevent_exit();
+        }
+    });
+    Ok(())
 }
 
 #[cfg(test)]

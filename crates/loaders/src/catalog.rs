@@ -20,9 +20,10 @@ const FORGE: &str = "https://files.minecraftforge.net/net/minecraftforge/forge";
 const NEOFORGE: &str = "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct LoaderVersion {
     pub version: String,
-    pub channel: Channel,
+    pub channel: ReleaseChannel,
     pub recommended: bool,
     pub latest: bool,
     /// Shown but disabled, with the reason.
@@ -30,13 +31,15 @@ pub struct LoaderVersion {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
-pub enum Channel {
+pub enum ReleaseChannel {
     Stable,
     Beta,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
 pub enum Unavailable {
     /// Published before Forge had installers.
@@ -51,7 +54,7 @@ pub fn preselected(versions: &[LoaderVersion]) -> Option<&LoaderVersion> {
     let usable = || versions.iter().filter(|v| v.unavailable.is_none());
     usable()
         .find(|v| v.recommended)
-        .or_else(|| usable().find(|v| v.channel == Channel::Stable))
+        .or_else(|| usable().find(|v| v.channel == ReleaseChannel::Stable))
         .or_else(|| usable().next())
 }
 
@@ -204,9 +207,9 @@ fn finish(mut versions: Vec<LoaderVersion>) -> Vec<LoaderVersion> {
 fn entry(version: String) -> LoaderVersion {
     LoaderVersion {
         channel: if version.contains("-beta") || version.contains("-alpha") {
-            Channel::Beta
+            ReleaseChannel::Beta
         } else {
-            Channel::Stable
+            ReleaseChannel::Stable
         },
         version,
         recommended: false,
@@ -355,8 +358,8 @@ mod tests {
         assert!(versions.is_sorted_by(|a, b| compare(&a.version, &b.version).is_ge()));
         assert!(versions[0].latest && !versions[1].latest);
         let chosen = preselected(&versions).unwrap();
-        let any_stable = versions.iter().any(|v| v.channel == Channel::Stable);
-        assert_eq!(chosen.channel == Channel::Stable, any_stable);
+        let any_stable = versions.iter().any(|v| v.channel == ReleaseChannel::Stable);
+        assert_eq!(chosen.channel == ReleaseChannel::Stable, any_stable);
     }
 
     #[test]

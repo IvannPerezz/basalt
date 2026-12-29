@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-loader-games"
+description = "Enables the loader_games command without any pre-configured scope."
+commands.allow = ["loader_games"]
+
+[[permission]]
+identifier = "deny-loader-games"
+description = "Denies the loader_games command without any pre-configured scope."
+commands.deny = ["loader_games"]

@@ -1,10 +1,62 @@
-use basalt_core::identity;
-use serde::Serialize;
+//! What the UI can ask for. Commands validate, delegate and convert errors.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use basalt_auth::{Account, DeviceLogin, MicrosoftTokens};
+use basalt_core::{
+    error::{AppError, IpcError},
+    identity,
+};
+use basalt_launcher::{
+    Console, GameVersion, InstanceEdit, InstanceView, Launcher, LogFile, LogKind, NewInstance,
+    Settings, StorageUse, total_memory_mb,
+};
+use basalt_loaders::{Loader, LoaderVersion};
+use basalt_minecraft::{java::JavaInstall, output::Line};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde::{Deserialize, Serialize};
+use tauri::State;
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+type Result<T> = std::result::Result<T, IpcError>;
+
+/// The launcher, or why it could not open.
+pub struct Core(pub Result<Arc<Launcher>>);
+
+impl Core {
+    fn get(&self) -> Result<&Arc<Launcher>> {
+        self.0.as_ref().map_err(Clone::clone)
+    }
+}
+
+/// The sign-in in progress. A new one replaces it.
+#[derive(Default)]
+pub struct SignIn {
+    cancel: Mutex<CancellationToken>,
+    device: Mutex<Option<DeviceLogin>>,
+}
+
+impl SignIn {
+    fn restart(&self) -> CancellationToken {
+        let fresh = CancellationToken::new();
+        let mut current = self.cancel.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *current, fresh.clone()).cancel();
+        fresh
+    }
+
+    fn current(&self) -> CancellationToken {
+        let current = self.cancel.lock().unwrap_or_else(PoisonError::into_inner);
+        current.clone()
+    }
+}
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
 pub struct AppInfo {
     name: &'static str,
     version: &'static str,
+    repository: &'static str,
+    memory_mb: u32,
 }
 
 #[tauri::command]
@@ -12,5 +64,280 @@ pub fn app_info() -> AppInfo {
     AppInfo {
         name: identity::NAME,
         version: identity::VERSION,
+        repository: identity::REPOSITORY,
+        memory_mb: total_memory_mb(),
     }
+}
+
+#[tauri::command]
+pub async fn instances(core: State<'_, Core>) -> Result<Vec<InstanceView>> {
+    Ok(core.get()?.instances()?)
+}
+
+#[tauri::command]
+pub async fn create_instance(core: State<'_, Core>, new: NewInstance) -> Result<InstanceView> {
+    Ok(core.get()?.create(new)?)
+}
+
+#[tauri::command]
+pub async fn edit_instance(
+    core: State<'_, Core>,
+    id: String,
+    edit: InstanceEdit,
+) -> Result<InstanceView> {
+    Ok(core.get()?.edit(&id, edit)?)
+}
+
+#[tauri::command]
+pub async fn duplicate_instance(
+    core: State<'_, Core>,
+    id: String,
+    name: String,
+) -> Result<InstanceView> {
+    Ok(core.get()?.duplicate(&id, &name).await?)
+}
+
+#[tauri::command]
+pub async fn delete_instance(core: State<'_, Core>, id: String) -> Result<()> {
+    Ok(core.get()?.delete(&id).await?)
+}
+
+/// Returns when it starts. The result arrives as events.
+#[tauri::command]
+pub async fn install_instance(core: State<'_, Core>, id: String, repair: bool) -> Result<()> {
+    Ok(core.get()?.install(&id, repair)?)
+}
+
+/// Returns when it starts. The result arrives as events.
+#[tauri::command]
+pub async fn play_instance(core: State<'_, Core>, id: String) -> Result<()> {
+    Ok(core.get()?.play(&id)?)
+}
+
+/// Stops an installation, a start or a game.
+#[tauri::command]
+pub async fn stop_instance(core: State<'_, Core>, id: String) -> Result<()> {
+    core.get()?.stop(&id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn game_versions(core: State<'_, Core>) -> Result<Vec<GameVersion>> {
+    Ok(core.get()?.game_versions().await?)
+}
+
+/// Asking again cancels the previous request, also if it was for versions of a loader.
+#[tauri::command]
+pub async fn loader_games(core: State<'_, Core>, loader: Loader) -> Result<Vec<String>> {
+    Ok(core.get()?.loader_games(loader).await?)
+}
+
+/// Asking again cancels the previous request, also if it was for games of a loader.
+#[tauri::command]
+pub async fn loader_versions(
+    core: State<'_, Core>,
+    loader: Loader,
+    game: String,
+) -> Result<Vec<LoaderVersion>> {
+    Ok(core.get()?.loader_versions(loader, &game).await?)
+}
+
+/// Output of the game from the position `from`, which is the `next` of the previous answer.
+#[tauri::command]
+pub async fn console(core: State<'_, Core>, id: String, from: u64) -> Result<Console> {
+    Ok(core.get()?.console(&id, from).await?)
+}
+
+#[tauri::command]
+pub async fn logs(core: State<'_, Core>, id: String) -> Result<Vec<LogFile>> {
+    Ok(core.get()?.logs(&id)?)
+}
+
+#[tauri::command]
+pub async fn read_log(
+    core: State<'_, Core>,
+    id: String,
+    kind: LogKind,
+    name: String,
+) -> Result<Vec<Line>> {
+    Ok(core.get()?.read_log(&id, kind, &name).await?)
+}
+
+#[tauri::command]
+pub async fn settings(core: State<'_, Core>) -> Result<Settings> {
+    Ok(core.get()?.settings()?)
+}
+
+#[tauri::command]
+pub async fn save_settings(core: State<'_, Core>, settings: Settings) -> Result<()> {
+    Ok(core.get()?.save_settings(&settings)?)
+}
+
+#[tauri::command]
+pub async fn detect_java(core: State<'_, Core>) -> Result<Vec<JavaInstall>> {
+    Ok(core.get()?.detect_java().await)
+}
+
+#[tauri::command]
+pub async fn check_java(core: State<'_, Core>, path: String) -> Result<JavaInstall> {
+    Ok(core.get()?.check_java(&path).await?)
+}
+
+#[tauri::command]
+pub async fn storage(core: State<'_, Core>) -> Result<StorageUse> {
+    Ok(core.get()?.storage().await?)
+}
+
+#[tauri::command]
+pub async fn remove_java(core: State<'_, Core>, id: String) -> Result<()> {
+    Ok(core.get()?.remove_java(&id).await?)
+}
+
+#[tauri::command]
+pub async fn clear_cache(core: State<'_, Core>) -> Result<()> {
+    Ok(core.get()?.clear_cache().await?)
+}
+
+/// The only places the UI can open outside the app.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Place {
+    Data,
+    Instance { id: String },
+    Repository,
+    DeviceSignIn,
+}
+
+fn open_outside(target: impl AsRef<std::ffi::OsStr>) -> Result<()> {
+    Ok(open::that_detached(target).map_err(AppError::from)?)
+}
+
+#[tauri::command]
+pub async fn open_place(
+    core: State<'_, Core>,
+    sign_in: State<'_, SignIn>,
+    place: Place,
+) -> Result<()> {
+    match place {
+        Place::Data => open_outside(core.get()?.data_dirs().root()),
+        Place::Instance { id } => open_outside(core.get()?.folder(&id)?),
+        Place::Repository => open_outside(identity::REPOSITORY),
+        Place::DeviceSignIn => {
+            let device = sign_in.device.lock();
+            let device = device.unwrap_or_else(PoisonError::into_inner);
+            let address = device.as_ref().map(|login| login.verification_uri.clone());
+            drop(device);
+            // It comes from the network: never open anything but a page.
+            match address.filter(|a| a.starts_with("https://")) {
+                Some(address) => open_outside(address),
+                None => Err(AppError::NotFound("sign-in page".into()).into()),
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn accounts(core: State<'_, Core>) -> Result<Vec<Account>> {
+    Ok(core.get()?.accounts().list()?)
+}
+
+/// Face of an account, as a `data:` address of 8×8 pixels.
+#[tauri::command]
+pub async fn account_face(core: State<'_, Core>, id: Uuid) -> Result<String> {
+    let accounts = core.get()?.accounts();
+    let account = accounts.list()?.into_iter().find(|a| a.id == id);
+    let account = account.ok_or_else(|| AppError::NotFound("account".into()))?;
+    let face = accounts.face(&account, &CancellationToken::new()).await;
+    Ok(format!("data:image/png;base64,{}", STANDARD.encode(face)))
+}
+
+/// Reads the name and skin of an account again.
+#[tauri::command]
+pub async fn refresh_account(core: State<'_, Core>, id: Uuid) -> Result<Account> {
+    let cancel = CancellationToken::new();
+    Ok(core.get()?.accounts().refresh_profile(id, &cancel).await?)
+}
+
+#[tauri::command]
+pub async fn use_account(core: State<'_, Core>, id: Uuid) -> Result<()> {
+    Ok(core.get()?.accounts().set_active(id)?)
+}
+
+#[tauri::command]
+pub async fn remove_account(core: State<'_, Core>, id: Uuid) -> Result<()> {
+    Ok(core.get()?.accounts().remove(id).await?)
+}
+
+async fn enter(
+    launcher: &Launcher,
+    tokens: MicrosoftTokens,
+    cancel: &CancellationToken,
+) -> Result<Account> {
+    Ok(launcher.accounts().add(tokens, cancel).await?)
+}
+
+/// Opens the browser and waits until the user finishes there.
+#[tauri::command]
+pub async fn sign_in(core: State<'_, Core>, sign_in: State<'_, SignIn>) -> Result<Account> {
+    let launcher = core.get()?;
+    let cancel = sign_in.restart();
+    let auth = launcher.accounts().auth();
+    let login = auth.start_browser_login().await?;
+    open_outside(&login.url)?;
+    let tokens = auth.finish_browser_login(login, &cancel).await?;
+    enter(launcher, tokens, &cancel).await
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct DeviceCode {
+    code: String,
+    address: String,
+}
+
+/// Asks for a code that can be typed on any device. Continue with [`finish_device_sign_in`].
+#[tauri::command]
+pub async fn start_device_sign_in(
+    core: State<'_, Core>,
+    sign_in: State<'_, SignIn>,
+) -> Result<DeviceCode> {
+    let cancel = sign_in.restart();
+    let auth = core.get()?.accounts().auth();
+    let login = auth.start_device_login(&cancel).await?;
+    let answer = DeviceCode {
+        code: login.user_code.clone(),
+        address: login.verification_uri.clone(),
+    };
+    let mut device = sign_in
+        .device
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    *device = Some(login);
+    Ok(answer)
+}
+
+/// Waits until the user types the code.
+#[tauri::command]
+pub async fn finish_device_sign_in(
+    core: State<'_, Core>,
+    sign_in: State<'_, SignIn>,
+) -> Result<Account> {
+    let launcher = core.get()?;
+    let login = {
+        let device = sign_in.device.lock();
+        device.unwrap_or_else(PoisonError::into_inner).clone()
+    };
+    let login = login.ok_or_else(|| AppError::InvalidInput("no sign-in started".into()))?;
+    let cancel = sign_in.current();
+    let tokens = launcher
+        .accounts()
+        .auth()
+        .finish_device_login(login, &cancel)
+        .await?;
+    enter(launcher, tokens, &cancel).await
+}
+
+#[tauri::command]
+pub async fn cancel_sign_in(sign_in: State<'_, SignIn>) -> Result<()> {
+    sign_in.restart();
+    Ok(())
 }

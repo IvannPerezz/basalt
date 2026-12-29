@@ -7,10 +7,55 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
+	instances: (options?: InvokeOptions) => __TAURI_INVOKE<InstanceView[]>("instances", undefined, options),
+	createInstance: (_new: NewInstance, options?: InvokeOptions) => __TAURI_INVOKE<InstanceView>("create_instance", { new: _new }, options),
+	editInstance: (id: string, edit: InstanceEdit, options?: InvokeOptions) => __TAURI_INVOKE<InstanceView>("edit_instance", { id, edit }, options),
+	duplicateInstance: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<InstanceView>("duplicate_instance", { id, name }, options),
+	deleteInstance: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_instance", { id }, options),
+	/** Returns when it starts. The result arrives as events. */
+	installInstance: (id: string, repair: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("install_instance", { id, repair }, options),
+	/** Returns when it starts. The result arrives as events. */
+	playInstance: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("play_instance", { id }, options),
+	/** Stops an installation, a start or a game. */
+	stopInstance: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_instance", { id }, options),
+	gameVersions: (options?: InvokeOptions) => __TAURI_INVOKE<GameVersion[]>("game_versions", undefined, options),
+	/** Asking again cancels the previous request, also if it was for versions of a loader. */
+	loaderGames: (loader: Loader, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("loader_games", { loader }, options),
+	/** Asking again cancels the previous request, also if it was for games of a loader. */
+	loaderVersions: (loader: Loader, game: string, options?: InvokeOptions) => __TAURI_INVOKE<LoaderVersion[]>("loader_versions", { loader, game }, options),
+	/** Output of the game from the position `from`, which is the `next` of the previous answer. */
+	console: (id: string, from: number, options?: InvokeOptions) => __TAURI_INVOKE<Console>("console", { id, from }, options),
+	logs: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<LogFile[]>("logs", { id }, options),
+	readLog: (id: string, kind: LogKind, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Line[]>("read_log", { id, kind, name }, options),
+	settings: (options?: InvokeOptions) => __TAURI_INVOKE<Settings>("settings", undefined, options),
+	saveSettings: (settings: Settings, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_settings", { settings }, options),
+	detectJava: (options?: InvokeOptions) => __TAURI_INVOKE<JavaInstall[]>("detect_java", undefined, options),
+	checkJava: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<JavaInstall>("check_java", { path }, options),
+	storage: (options?: InvokeOptions) => __TAURI_INVOKE<StorageUse>("storage", undefined, options),
+	removeJava: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_java", { id }, options),
+	clearCache: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_cache", undefined, options),
+	openPlace: (place: Place, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_place", { place }, options),
+	accounts: (options?: InvokeOptions) => __TAURI_INVOKE<Account[]>("accounts", undefined, options),
+	/** Face of an account, as a `data:` address of 8×8 pixels. */
+	accountFace: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("account_face", { id }, options),
+	/** Reads the name and skin of an account again. */
+	refreshAccount: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Account>("refresh_account", { id }, options),
+	useAccount: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("use_account", { id }, options),
+	removeAccount: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_account", { id }, options),
+	/** Opens the browser and waits until the user finishes there. */
+	signIn: (options?: InvokeOptions) => __TAURI_INVOKE<Account>("sign_in", undefined, options),
+	/** Asks for a code that can be typed on any device. Continue with [`finish_device_sign_in`]. */
+	startDeviceSignIn: (options?: InvokeOptions) => __TAURI_INVOKE<DeviceCode>("start_device_sign_in", undefined, options),
+	/** Waits until the user types the code. */
+	finishDeviceSignIn: (options?: InvokeOptions) => __TAURI_INVOKE<Account>("finish_device_sign_in", undefined, options),
+	cancelSignIn: (options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_sign_in", undefined, options),
 };
 
 /** Events */
 export const events = {
+	instanceProblem: makeEvent<InstanceProblem, InstanceProblem>("instance-problem"),
+	instanceRemoved: makeEvent<InstanceRemoved, InstanceRemoved>("instance-removed"),
+	instanceUpdate: makeEvent<InstanceUpdate, InstanceUpdate>("instance-update"),
 	taskUpdate: makeEvent<TaskUpdate, TaskUpdate>("task-update"),
 };
 
@@ -51,13 +96,149 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  What the UI may know about an account. Tokens are never part of it. */
+export type Account = {
+	id: string,
+	name: string,
+	skin?: Skin | null,
+	/**  Last time the services confirmed the account, as Unix time in seconds. */
+	verified_at: number,
+	active: boolean,
+};
+
+/**  What an instance is doing now. */
+export type Activity = { type: "installing"; task: TaskId } | 
+/**  Checks the files, which are downloaded again if they are missing, and opens the game. */
+{ type: "starting"; task: TaskId } | { type: "running"; 
+/**  Unix time in seconds. */
+since: number; 
+/**  The account could not be checked: only single player will work. */
+offline: boolean; 
+/**  Translated from x64 on Apple silicon, which is slower. */
+rosetta: boolean };
+
 export type AppInfo = {
 	name: string,
 	version: string,
+	repository: string,
+	memory_mb: number,
+};
+
+/**  What the game has printed since the last time. */
+export type Console = {
+	lines: Line[],
+	/**  Where to continue reading. */
+	next: number,
+	/**  The beginning was too long and is not here. */
+	skipped: boolean,
+};
+
+/**  How a game ended when nobody closed it. */
+export type Crash = {
+	cause: CrashCause,
+	/**  File in `crash-reports`. */
+	report?: string | null,
+	code?: number | null,
+};
+
+/**  What to tell the player. Every case has a different solution. */
+export type CrashCause = 
+/**  Java does not know an argument. */
+{ type: "bad_argument"; argument?: string | null } | 
+/**  `needed` is the major version, if known. */
+{ type: "wrong_java"; needed?: number | null } | 
+/**  The game needed more memory than it was allowed to use. */
+{ type: "out_of_memory" } | 
+/**  The computer could not give the game the memory it asked for. */
+{ type: "not_enough_memory" } | 
+/**  Mods that lack another one, or have the wrong version of it. */
+{ type: "dependencies"; problems: Dependency[] } | { type: "duplicate_mod"; id: string } | 
+/**  Files made for another loader, which were ignored. */
+{ type: "wrong_loader"; files: string[] } | { type: "graphics" } | { type: "unknown" };
+
+export type Dependency = {
+	by: string,
+	needs: string,
+	/**  Range of versions, as the loader writes it. `None` accepts any. */
+	version?: string | null,
+	/**  It is not there. Otherwise it has another version. */
+	missing: boolean,
+};
+
+export type DeviceCode = {
+	code: string,
+	address: string,
 };
 
 /**  Stable identifier the frontend uses to pick a translated message. */
 export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "already_running" | "no_account" | "hook_failed" | "cancelled" | "internal";
+
+/**
+ *  How to run the game. `None` takes the value from the general settings, and there it means what
+ *  Mojang recommends.
+ */
+export type GameOptions = {
+	memory_mb?: number | null,
+	jvm_args?: string | null,
+	env?: Variable[] | null,
+	resolution?: Resolution | null,
+	fullscreen?: boolean | null,
+	hooks?: Hooks | null,
+	/**  Java executable. Only for an instance: in general there is one for each major version. */
+	java?: string | null,
+};
+
+/**  Version of the game that can be chosen. */
+export type GameVersion = {
+	id: string,
+	kind: VersionKind,
+	release_time: string,
+};
+
+/**  Commands of the user. Empty ones do nothing. They never go through a shell. */
+export type Hooks = {
+	before: string,
+	/**  Starts Java: receives its command as arguments. */
+	wrapper: string,
+	after: string,
+};
+
+/**  What the user can change later. */
+export type InstanceEdit = {
+	name: string,
+	icon?: string | null,
+	group?: string | null,
+	options: GameOptions,
+};
+
+/**  Installing or starting an instance failed. */
+export type InstanceProblem = {
+	instance: string,
+	error: IpcError,
+};
+
+export type InstanceRemoved = string;
+
+/**  An instance is new or has changed. */
+export type InstanceUpdate = InstanceView;
+
+/**  Instance as the UI sees it. */
+export type InstanceView = {
+	id: string,
+	name: string,
+	icon?: string | null,
+	group?: string | null,
+	game: string,
+	loader?: LoaderVersionId | null,
+	options: GameOptions,
+	installed: boolean,
+	created_at: number,
+	last_played?: number | null,
+	played_seconds: number,
+	/**  Why it closed on its own the last time. */
+	crash?: Crash | null,
+	activity?: Activity | null,
+};
 
 /**  Error shape that crosses the IPC boundary. */
 export type IpcError = {
@@ -66,6 +247,108 @@ export type IpcError = {
 	message: string,
 	details?: string | null,
 	retryable: boolean,
+};
+
+/**  A Java installation that has been run to confirm it works. */
+export type JavaInstall = {
+	path: string,
+	version: string,
+	major: number,
+	/**  As reported by Java, for example `amd64` or `aarch64`. */
+	arch: string,
+};
+
+/**  Java downloaded by the launcher. */
+export type JavaRuntime = {
+	/**  Its folder, relative to the one for Java. */
+	id: string,
+	size: number,
+};
+
+export type Level = "debug" | "info" | "warn" | "error";
+
+/**  One line on the screen. A message of several lines becomes several of these. */
+export type Line = {
+	level: Level,
+	/**  Unix time in milliseconds. Only the first line of a message has it, and only if known. */
+	time?: number | null,
+	text: string,
+};
+
+export type Loader = "fabric" | "quilt" | "forge" | "neoforge";
+
+export type LoaderVersion = {
+	version: string,
+	channel: ReleaseChannel,
+	recommended: boolean,
+	latest: boolean,
+	/**  Shown but disabled, with the reason. */
+	unavailable?: Unavailable | null,
+};
+
+export type LoaderVersionId = {
+	kind: Loader,
+	version: string,
+};
+
+export type LogFile = {
+	kind: LogKind,
+	name: string,
+	/**  Unix time in seconds. */
+	modified: number,
+	size: number,
+};
+
+export type LogKind = "log" | "crash_report";
+
+/**  What the user fills in to create an instance. */
+export type NewInstance = {
+	name: string,
+	/**  PNG as a `data:` address. */
+	icon?: string | null,
+	game: string,
+	loader?: LoaderVersionId | null,
+};
+
+/**  What the window does while playing. */
+export type OnPlay = "keep" | "minimize" | 
+/**  Destroys the window, which frees its memory, and opens it again at the end. */
+"close";
+
+/**  The only places the UI can open outside the app. */
+export type Place = { type: "data" } | { type: "instance"; id: string } | { type: "repository" } | { type: "device_sign_in" };
+
+export type ReleaseChannel = "stable" | "beta";
+
+export type Resolution = {
+	width: number,
+	height: number,
+};
+
+export type Settings = {
+	game: GameOptions,
+	/**  Java executable for each major version, instead of the one from Mojang. */
+	java: { [key in number]: string },
+	/**  Simultaneous downloads. */
+	concurrency: number,
+	on_play: OnPlay,
+};
+
+/**  Skin a player is wearing. */
+export type Skin = {
+	url: string,
+	variant: SkinVariant,
+};
+
+export type SkinVariant = "classic" | "CLASSIC" | "slim" | "SLIM";
+
+/**  Bytes of each part of the data folder. */
+export type StorageUse = {
+	instances: number,
+	/**  Versions, libraries, sounds and textures, shared by every instance. */
+	game_files: number,
+	cache: number,
+	java: JavaRuntime[],
 };
 
 export type TaskEvent = {
@@ -81,6 +364,21 @@ export type TaskState = { type: "started" } |
 
 /**  Task event as seen by the frontend. */
 export type TaskUpdate = TaskEvent;
+
+export type Unavailable = 
+/**  Published before Forge had installers. */
+"no_installer" | 
+/**  Needs a modified game JAR, which this launcher does not make. */
+"modified_game";
+
+export type Variable = {
+	name: string,
+	value: string,
+};
+
+export type VersionKind = "release" | "snapshot" | "old_beta" | "old_alpha" | 
+/**  A kind added by Mojang after this version of the launcher. */
+string;
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

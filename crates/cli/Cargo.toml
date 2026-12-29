@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 basalt-auth = { workspace = true }
 basalt-core = { workspace = true }
+basalt-launcher = { workspace = true }
 basalt-loaders = { workspace = true }
 basalt-minecraft = { workspace = true }
 basalt-net = { workspace = true }

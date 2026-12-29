@@ -1,6 +1,7 @@
 //! Development binary to exercise the launcher core without the UI.
 
 mod account;
+mod instance;
 
 use std::{
     collections::BTreeMap,
@@ -69,6 +70,9 @@ enum Command {
     /// Manage the accounts.
     #[command(subcommand)]
     Account(account::Command),
+    /// Manage the instances, as the desktop app does.
+    #[command(subcommand)]
+    Instance(instance::Command),
     /// List the Java installations of this system.
     Java,
     /// Install Java from Adoptium.
@@ -123,6 +127,11 @@ async fn run(cli: Cli, cancel: &CancellationToken) -> Result<(), AppError> {
         Some(path) => DataDirs::new(std::path::absolute(path)?),
         None => DataDirs::default_location()?,
     };
+    if let Command::Instance(command) = cli.command {
+        return instance::run(command, &dirs, cancel).await;
+    }
+    // The rest writes in the same folder without going through the launcher.
+    let _claim = basalt_launcher::claim(&dirs)?;
     let net = Client::new(NetConfig::default())?;
     match cli.command {
         Command::Identity => {
@@ -191,6 +200,7 @@ async fn run(cli: Cli, cancel: &CancellationToken) -> Result<(), AppError> {
         Command::Account(command) => {
             account::run(command, &account::manager(&net, &dirs)?, cancel).await?;
         }
+        Command::Instance(_) => {}
         Command::Java => {
             for java in java::detect().await {
                 println!("{} ({}) {}", java.version, java.arch, java.path.display());

@@ -315,7 +315,7 @@ mod tests {
         } else {
             ("sh", "-c")
         };
-        LaunchCommand::for_tests(program, vec![flag.into(), script.into()], dir)
+        LaunchCommand::raw(program, vec![flag.into(), script.into()], dir)
     }
 
     #[tokio::test]
@@ -338,7 +338,7 @@ mod tests {
             ("sleep", vec!["60"])
         };
         let args = args.into_iter().map(Into::into).collect();
-        let launch = LaunchCommand::for_tests(program, args, dir.path());
+        let launch = LaunchCommand::raw(program, args, dir.path());
         let mut game = GameProcess::start(&launch, dir.path().join("log")).unwrap();
         assert!(game.pid().is_some());
         game.kill().await.unwrap();

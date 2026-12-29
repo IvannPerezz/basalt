@@ -10,6 +10,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Derives `specta::Type`, see basalt-core.
+specta = ["dep:specta", "basalt-core/specta"]
+
 [dependencies]
 basalt-core = { workspace = true }
 basalt-minecraft = { workspace = true }
@@ -17,6 +21,7 @@ basalt-net = { workspace = true }
 futures = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+specta = { workspace = true, optional = true }
 tempfile = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }

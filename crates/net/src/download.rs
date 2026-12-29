@@ -85,7 +85,7 @@ impl Client {
         let bytes = AtomicU64::new(0);
         // Dropping the stream on the first error drops, and so cancels, the other downloads.
         futures::stream::iter(missing.iter().map(Ok))
-            .try_for_each_concurrent(self.config.concurrency, |file| {
+            .try_for_each_concurrent(self.concurrency(), |file| {
                 let (report, bytes) = (&report, &bytes);
                 async move {
                     let size = self.download(file, cancel, report).await?;

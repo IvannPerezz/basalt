@@ -67,8 +67,14 @@ pub struct TaskReporter<'a> {
 impl<'a> TaskReporter<'a> {
     #[must_use]
     pub fn start(sink: &'a dyn EventSink) -> Self {
+        Self::resume(TaskId::new(), sink)
+    }
+
+    /// Like [`Self::start`], with an id that was already given to someone.
+    #[must_use]
+    pub fn resume(id: TaskId, sink: &'a dyn EventSink) -> Self {
         let reporter = Self {
-            id: TaskId::new(),
+            id,
             sink,
             last_emit: None,
             latest: (0, None),

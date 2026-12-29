@@ -2,6 +2,42 @@
 
 use std::error::Error;
 
+/// Every command of the UI. Each one also needs a permission in `capabilities/main.json`.
+const COMMANDS: &[&str] = &[
+    "app_info",
+    "instances",
+    "create_instance",
+    "edit_instance",
+    "duplicate_instance",
+    "delete_instance",
+    "install_instance",
+    "play_instance",
+    "stop_instance",
+    "game_versions",
+    "loader_games",
+    "loader_versions",
+    "console",
+    "logs",
+    "read_log",
+    "settings",
+    "save_settings",
+    "detect_java",
+    "check_java",
+    "storage",
+    "remove_java",
+    "clear_cache",
+    "open_place",
+    "accounts",
+    "account_face",
+    "refresh_account",
+    "use_account",
+    "remove_account",
+    "sign_in",
+    "start_device_sign_in",
+    "finish_device_sign_in",
+    "cancel_sign_in",
+];
+
 fn main() -> Result<(), Box<dyn Error>> {
     let path = "../../../identity.json";
     println!("cargo::rerun-if-changed={path}");
@@ -25,7 +61,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     // Declaring the commands makes each one require an explicit permission in `capabilities/`.
-    let manifest = tauri_build::AppManifest::new().commands(&["app_info"]);
+    let manifest = tauri_build::AppManifest::new().commands(COMMANDS);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))?;
     Ok(())
 }

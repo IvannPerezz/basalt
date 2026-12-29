@@ -198,8 +198,10 @@ impl LaunchCommand {
         })
     }
 
-    #[cfg(test)]
-    pub(crate) fn for_tests(program: &str, args: Vec<String>, dir: &Path) -> Self {
+    /// Any program instead of the game, for tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn raw(program: &str, args: Vec<String>, dir: &Path) -> Self {
         Self {
             java: program.into(),
             jvm: args,

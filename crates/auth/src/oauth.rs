@@ -36,7 +36,7 @@ pub struct BrowserLogin {
 }
 
 /// Sign-in the user completes on any device by typing a code.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct DeviceLogin {
     pub user_code: String,
     /// Page where the user types the code.
