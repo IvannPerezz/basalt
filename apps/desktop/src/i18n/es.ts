@@ -434,6 +434,8 @@ export const es: Messages = {
     worlds: 'Copia antes tus mundos: tras abrirlos en otra versión, puede que ya no funcionen en esta.',
   },
   options: {
+    share: 'Usar lo que comparten las instancias',
+    share_help: 'Los ajustes del juego y los packs que elegiste en Ajustes.',
     tab: {
       general: 'General',
       java: 'Java y memoria',
@@ -639,6 +641,12 @@ export const es: Messages = {
   },
   defaults: {
     help: 'Lo usan todas las instancias, salvo que tengan sus propias opciones.',
+    share: {
+      options: 'Compartir ajustes del juego',
+      options_help: 'Controles, idioma, sonido y vídeo. Lo que cambies en una instancia llega a las demás cuando las abras.',
+      resource_packs: 'Compartir packs de recursos',
+      resource_packs_help: 'Cada instancia recibe los de las demás al abrirla. Tú eliges cuáles activar.',
+    },
     channel: {
       label: 'Versiones de los mods',
       help: 'Las menos terminadas pueden fallar más. Si no hay otra, se usa la que haya.',

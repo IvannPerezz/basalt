@@ -36,5 +36,6 @@ The UI never shows anything listed here.
   - The default skins of the game are not offered, and the skins of other players cannot be looked up
   - Plugins were tested with an invented folder, not with a server that is running. Those of CurseForge do not say
     which software they are for, so they are taken as Bukkit ones
-  - Shared settings, shortcuts, mclo.gs and Discord
+  - Shared settings were tested without the real game. Packs that are folders are not shared
+  - Shortcuts, mclo.gs and Discord
 - [ ] Phase 9: release

@@ -131,7 +131,7 @@ pub(super) fn locate(game: &Path, path: &str) -> Result<Option<(PathBuf, String)
     Ok(None)
 }
 
-pub(super) fn disabled(path: &str) -> String {
+pub(crate) fn disabled(path: &str) -> String {
     format!("{path}{DISABLED}")
 }
 

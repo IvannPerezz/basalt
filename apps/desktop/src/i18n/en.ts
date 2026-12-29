@@ -435,6 +435,8 @@ export const en = {
     worlds: 'Copy your worlds first: once they are opened in another version, they may not work in this one again.',
   },
   options: {
+    share: 'Use what the instances share',
+    share_help: 'The game settings and packs that you chose in Settings.',
     tab: {
       general: 'General',
       java: 'Java and memory',
@@ -640,6 +642,12 @@ export const en = {
   },
   defaults: {
     help: 'Every instance uses this, unless it has its own options.',
+    share: {
+      options: 'Share game settings',
+      options_help: 'Controls, language, sound and video. What you change in an instance reaches the others when you open them.',
+      resource_packs: 'Share resource packs',
+      resource_packs_help: 'Each instance receives those of the others when it opens. You choose which ones to use.',
+    },
     channel: {
       label: 'Versions of mods',
       help: 'The less finished ones can fail more. If there is no other, it is used anyway.',

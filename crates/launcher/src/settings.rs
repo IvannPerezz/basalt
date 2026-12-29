@@ -7,6 +7,8 @@ use basalt_core::error::AppError;
 use basalt_minecraft::process::split_command;
 use serde::{Deserialize, Serialize};
 
+use crate::sharing::Share;
+
 /// How to run the game. `None` takes the value from the general settings, and there it means what
 /// Mojang recommends.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -20,6 +22,8 @@ pub struct GameOptions {
     pub hooks: Option<Hooks>,
     /// Java executable. Only for an instance: in general there is one for each major version.
     pub java: Option<String>,
+    /// Keeps its own settings of the game and resource packs. Only for an instance.
+    pub apart: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +73,7 @@ pub struct Settings {
     pub on_play: OnPlay,
     /// Least finished versions of mods that are chosen without asking.
     pub channel: Channel,
+    pub share: Share,
 }
 
 impl Default for Settings {
@@ -79,6 +84,7 @@ impl Default for Settings {
             concurrency: 16,
             on_play: OnPlay::default(),
             channel: Channel::default(),
+            share: Share::default(),
         }
     }
 }
@@ -100,7 +106,12 @@ impl GameOptions {
             fullscreen: self.fullscreen.or(general.fullscreen),
             hooks: self.hooks.or(general.hooks),
             java: self.java.or(general.java),
+            apart: self.apart,
         }
+    }
+
+    pub(crate) fn is_apart(&self) -> bool {
+        self.apart == Some(true)
     }
 
     /// # Errors

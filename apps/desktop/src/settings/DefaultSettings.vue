@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import GameOptionsForm from '../instance/GameOptionsForm.vue'
 import type { GameOptions } from '../ipc/bindings'
 import { useApp } from '../stores/app'
+import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import SettingRow from './SettingRow.vue'
 
@@ -44,6 +45,18 @@ function change(game: GameOptions): void {
         :label="t('defaults.channel.label')"
         role="radiogroup"
         @update:model-value="app.change({ channel: $event })"
+      />
+    </SettingRow>
+    <SettingRow
+      v-for="what in (['options', 'resource_packs'] as const)"
+      :key="what"
+      :label="t(`defaults.share.${what}`)"
+      :help="t(`defaults.share.${what}_help`)"
+    >
+      <ToggleSwitch
+        :model-value="app.settings.share[what]"
+        :label="t(`defaults.share.${what}`)"
+        @update:model-value="app.change({ share: { ...app.settings.share, [what]: $event } })"
       />
     </SettingRow>
     <p class="text-soft">{{ t('defaults.help') }}</p>

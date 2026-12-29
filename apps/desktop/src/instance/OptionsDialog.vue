@@ -8,6 +8,8 @@ import JavaPath from '../settings/JavaPath.vue'
 import { dialogs } from '../shell/dialogs'
 import { useApp } from '../stores/app'
 import { useInstances } from '../stores/instances'
+import SettingRow from '../settings/SettingRow.vue'
+import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiModal from '../ui/UiModal.vue'
@@ -22,6 +24,8 @@ const instances = useInstances()
 const names = ['general', 'java', 'window', 'hooks'] as const
 const tab = ref<(typeof names)[number]>('general')
 const tabs = computed(() => names.map((value) => ({ value, label: t(`options.tab.${value}`) })))
+
+const shares = computed(() => app.settings?.share.options || app.settings?.share.resource_packs)
 
 const draft = ref<InstanceEdit>({ name: '', options: {} })
 const failure = ref('')
@@ -83,6 +87,13 @@ async function save(): Promise<void> {
             </span>
             <datalist id="groups"><option v-for="group in instances.groups" :key="group" :value="group" /></datalist>
           </label>
+          <SettingRow v-if="shares" :label="t('options.share')" :help="t('options.share_help')">
+            <ToggleSwitch
+              :model-value="!draft.options.apart"
+              :label="t('options.share')"
+              @update:model-value="draft.options = { ...draft.options, apart: $event ? null : true }"
+            />
+          </SettingRow>
         </div>
         <div v-else class="grid gap-6">
           <div v-if="tab === 'java'" class="grid gap-2">

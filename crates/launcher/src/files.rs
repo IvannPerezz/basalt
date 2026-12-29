@@ -56,7 +56,7 @@ pub struct Screenshot {
 }
 
 /// Path of something of the instance. Links are refused, because they could lead out of it.
-fn inside(game: &Path, path: &str) -> Result<PathBuf, AppError> {
+pub(crate) fn inside(game: &Path, path: &str) -> Result<PathBuf, AppError> {
     let full = safe_join(game, path)?;
     for step in full.ancestors().take_while(|step| *step != game) {
         match fs::symlink_metadata(step) {
@@ -118,7 +118,7 @@ fn is_log(path: &str) -> bool {
     parts.any(|p| p == "logs" || p == "crash-reports" || p.strip_suffix(".log").is_some())
 }
 
-fn read_text(file: &Path) -> Result<String, AppError> {
+pub(crate) fn read_text(file: &Path) -> Result<String, AppError> {
     let not_text = || AppError::NotText(file.display().to_string());
     let handle = fs::File::open(file)?;
     if !handle.metadata()?.is_file() {
@@ -132,7 +132,7 @@ fn read_text(file: &Path) -> Result<String, AppError> {
     String::from_utf8(bytes).map_err(|_| not_text())
 }
 
-fn write_text(file: &Path, before: Option<&str>, text: &str) -> Result<(), AppError> {
+pub(crate) fn write_text(file: &Path, before: Option<&str>, text: &str) -> Result<(), AppError> {
     if text.len() as u64 > MAX_TEXT {
         return Err(AppError::NotText("too long".into()));
     }

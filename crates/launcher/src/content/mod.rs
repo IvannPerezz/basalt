@@ -42,8 +42,8 @@ use crate::{
     run::Sink,
 };
 pub use export::{ExportChoices, ExportEntry, ExportRequest};
-pub(crate) use files::recover;
 use files::{Move, Place, Roots};
+pub(crate) use files::{disabled as disabled_name, recover};
 pub(crate) use pack::{Opened, PackState};
 pub use pack::{PackAction, PackItem, PackLink, PackPlan, PackSource};
 pub use plan::{

@@ -477,6 +477,8 @@ export type GameOptions = {
 	hooks?: Hooks | null,
 	/**  Java executable. Only for an instance: in general there is one for each major version. */
 	java?: string | null,
+	/**  Keeps its own settings of the game and resource packs. Only for an instance. */
+	apart?: boolean | null,
 };
 
 /**  Version of the game that can be chosen. */
@@ -917,6 +919,13 @@ export type Settings = {
 	on_play: OnPlay,
 	/**  Least finished versions of mods that are chosen without asking. */
 	channel: VersionChannel,
+	share: Share,
+};
+
+/**  What the instances have in common. */
+export type Share = {
+	options: boolean,
+	resource_packs: boolean,
 };
 
 /**  Skin a player is wearing. */

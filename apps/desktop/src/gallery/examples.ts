@@ -60,7 +60,7 @@ export function startExamples(): void {
   ]
   let curseforgeKey: CurseForgeKey = 'missing'
   let accounts: Account[] = [{ id: 'a', name: 'Ejemplo', verified_at: now - 3600, active: true }]
-  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release' }
+  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false } }
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
   const find = (id: unknown) => list.find((instance) => instance.id === id)

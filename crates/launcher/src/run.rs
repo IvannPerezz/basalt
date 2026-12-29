@@ -227,7 +227,9 @@ impl Launcher {
             LaunchCommand::build(&installed, &launch)
         })
         .await?;
+        self.share_into(instance).await;
         run_hook(&split_command(&hooks.before)?, &game_dir, &hook_env, stop).await?;
+        self.remember_options(instance).await;
         if stop.is_cancelled() {
             return Err(AppError::Cancelled);
         }
@@ -283,6 +285,7 @@ impl Launcher {
             .flatten();
         self.store
             .ended(&game.id, exit.played.as_secs(), crash.as_ref())?;
+        self.share_from(&game.id).await;
         // Stopping the game does not stop what comes after it.
         let never = CancellationToken::new();
         let after = run_hook(&game.after, &dir, &game.env, &never);
@@ -341,6 +344,7 @@ impl Launcher {
             }
         }
         let played = now().saturating_sub(process.started);
+        self.share_from(id).await;
         drop(reserved);
         let ended = self.store.ended(id, played, None);
         self.end(id, ended);

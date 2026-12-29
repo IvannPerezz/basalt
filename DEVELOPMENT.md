@@ -63,6 +63,8 @@ about 10 events per second.
   player.
 - `crates/launcher/src/files.rs`: files and screenshots of an instance. `inside` is the only way to a path there: it
   refuses what leaves the game folder, also through links.
+- `crates/launcher/src/sharing.rs`: `options.txt` and resource packs that instances share. The shared settings are in
+  `shared/options.txt`, and `run/<id>/options.txt` is what the instance had the last time, to know what the user changed.
 - `crates/packs`: reads and writes `.mrpack` files, reads the ZIP files of CurseForge, and says which hosts their
   files can come from.
   `launcher/src/content/pack.rs` installs and updates them, `export.rs` makes them, and
@@ -177,6 +179,10 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   that change can be undone. What is known about its plugins stays in memory.
 - Paper runs plugins of Spigot and Bukkit, but Folia only its own. A proxy has no game version, so its plugins are not
   filtered by it.
+- Sharing settings is off by default and an instance can stay apart. Values go key by key, and only between those with
+  the same form: versions write some in different ways, and one that is wrong makes the game forget all of them.
+- Only ZIP packs are shared, not those of a modpack, as hard links. Each instance chooses which ones it uses, and one
+  that was removed from an instance does not come back to it.
 - Java keeps the plugins of a running server open in Windows, so changing them fails with `file_in_use`.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.

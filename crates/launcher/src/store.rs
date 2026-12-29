@@ -1,6 +1,7 @@
 //! Instances and settings on disk.
 
 use std::{
+    collections::BTreeSet,
     path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
 };
@@ -81,6 +82,10 @@ const MIGRATIONS: &[&str] = &[
         value TEXT NOT NULL,
         last TEXT
     ) STRICT;
+",
+    "
+    -- Names of the resource packs of other instances that it already received.
+    ALTER TABLE instances ADD COLUMN given_packs TEXT NOT NULL DEFAULT '[]';
 ",
 ];
 
@@ -316,6 +321,25 @@ impl Store {
             "INSERT INTO settings (id, value) VALUES (0, ?1)
              ON CONFLICT (id) DO UPDATE SET value = ?1",
             [json(settings)?],
+        )
+    }
+
+    pub fn given_packs(&self, id: &str) -> Result<BTreeSet<String>, AppError> {
+        let text: String = self
+            .db()
+            .query_row(
+                "SELECT given_packs FROM instances WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .map_err(database)?;
+        Ok(serde_json::from_str(&text).unwrap_or_default())
+    }
+
+    pub fn set_given_packs(&self, id: &str, names: &BTreeSet<String>) -> Result<(), AppError> {
+        self.write(
+            "UPDATE instances SET given_packs = ?2 WHERE id = ?1",
+            params![id, json(names)?],
         )
     }
 

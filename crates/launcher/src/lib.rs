@@ -13,6 +13,7 @@ mod ping;
 mod places;
 mod run;
 mod settings;
+mod sharing;
 mod skins;
 mod storage;
 mod store;
@@ -60,6 +61,7 @@ pub use manual::ManualFile;
 pub use ping::ServerStatus;
 pub use places::{GameMode, PlayTarget, Server, ServerPlace, World, Worlds};
 pub use settings::{GameOptions, Hooks, OnPlay, Resolution, Settings, Variable};
+pub use sharing::Share;
 pub use skins::{NewLook, SavedSkin, SkinFile};
 pub use storage::{JavaRuntime, StorageUse};
 
@@ -410,8 +412,12 @@ impl Launcher {
         instance.name = clean_name(&edit.name)?;
         instance.icon = decode_icon(edit.icon.as_deref())?;
         instance.group = clean_group(edit.group)?;
+        let joins = instance.options.is_apart() && !edit.options.is_apart();
         instance.options = edit.options;
         self.store.edit(&instance)?;
+        if joins {
+            self.join_shared_options(id)?;
+        }
         self.announce(id)
     }
 
@@ -479,7 +485,11 @@ impl Launcher {
     /// Invalid values or database errors.
     pub fn save_settings(&self, settings: &Settings) -> Result<(), AppError> {
         settings.check()?;
+        let shared = self.store.settings()?.share.options;
         self.store.save_settings(settings)?;
+        if settings.share.options && !shared {
+            self.forget_shared_options()?;
+        }
         self.net.set_concurrency(settings.concurrency as usize);
         Ok(())
     }
