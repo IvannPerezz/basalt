@@ -211,15 +211,40 @@ fn desktop_command(command: &[String]) -> String {
     plain_value(&quoted.collect::<Vec<_>>().join(" "))
 }
 
+/// An icon file of macOS with one PNG of 128 px inside, which is the size of our icons.
+#[cfg(any(test, target_os = "macos"))]
+fn icns(png: &[u8]) -> Result<Vec<u8>, AppError> {
+    let length = u32::try_from(png.len() + 16).map_err(|_| AppError::InvalidData("icon".into()))?;
+    let mut out = b"icns".to_vec();
+    out.extend(length.to_be_bytes());
+    out.extend(b"ic07");
+    out.extend((length - 8).to_be_bytes());
+    out.extend(png);
+    Ok(out)
+}
+
 /// A small app that only calls ours.
 #[cfg(target_os = "macos")]
 fn write(file: &Path, shortcut: &Shortcut) -> Result<(), AppError> {
     let inside = file.join("Contents/MacOS");
     fs::create_dir_all(&inside)?;
+    let pictures = file.join("Contents/Resources");
+    fs::create_dir_all(&pictures)?;
+    let picture = pictures.join("icon.icns");
+    if let Some(icon) = &shortcut.icon {
+        fs::write(picture, icns(&fs::read(icon)?)?)?;
+    } else if let Some(contents) = shortcut.program.ancestors().nth(2) {
+        // Only the installed app has it.
+        let ours = contents.join("Resources/icon.icns");
+        if ours.is_file() {
+            fs::copy(ours, picture)?;
+        }
+    }
     fs::write(
         file.join("Contents/Info.plist"),
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\
          <key>CFBundleExecutable</key><string>play</string>\
+         <key>CFBundleIconFile</key><string>icon</string>\
          <key>CFBundlePackageType</key><string>APPL</string>\
          </dict></plist>\n",
     )?;
@@ -364,6 +389,9 @@ mod tests {
         writer.write_image_data(&vec![0; 128 * 128]).unwrap();
         writer.finish().unwrap();
         assert_eq!(ico(&png).unwrap()[6..8], [128, 128]);
+        let icon = icns(&png).unwrap();
+        assert_eq!(icon[4..8], u32::try_from(icon.len()).unwrap().to_be_bytes());
+        assert_eq!((&icon[8..12], &icon[16..]), (&b"ic07"[..], &png[..]));
 
         let desktop = dir.path().join("escritorio ñ");
         fs::create_dir_all(&desktop).unwrap();
