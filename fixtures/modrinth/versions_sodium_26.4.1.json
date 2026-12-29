@@ -1,0 +1,40 @@
+[
+  {
+    "game_versions": [
+      "26.4",
+      "26.4.1"
+    ],
+    "loaders": [
+      "fabric"
+    ],
+    "environment": "client_only",
+    "id": "Q5eO2uNw",
+    "project_id": "AANobbMI",
+    "author_id": "TEZXhE2U",
+    "featured": false,
+    "name": "Sodium 0.9.4 for Fabric 26.4",
+    "version_number": "mc26.4-0.9.4-fabric",
+    "changelog": "Sodium 0.9.4 ports Sodium to 26.4. See our changelogs for Minecraft 26.3 for more details on recent changes and improvements.\n\n- Updated to Minecraft 26.4\n- Improved the presentation of our debug information\n- Implemented changes to ChunkVertexConsumer as required by NeoForge\n  This may break mods that interact with Sodium through these interfaces.",
+    "changelog_url": null,
+    "date_published": "2026-12-08T17:00:48.347208Z",
+    "downloads": 1881668,
+    "version_type": "release",
+    "status": "listed",
+    "requested_status": null,
+    "files": [
+      {
+        "id": "rT8VLZnE",
+        "hashes": {
+          "sha512": "e4dea8840af5397584f0b665b6acc551ce0170e41f47428b11f18755269203c7ab3133d89e171ea28af14dfdad279e328252246e7d1d137315e258df6cb3f391",
+          "sha1": "db5d21e783f2cf8d8beaaca2e4e41acf39368463"
+        },
+        "url": "https://cdn.modrinth.com/data/AANobbMI/versions/Q5eO2uNw/sodium-fabric-0.9.4%2Bmc26.4.jar",
+        "filename": "sodium-fabric-0.9.4+mc26.4.jar",
+        "primary": true,
+        "size": 2228088,
+        "file_type": null
+      }
+    ],
+    "dependencies": []
+  }
+]

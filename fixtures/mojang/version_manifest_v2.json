@@ -1,0 +1,161 @@
+{
+  "latest": {
+    "release": "26.4.1",
+    "snapshot": "26.4.1"
+  },
+  "versions": [
+    {
+      "id": "26.4.1",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/9e644161ef390571bf01f72f722d6a428aedbbfd/26.4.1.json",
+      "time": "2026-12-28T16:18:20+00:00",
+      "releaseTime": "2026-12-17T14:36:40+00:00",
+      "sha1": "9e644161ef390571bf01f72f722d6a428aedbbfd",
+      "complianceLevel": 1
+    },
+    {
+      "id": "26.4.1-rc-4",
+      "type": "snapshot",
+      "url": "https://piston-meta.mojang.com/v1/packages/f4829adaf65753ef6935b7989459739d85b55ce5/26.4.1-rc-4.json",
+      "time": "2026-12-28T16:18:43+00:00",
+      "releaseTime": "2026-12-16T13:12:00+00:00",
+      "sha1": "f4829adaf65753ef6935b7989459739d85b55ce5",
+      "complianceLevel": 1
+    },
+    {
+      "id": "26.4",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/f0190f5f04fb8e549dbb7daff8a58763d07aba77/26.4.json",
+      "time": "2026-12-28T16:18:21+00:00",
+      "releaseTime": "2026-12-08T09:55:40+00:00",
+      "sha1": "f0190f5f04fb8e549dbb7daff8a58763d07aba77",
+      "complianceLevel": 1
+    },
+    {
+      "id": "26.1",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/3dd6e2a5e2bda4005153690ae8007ba65ea59f5e/26.1.json",
+      "time": "2026-12-28T06:54:10+00:00",
+      "releaseTime": "2026-03-24T12:11:04+00:00",
+      "sha1": "3dd6e2a5e2bda4005153690ae8007ba65ea59f5e",
+      "complianceLevel": 1
+    },
+    {
+      "id": "26.1-pre-3",
+      "type": "snapshot",
+      "url": "https://piston-meta.mojang.com/v1/packages/9adc9626fcc20b0799fd52e4c50d2bc9360c44be/26.1-pre-3.json",
+      "time": "2026-12-28T06:54:10+00:00",
+      "releaseTime": "2026-03-17T13:37:33+00:00",
+      "sha1": "9adc9626fcc20b0799fd52e4c50d2bc9360c44be",
+      "complianceLevel": 1
+    },
+    {
+      "id": "26.1-snapshot-1",
+      "type": "snapshot",
+      "url": "https://piston-meta.mojang.com/v1/packages/2442089fb168149bb31cd1830253579e88314020/26.1-snapshot-1.json",
+      "time": "2026-12-28T06:53:11+00:00",
+      "releaseTime": "2025-12-16T12:42:29+00:00",
+      "sha1": "2442089fb168149bb31cd1830253579e88314020",
+      "complianceLevel": 1
+    },
+    {
+      "id": "1.21.1",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/46a0d7e24a0c94496e0390bbe6e6c416d1ee16be/1.21.1.json",
+      "time": "2026-12-28T06:46:52+00:00",
+      "releaseTime": "2024-08-08T12:24:45+00:00",
+      "sha1": "46a0d7e24a0c94496e0390bbe6e6c416d1ee16be",
+      "complianceLevel": 1
+    },
+    {
+      "id": "1.21",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/f3f28d80d25540fae8c6044519491878301ecd84/1.21.json",
+      "time": "2026-12-28T06:46:52+00:00",
+      "releaseTime": "2024-06-13T08:24:03+00:00",
+      "sha1": "f3f28d80d25540fae8c6044519491878301ecd84",
+      "complianceLevel": 1
+    },
+    {
+      "id": "1.20.1",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/1b7bc59c96a8f0461b9adc15cbe7d3985b2d6004/1.20.1.json",
+      "time": "2026-12-28T06:58:37+00:00",
+      "releaseTime": "2023-06-12T13:25:51+00:00",
+      "sha1": "1b7bc59c96a8f0461b9adc15cbe7d3985b2d6004",
+      "complianceLevel": 1
+    },
+    {
+      "id": "1.16.5",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/fba9f7833e858a1257d810d21a3a9e3c967f9077/1.16.5.json",
+      "time": "2023-06-07T11:09:02+00:00",
+      "releaseTime": "2021-01-14T16:05:32+00:00",
+      "sha1": "fba9f7833e858a1257d810d21a3a9e3c967f9077",
+      "complianceLevel": 1
+    },
+    {
+      "id": "1.12.2",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/832d95b9f40699d4961394dcf6cf549e65f15dc5/1.12.2.json",
+      "time": "2023-06-07T11:49:20+00:00",
+      "releaseTime": "2017-09-18T08:39:46+00:00",
+      "sha1": "832d95b9f40699d4961394dcf6cf549e65f15dc5",
+      "complianceLevel": 0
+    },
+    {
+      "id": "1.8.9",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/d546f1707a3f2b7d034eece5ea2e311eda875787/1.8.9.json",
+      "time": "2021-12-15T15:44:12+00:00",
+      "releaseTime": "2015-12-03T09:24:39+00:00",
+      "sha1": "d546f1707a3f2b7d034eece5ea2e311eda875787",
+      "complianceLevel": 0
+    },
+    {
+      "id": "1.7.10",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/ed5d8789ed29872ea2ef1c348302b0c55e3f3468/1.7.10.json",
+      "time": "2021-12-15T15:44:05+00:00",
+      "releaseTime": "2014-05-14T17:29:23+00:00",
+      "sha1": "ed5d8789ed29872ea2ef1c348302b0c55e3f3468",
+      "complianceLevel": 0
+    },
+    {
+      "id": "1.7.10-pre4",
+      "type": "snapshot",
+      "url": "https://piston-meta.mojang.com/v1/packages/f2a4a03329bb07d70d4837b6893c435f97deed25/1.7.10-pre4.json",
+      "time": "2021-12-15T15:45:02+00:00",
+      "releaseTime": "2014-05-14T16:29:23+00:00",
+      "sha1": "f2a4a03329bb07d70d4837b6893c435f97deed25",
+      "complianceLevel": 0
+    },
+    {
+      "id": "1.4",
+      "type": "snapshot",
+      "url": "https://piston-meta.mojang.com/v1/packages/d979a4671611bf8704c0a2a0cf09964ca25eefd7/1.4.json",
+      "time": "2022-03-10T09:51:38+00:00",
+      "releaseTime": "2012-11-18T22:00:00+00:00",
+      "sha1": "d979a4671611bf8704c0a2a0cf09964ca25eefd7",
+      "complianceLevel": 0
+    },
+    {
+      "id": "b1.7.3",
+      "type": "old_beta",
+      "url": "https://piston-meta.mojang.com/v1/packages/44f6969326bd45aa00dcd3c4ca3a7c05ebb24c04/b1.7.3.json",
+      "time": "2022-03-10T09:51:38+00:00",
+      "releaseTime": "2011-07-07T22:00:00+00:00",
+      "sha1": "44f6969326bd45aa00dcd3c4ca3a7c05ebb24c04",
+      "complianceLevel": 0
+    },
+    {
+      "id": "a1.0.4",
+      "type": "old_alpha",
+      "url": "https://piston-meta.mojang.com/v1/packages/16c818f17af9e8560589f9e3cae57f0931011c25/a1.0.4.json",
+      "time": "2022-03-10T09:51:38+00:00",
+      "releaseTime": "2010-07-08T22:00:00+00:00",
+      "sha1": "16c818f17af9e8560589f9e3cae57f0931011c25",
+      "complianceLevel": 0
+    }
+  ]
+}

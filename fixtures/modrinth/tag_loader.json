@@ -1,0 +1,249 @@
+[
+  {
+    "icon": "",
+    "name": "babric",
+    "supported_project_types": [
+      "mod",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "bta-babric",
+    "supported_project_types": [
+      "mod",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "bukkit",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "bungeecord",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "canvas",
+    "supported_project_types": [
+      "shader",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "datapack",
+    "supported_project_types": [
+      "datapack",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "fabric",
+    "supported_project_types": [
+      "mod",
+      "project",
+      "modpack"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "folia",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "forge",
+    "supported_project_types": [
+      "mod",
+      "project",
+      "modpack"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "geyser",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "iris",
+    "supported_project_types": [
+      "shader",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "java-agent",
+    "supported_project_types": [
+      "mod",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "legacy-fabric",
+    "supported_project_types": [
+      "mod",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "liteloader",
+    "supported_project_types": [
+      "mod",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "minecraft",
+    "supported_project_types": [
+      "resourcepack",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "modloader",
+    "supported_project_types": [
+      "mod",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "neoforge",
+    "supported_project_types": [
+      "mod",
+      "project",
+      "modpack"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "nilloader",
+    "supported_project_types": [
+      "mod",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "optifine",
+    "supported_project_types": [
+      "shader",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "ornithe",
+    "supported_project_types": [
+      "mod",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "paper",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "purpur",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "quilt",
+    "supported_project_types": [
+      "mod",
+      "project",
+      "modpack"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "rift",
+    "supported_project_types": [
+      "mod",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "spigot",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "sponge",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "vanilla",
+    "supported_project_types": [
+      "shader",
+      "project"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "velocity",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  },
+  {
+    "icon": "",
+    "name": "waterfall",
+    "supported_project_types": [
+      "plugin",
+      "project",
+      "mod"
+    ]
+  }
+]
