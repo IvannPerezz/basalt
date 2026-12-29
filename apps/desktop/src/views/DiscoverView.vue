@@ -16,13 +16,13 @@ import { useRoute, useRouter } from 'vue-router'
 
 import DiscoverFilters from '../content/DiscoverFilters.vue'
 import HitCard from '../content/HitCard.vue'
-import { isKind, KINDS, type Kind } from '../content/kinds'
+import { isShelf, SHELVES, type Shelf } from '../content/kinds'
 import { filters, PAGE, SORTS, toQuery } from '../content/search'
 import { errorCode, errorText } from '../errors'
 import { describe } from '../instance/loaders'
 import { commands, type Hit } from '../ipc/bindings'
 import { remembered } from '../remembered'
-import { openInstall } from '../shell/dialogs'
+import { openInstall, openPack } from '../shell/dialogs'
 import SidePanel from '../shell/SidePanel.vue'
 import { useContent } from '../stores/content'
 import { useInstances } from '../stores/instances'
@@ -40,9 +40,12 @@ const router = useRouter()
 const instances = useInstances()
 const content = useContent()
 
-const kind = computed<Kind>(() => (isKind(props.kind) ? props.kind : 'mod'))
-const kinds = computed(() => KINDS.map((value) => ({ value, label: t(`kind.${value}`) })))
-const instance = computed(() => instances.byId(String(route.query.instance ?? '')))
+const kind = computed<Shelf>(() => (isShelf(props.kind) ? props.kind : 'mod'))
+const kinds = computed(() => SHELVES.map((value) => ({ value, label: t(`kind.${value}`) })))
+/** Each modpack has its own instance. */
+const instance = computed(() =>
+  kind.value === 'modpack' ? undefined : instances.byId(String(route.query.instance ?? '')),
+)
 const layout = remembered('discover-layout', ['rows', 'tiles'])
 const layouts = computed(() => [
   { value: 'rows' as const, label: t('library.layout.rows'), icon: Rows3 },
@@ -62,7 +65,7 @@ const active = computed(
     Number(Boolean(filters.game && !instance.value)),
 )
 
-function show(value: Kind): void {
+function show(value: Shelf): void {
   Object.assign(filters, { page: 0, categories: [], loaders: [] })
   void router.replace({ name: 'discover', params: { kind: value }, query: route.query })
 }
@@ -129,7 +132,9 @@ const place = ({ id, source }: Hit) => ({
   query: instance.value ? { instance: instance.value.id } : {},
 })
 function install({ id, title, icon_url = null }: Hit): void {
-  openInstall({ project: { id, title, icon_url }, kinds: [kind.value], instance: instance.value?.id })
+  const project = { id, title, icon_url }
+  if (kind.value === 'modpack') openPack({ project })
+  else openInstall({ project, kinds: [kind.value], instance: instance.value?.id })
 }
 function clear(): void {
   Object.assign(filters, {
@@ -149,6 +154,7 @@ function clear(): void {
     <header class="flex flex-wrap items-center justify-between gap-3">
       <UiTabs :model-value="kind" :options="kinds" :label="t('content.kind')" @update:model-value="show" />
       <UiSelect
+        v-if="kind !== 'modpack'"
         :model-value="instance?.id ?? ''"
         :options="targets"
         :label="t('discover.for')"

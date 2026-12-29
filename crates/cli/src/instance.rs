@@ -1,12 +1,19 @@
 //! Commands for instances, the same ones the desktop app uses.
 
-use std::io::{IsTerminal, Write, stderr};
+use std::{
+    io::{IsTerminal, Write, stderr},
+    path::{Path, PathBuf},
+};
 
 use basalt_auth::SystemKeyStore;
-use basalt_core::{error::AppError, paths::DataDirs, task::TaskState};
+use basalt_core::{
+    error::AppError,
+    paths::DataDirs,
+    task::{TaskId, TaskState},
+};
 use basalt_launcher::{
-    Activity, Chosen, ContentList, ContentRequest, Event, Events, Launcher, LoaderVersionId,
-    NewInstance,
+    Activity, Chosen, ContentList, ContentRequest, Event, Events, ExportRequest, Launcher,
+    LoaderVersionId, NewInstance, PackPlan, PackSource,
 };
 use basalt_loaders::{Loader, preselected};
 use clap::Subcommand;
@@ -61,6 +68,35 @@ pub enum Command {
     Undo {
         id: String,
     },
+    /// Create an instance with a modpack: a `.mrpack` file or the identifier of a version.
+    Pack {
+        source: String,
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Change the version of the modpack of an instance, by default to the newest one.
+    PackUpdate {
+        id: String,
+        source: Option<String>,
+        /// Only show what would change.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Save an instance as a `.mrpack` file, with what modpacks usually have.
+    Export {
+        id: String,
+        to: PathBuf,
+    },
+    /// List the instances of other launchers.
+    Others {
+        /// By default, the usual places.
+        folder: Option<PathBuf>,
+    },
+    /// Copy an instance of another launcher.
+    Import {
+        folder: PathBuf,
+        name: String,
+    },
     /// Delete an instance with its worlds.
     Delete {
         id: String,
@@ -80,6 +116,32 @@ fn print(list: &ContentList) {
         let state = if one.enabled { "" } else { " (disabled)" };
         let version = one.version.as_deref().unwrap_or("?");
         println!("{:<40} {} {version}{state}", one.path, one.title);
+    }
+}
+
+fn pack_source(text: String) -> PackSource {
+    if Path::new(&text).is_file() {
+        PackSource::File(text.into())
+    } else {
+        PackSource::Version(text)
+    }
+}
+
+fn show(plan: &PackPlan) {
+    println!("{} {}", plan.link.title, plan.link.number);
+    for one in &plan.items {
+        let from = one.from.as_deref().unwrap_or_default();
+        let to = one.to.as_deref().unwrap_or_default();
+        println!("{:?} {} {from} > {to}", one.action, one.title);
+    }
+    println!(
+        "{} mods and packs, {} other files, {:.1} MiB to download",
+        plan.items.len(),
+        plan.others,
+        mib(plan.download)
+    );
+    for path in &plan.kept {
+        println!("yours, stays as it is: {path}");
     }
 }
 
@@ -225,6 +287,86 @@ pub async fn run(
         Command::Undo { id } => {
             print(&launcher.undo_content(&id).await?);
             return Ok(());
+        }
+        Command::Pack { source, name } => {
+            let plan = launcher
+                .plan_pack(pack_source(source), None, TaskId::new())
+                .await?;
+            show(&plan);
+            let name = name.unwrap_or_else(|| plan.link.title.clone());
+            let made = launcher.create_pack(&plan.id, name, None, Vec::new());
+            let made = tokio::select! {
+                made = made => made?,
+                () = cancel.cancelled() => return Err(AppError::Cancelled),
+            };
+            println!("{}", made.id);
+            // What was reported until now is about the files of the pack.
+            while events.try_recv().is_ok() {}
+            if made.activity.is_none() {
+                return Ok(());
+            }
+            (made.id, false)
+        }
+        Command::PackUpdate {
+            id,
+            source,
+            dry_run,
+        } => {
+            let source = match source {
+                Some(source) => pack_source(source),
+                None => match launcher.pack_update(&id).await? {
+                    Some(version) => PackSource::Version(version.id),
+                    None => {
+                        println!("nothing to update");
+                        return Ok(());
+                    }
+                },
+            };
+            let plan = launcher.plan_pack(source, Some(&id), TaskId::new()).await?;
+            show(&plan);
+            if !dry_run {
+                launcher.update_pack(&id, &plan.id, Vec::new()).await?;
+                println!("done");
+            }
+            return Ok(());
+        }
+        Command::Export { id, to } => {
+            let choices = launcher.export_choices(&id).await?;
+            for name in &choices.copied {
+                println!("copied into the pack: {name}");
+            }
+            let usual = choices.entries.into_iter().filter(|one| one.usual);
+            let request = ExportRequest {
+                name: id.clone(),
+                version: "1.0.0".into(),
+                summary: None,
+                entries: usual.map(|one| one.name).collect(),
+            };
+            return launcher.export_pack(&id, request, to).await;
+        }
+        Command::Others { folder } => {
+            let found = match folder {
+                Some(folder) => vec![launcher.other_instances(folder).await?],
+                None => launcher.other_launchers().await,
+            };
+            for one in found {
+                println!("{:?}: {}", one.launcher, one.folder.display());
+                for i in one.items {
+                    let loader = i.loader.map(|l| format!("{} {}", l.kind, l.version));
+                    let loader = loader.unwrap_or_else(|| "vanilla".into());
+                    println!("  {:<24} {} {} {loader}", i.id, i.name, i.game);
+                }
+            }
+            return Ok(());
+        }
+        Command::Import { folder, name } => {
+            let made = launcher.import_instance(folder, &name, None, false).await?;
+            println!("{}", made.id);
+            while events.try_recv().is_ok() {}
+            if made.activity.is_none() {
+                return Ok(());
+            }
+            (made.id, false)
         }
         Command::Delete { id } => return launcher.delete(&id).await,
         Command::Install { id, repair } => {

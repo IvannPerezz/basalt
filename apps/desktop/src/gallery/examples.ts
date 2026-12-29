@@ -44,6 +44,10 @@ export function startExamples(): void {
         code: 1,
       },
     }),
+    make('valle', 'Valle Escondido', {
+      loader: { kind: 'fabric', version: '0.20.1' },
+      pack: { title: 'Valle Escondido', number: '2.3.1', project: 'p9', version: 'p9-30', channel: 'release' },
+    }),
     make('amigos', 'Survival con amigos', { group: 'Con amigos', last_played: now - 700_000, played_seconds: 420 }),
     make('clasico', 'Clásico 1.8.9', {
       game: '1.8.9',
@@ -88,6 +92,23 @@ export function startExamples(): void {
     create_instance: ({ new: created }) => {
       const id = `nueva-${list.length}`
       list = [...list, make(id, '', { ...(created as object), installed: false, created_at: now })]
+      return find(id)
+    },
+    create_pack: ({ name, icon }) => {
+      const id = `pack-${list.length}`
+      const pack = { title: 'Valle Escondido', number: '2.4.0', project: 'p9', version: 'p9-39', channel: 'release' } as const
+      list = [...list, make(id, name as string, { icon: icon as string | null, pack, installed: false, created_at: now })]
+      install(id)
+      return find(id)
+    },
+    import_instance: ({ id: from }) => {
+      const id = `otra-${list.length}`
+      list = [...list, make(id, `Importada ${from as string}`, { installed: false, created_at: now })]
+      install(id)
+      return find(id)
+    },
+    unlink_pack: ({ id }) => {
+      put(id as string, { pack: null })
       return find(id)
     },
     edit_instance: ({ id, edit }) => put(id as string, edit as Partial<InstanceView>),

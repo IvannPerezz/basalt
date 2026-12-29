@@ -7,6 +7,7 @@ commit that ports something. Dependencies from crates.io and npm are not listed 
 |---|---|---|
 | `apps/desktop/src/style.css` (neutral greys and text colors) | `modrinth/code`, `packages/assets/styles/variables.css`, commit `40db6f5` | GPL-3.0-only |
 | `apps/desktop/src/ui/WindowControls.vue` (drawing and states) | `IvannPerezz/music-app`, `renderer/styles.css` and `renderer/app.js`, commit `b5b87cd` | GPL-3.0-only |
+| `crates/launcher/src/foreign.rs` (where each launcher keeps its instances and the fields that matter; the code is new) | `modrinth/code`, `packages/app-lib`, `main` branch in December 2026 | GPL-3.0-only |
 | Inter typeface, bundled from `@fontsource-variable/inter` | `rsms/inter` | OFL-1.1 |
 | Archivo typeface, bundled from `@fontsource-variable/archivo` | `Omnibus-Type/Archivo` | OFL-1.1 |
 

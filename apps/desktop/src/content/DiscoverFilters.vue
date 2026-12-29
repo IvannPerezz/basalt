@@ -10,11 +10,11 @@ import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiChip from '../ui/UiChip.vue'
 import { categories, loadCategories, useCategoryName } from './categories'
-import { loadersOf, type Kind } from './kinds'
+import { loadersOf, type Shelf } from './kinds'
 import { filters } from './search'
 
 /** With an instance, its version and loader are used instead of asking for them. */
-const { kind, preset } = defineProps<{ kind: Kind; preset: boolean }>()
+const { kind, preset } = defineProps<{ kind: Shelf; preset: boolean }>()
 const { t } = useI18n()
 const nameOf = useCategoryName()
 

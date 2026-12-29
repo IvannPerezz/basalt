@@ -15,7 +15,7 @@ use basalt_core::{
 use basalt_net::sha1_file;
 use serde::{Deserialize, Serialize};
 
-use super::{Change, Entry};
+use super::{Change, ChangeKind, Entry};
 use crate::store::Store;
 
 /// The loaders ignore files with this ending.
@@ -352,7 +352,10 @@ pub(super) fn forward(roots: &Roots, moves: &[Move]) -> Result<(), AppError> {
 
 /// Puts everything back. Files that are no longer there are left out: the user deleted them, or the
 /// change was interrupted before moving them.
-pub(super) fn backward(roots: &Roots, moves: &[Move]) -> Result<(), AppError> {
+///
+/// With `aside`, settings that the game wrote again meanwhile get another name instead of being in
+/// the way.
+pub(super) fn backward(roots: &Roots, moves: &[Move], aside: bool) -> Result<(), AppError> {
     let mut back = Vec::new();
     for one in moves.iter().rev() {
         // When it was never moved, it is still at the beginning.
@@ -368,7 +371,31 @@ pub(super) fn backward(roots: &Roots, moves: &[Move]) -> Result<(), AppError> {
             }
         }
     }
+    if aside {
+        let leaving: HashSet<PathBuf> = back.iter().map(|(from, _)| from.clone()).collect();
+        let blocked: Vec<_> = back
+            .iter()
+            .map(|(_, to)| to)
+            .filter(|to| to.is_file() && !leaving.contains(*to))
+            .filter(|to| !to.extension().is_some_and(|e| e == "jar" || e == "zip"))
+            .map(|to| (to.clone(), free_name(to)))
+            .collect();
+        back.splice(0..0, blocked);
+    }
     all_or_none(&back)
+}
+
+fn free_name(path: &Path) -> PathBuf {
+    let mut number = 1;
+    loop {
+        let mut name = path.as_os_str().to_owned();
+        name.push(format!(".{number}.bak"));
+        let name = PathBuf::from(name);
+        if fs::symlink_metadata(&name).is_err() {
+            return name;
+        }
+        number += 1;
+    }
 }
 
 pub(super) fn remove_folder(path: &Path) {
@@ -382,9 +409,14 @@ pub(super) fn remove_folder(path: &Path) {
 /// Takes back the changes that something interrupted, such as a power cut.
 pub(crate) fn recover(store: &Store, dirs: &DataDirs) -> Result<(), AppError> {
     for (instance, number, change) in store.unfinished()? {
-        let Change { folder, moves, .. } = &change;
+        let Change {
+            folder,
+            moves,
+            kind,
+            ..
+        } = &change;
         let roots = Roots::new(dirs, &instance, folder)?;
-        match backward(&roots, moves) {
+        match backward(&roots, moves, *kind == ChangeKind::Pack) {
             Ok(()) => {
                 store.drop_change(&instance, number, &change)?;
                 remove_folder(&roots.kept);

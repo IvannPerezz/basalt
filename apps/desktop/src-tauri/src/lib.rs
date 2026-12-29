@@ -1,9 +1,10 @@
 //! Tauri shell. Commands only validate, delegate to the core crates and convert errors.
 
 mod commands;
+mod opening;
 mod window;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use basalt_auth::SystemKeyStore;
 use basalt_core::{
@@ -18,6 +19,7 @@ use tauri::{AppHandle, Manager, RunEvent};
 use tauri_specta::{Builder, Event as _, collect_commands, collect_events};
 
 use commands::{Core, SignIn};
+use opening::{OpeningArrived, Waiting};
 use window::Playing;
 
 /// Task event as seen by the frontend.
@@ -104,6 +106,19 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::undo_content,
             commands::plan_game,
             commands::change_game,
+            commands::plan_pack,
+            commands::close_pack,
+            commands::create_pack,
+            commands::pack_update,
+            commands::update_pack,
+            commands::unlink_pack,
+            commands::export_choices,
+            commands::export_pack,
+            commands::other_launchers,
+            commands::other_instances,
+            commands::import_instance,
+            commands::choose,
+            commands::take_opening,
             commands::open_place,
             commands::accounts,
             commands::account_face,
@@ -119,7 +134,8 @@ fn ipc() -> Builder<tauri::Wry> {
             TaskUpdate,
             InstanceUpdate,
             InstanceRemoved,
-            InstanceProblem
+            InstanceProblem,
+            OpeningArrived
         ])
         // Only byte counts and times use u64; they stay far below 2^53.
         .dangerously_cast_bigints_to_number()
@@ -162,14 +178,27 @@ pub fn run() -> tauri::Result<()> {
     let ipc = ipc();
     let app = tauri::Builder::default()
         // First of all: a second copy only brings the first one to the front.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            window::show(app);
-        }))
+        .plugin(tauri_plugin_single_instance::init(
+            |app, arguments, folder| {
+                window::show(app);
+                let arguments = arguments.get(1..).unwrap_or_default();
+                opening::receive(app, opening::from_arguments(arguments, Path::new(&folder)));
+            },
+        ))
+        // Only used from Rust: the window has no permission for it.
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(ipc.invoke_handler())
         .setup(move |app| {
             ipc.mount_events(app)?;
             app.manage(Playing::default());
             app.manage(SignIn::default());
+            app.manage(Waiting::default());
+            let arguments: Vec<String> = std::env::args_os()
+                .skip(1)
+                .filter_map(|one| one.into_string().ok())
+                .collect();
+            let folder = std::env::current_dir().unwrap_or_default();
+            opening::receive(app.handle(), opening::from_arguments(&arguments, &folder));
             let core = open_launcher(app.handle());
             if let Ok(launcher) = &core.0 {
                 let launcher = launcher.clone();
@@ -187,6 +216,11 @@ pub fn run() -> tauri::Result<()> {
         })
         .build(tauri::generate_context!())?;
     app.run(|app, event| {
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { urls } = &event {
+            window::show(app);
+            opening::receive(app, opening::from_urls(urls));
+        }
         if let RunEvent::ExitRequested { api, code, .. } = event
             && code.is_none()
             && window::hidden_by_game(app)
@@ -201,7 +235,6 @@ pub fn run() -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     /// Fails when the committed bindings are stale. Set `UPDATE_BINDINGS=1` to rewrite them.
     #[test]

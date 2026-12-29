@@ -5,6 +5,7 @@ import type {
   ContentVersion,
   Hit,
   InstallPlan,
+  PackPlan,
   ProjectKind,
   SearchQuery,
 } from '../ipc/bindings'
@@ -23,6 +24,7 @@ const names: [ProjectKind, string, string][] = [
   ['resourcepack', 'Acuarela', 'Texturas pintadas a mano.'],
   ['resourcepack', 'Pan con Tomate', 'Solo cambia la comida.'],
   ['datapack', 'Una Vida', 'Si mueres, vuelves como fantasma.'],
+  ['modpack', 'Valle Escondido', 'Exploración tranquila, con ruinas, mapas y cocina. Va bien en equipos modestos.'],
   ['shader', 'Amanecer', 'Luz cálida y sombras suaves.'],
 ]
 const icon = (i: number) =>
@@ -94,6 +96,7 @@ const item = (i: number, more: Partial<ContentItem> = {}): ContentItem => {
     version: '1.30.0',
     enabled: true,
     locked: false,
+    from_pack: false,
     size: 900_000 + i * 70_000,
     modified: Math.floor(Date.now() / 1000) - i * 5000,
     icon_url: hit.icon_url ?? null,
@@ -114,7 +117,7 @@ function listOf(id: unknown): ContentList {
   lists.set(id as string, list)
   return list
 }
-function change(id: unknown, kind: 'install' | 'update' | 'remove' | 'import', titles: string[], items: ContentItem[]): ContentList {
+function change(id: unknown, kind: 'install' | 'update' | 'remove' | 'import' | 'pack', titles: string[], items: ContentItem[]): ContentList {
   previous.set(id as string, listOf(id).items)
   const list = { items, unknown: false, last: { kind, at: Date.now() / 1000, titles } }
   lists.set(id as string, list)
@@ -154,6 +157,31 @@ function plan(ids: string[]): InstallPlan {
     problems: ids.includes('p5') ? [{ kind: 'conflict', project: first.title, with: 'Piedra Viva' }] : [],
   }
 }
+
+const packPlan = (update: boolean): PackPlan => ({
+  id: 'plan',
+  link: { title: 'Valle Escondido', number: '2.4.0', project: 'p9', version: 'p9-39', channel: 'release', icon_url: icon(9) },
+  summary: 'Exploración tranquila, con ruinas, mapas y cocina.',
+  game: '26.4.1',
+  loader: { kind: 'fabric', version: '0.20.1' },
+  items: hits
+    .filter((hit) => hit.kind === 'mod')
+    .slice(0, update ? 8 : 40)
+    .map((hit, i) => ({
+      path: `mods/${hit.id}.jar`,
+      title: hit.title,
+      icon_url: hit.icon_url ?? null,
+      kind: 'mod',
+      action: update ? (i % 4 === 2 ? 'add' : i % 4 === 3 ? 'remove' : 'update') : 'add',
+      from: update && i % 4 !== 2 ? '1.30.0' : null,
+      to: update && i % 4 === 3 ? null : '1.39.0',
+      optional: !update && i > 1 && i < 4,
+      inside: i === 5,
+    })),
+  others: update ? 3 : 128,
+  kept: update ? ['config/minimapa.json', 'options.txt'] : [],
+  download: 8.4e7,
+})
 
 export const contentAnswers: Record<string, (values: Values) => unknown> = {
   search_content: ({ query }) => {
@@ -237,4 +265,38 @@ export const contentAnswers: Record<string, (values: Values) => unknown> = {
     unknown: ['mio.jar'],
   }),
   change_game: ({ id }) => listOf(id),
+  plan_pack: ({ instance }) => new Promise((done) => setTimeout(() => done(packPlan(Boolean(instance))), 700)),
+  close_pack: () => null,
+  pack_update: () => ({ ...versions('p9')[1], number: '2.4.0' }),
+  update_pack: ({ id }) => change(id, 'pack', ['Valle Escondido'], listOf(id).items),
+  export_choices: () => ({
+    entries: [
+      { name: 'config', folder: true, size: 2.1e6, usual: true },
+      { name: 'mods', folder: true, size: 9.4e7, usual: true },
+      { name: 'saves', folder: true, size: 3.1e8, usual: false },
+      { name: 'options.txt', folder: false, size: 5200, usual: false },
+    ],
+    copied: ['mio.jar'],
+  }),
+  export_pack: () => true,
+  take_opening: () => null,
+  choose: ({ choice }) => (choice === 'content' ? [] : [`C:\\Ejemplo\\valle.mrpack`]),
+  other_instances: ({ folder }) => ({ launcher: 'curse_forge', folder, items: [] }),
+  other_launchers: () => [
+    {
+      launcher: 'prism',
+      folder: 'C:\\Prism',
+      items: [
+        { id: 'a', name: 'Torre de magia', game: '1.20.1', loader: { kind: 'forge', version: '47.2.0' }, options: {} },
+        {
+          id: 'b',
+          name: 'Pruebas',
+          game: '1.21.11',
+          loader: { kind: 'fabric', version: '0.20.1' },
+          options: { hooks: { before: 'copia.exe --mundos', wrapper: '', after: '' } },
+        },
+      ],
+    },
+    { launcher: 'official', folder: 'C:\\Minecraft', items: [{ id: 'c', name: 'Minecraft', game: '26.4.1', options: {} }] },
+  ],
 }

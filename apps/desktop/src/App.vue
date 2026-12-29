@@ -2,13 +2,16 @@
 import { onMounted } from 'vue'
 
 import SignInDialog from './accounts/SignInDialog.vue'
+import ExportDialog from './content/ExportDialog.vue'
 import InstallDialog from './content/InstallDialog.vue'
+import PackDialog from './content/PackDialog.vue'
 import CreateDialog from './instance/CreateDialog.vue'
 import GameDialog from './instance/GameDialog.vue'
 import GroupDialog from './instance/GroupDialog.vue'
 import OptionsDialog from './instance/OptionsDialog.vue'
 import RemoveDialog from './instance/RemoveDialog.vue'
 import AccountPanel from './shell/AccountPanel.vue'
+import { listenToOpenings } from './shell/openings'
 import AppBar from './shell/AppBar.vue'
 import PageView from './shell/PageView.vue'
 import SideBar from './shell/SideBar.vue'
@@ -21,6 +24,7 @@ onMounted(() => {
   void useInstances().start()
   void useAccounts().load()
   void useApp().load()
+  void listenToOpenings()
 })
 </script>
 
@@ -39,6 +43,8 @@ onMounted(() => {
     <RemoveDialog />
     <GameDialog />
     <InstallDialog />
+    <PackDialog />
+    <ExportDialog />
     <SignInDialog />
     <ToastList />
   </template>

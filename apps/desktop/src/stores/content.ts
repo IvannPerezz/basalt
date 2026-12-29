@@ -41,17 +41,19 @@ export const useContent = defineStore('content', () => {
 
   async function undo(id: string): Promise<void> {
     const kind = lists.get(id)?.last?.kind
+    /** The version of the game may have changed with it. */
+    const deep = kind === 'game' || kind === 'pack'
     const instances = useInstances()
     const free = () => !instances.byId(id)?.activity
     // The new version may still be downloading, and it is no longer wanted.
-    if (kind === 'game' && instances.byId(id)?.activity?.type === 'installing') {
+    if (deep && instances.byId(id)?.activity?.type === 'installing') {
       await instances.stop(id)
       if (!free()) await new Promise<void>((done) => watch(free, () => done(), { once: true }))
     }
     if (!(await change(id, commands.undoContent(id)))) return
     notify('success', t('content.undone'))
     // The files of the previous version may no longer be there.
-    if (kind === 'game') void instances.install(id)
+    if (deep) void instances.install(id)
   }
 
   function done(id: string, text: string): void {

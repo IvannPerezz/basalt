@@ -4,6 +4,7 @@ import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { notify } from '../ui/toasts'
+import { iconFromFile } from './icon'
 import InstanceIcon from './InstanceIcon.vue'
 
 defineProps<{ name: string }>()
@@ -11,32 +12,18 @@ const model = defineModel<string | null>({ required: true })
 const { t } = useI18n()
 const input = useTemplateRef('input')
 
-const SIDE = 128
-
 /** The first click takes the picture away and the next one looks for another. */
 function press(): void {
   if (model.value) model.value = null
   else input.value?.click()
 }
 
-/** The picture is drawn again as a small square PNG, so nothing else in the file is kept. */
 async function read(): Promise<void> {
   const file = input.value?.files?.[0]
   if (input.value) input.value.value = ''
   if (!file) return
   try {
-    const picture = await createImageBitmap(file)
-    const side = Math.min(picture.width, picture.height)
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = SIDE
-    const context = canvas.getContext('2d')
-    if (!context) return
-    // Pixel art must not become blurry.
-    context.imageSmoothingEnabled = side > SIDE
-    context.imageSmoothingQuality = 'high'
-    const [x, y] = [(picture.width - side) / 2, (picture.height - side) / 2]
-    context.drawImage(picture, x, y, side, side, 0, 0, SIDE, SIDE)
-    model.value = canvas.toDataURL('image/png')
+    model.value = await iconFromFile(file)
   } catch {
     notify('error', t('instance.bad_icon'))
   }

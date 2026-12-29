@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plan-pack"
+description = "Enables the plan_pack command without any pre-configured scope."
+commands.allow = ["plan_pack"]
+
+[[permission]]
+identifier = "deny-plan-pack"
+description = "Denies the plan_pack command without any pre-configured scope."
+commands.deny = ["plan_pack"]

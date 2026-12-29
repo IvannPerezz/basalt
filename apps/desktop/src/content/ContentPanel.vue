@@ -4,10 +4,12 @@ import {
   Ellipsis,
   ExternalLink,
   FileDown,
+  FilePlus,
   FolderOpen,
   ListRestart,
   Lock,
   LockOpen,
+  Package,
   PackageOpen,
   Plus,
   RefreshCw,
@@ -34,6 +36,7 @@ import UiSelect from '../ui/UiSelect.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import VirtualList from '../ui/VirtualList.vue'
 import { KINDS, type Kind } from './kinds'
+import { isPack } from '../shell/openings'
 import { arrange, ORDERS, pick } from './list'
 import ProjectIcon from './ProjectIcon.vue'
 import UpdatesDialog from './UpdatesDialog.vue'
@@ -202,6 +205,14 @@ function receive(files: string[]): void {
   dropped.value = files
   trusting.value = true
 }
+async function browse(): Promise<void> {
+  try {
+    const files = await commands.choose('content')
+    if (files.length) receive(files)
+  } catch (error) {
+    report(error)
+  }
+}
 function trust(): void {
   trusting.value = false
   void bring(dropped.value)
@@ -213,7 +224,10 @@ onMounted(async () => {
   const stop = await getCurrentWebview().onDragDropEvent(({ payload }) => {
     if (payload.type === 'enter') over.value = payload.paths.length > 0
     else if (payload.type !== 'over') over.value = false
-    if (payload.type === 'drop' && payload.paths.length) receive(payload.paths)
+    if (payload.type !== 'drop') return
+    // Modpacks are for the whole window.
+    const files = payload.paths.filter((path) => !isPack(path))
+    if (files.length) receive(files)
   })
   if (gone) stop()
   else stopDrops = stop
@@ -234,6 +248,9 @@ onBeforeUnmount(() => {
         </UiButton>
         <UiButton :disabled="!list?.items.length || busy" @click="updating = true">
           <RefreshCw /> {{ t('content.updates') }}
+        </UiButton>
+        <UiButton icon :aria-label="t('content.from_files')" :title="t('content.from_files')" :disabled="busy" @click="browse">
+          <FilePlus />
         </UiButton>
         <UiButton @click="add"><Plus /> {{ t('content.add') }}</UiButton>
       </div>
@@ -302,6 +319,7 @@ onBeforeUnmount(() => {
               <template v-if="item.version">{{ item.version }} · </template>{{ item.file }}
             </p>
           </div>
+          <span v-if="item.from_pack" :title="t('pack.from_pack')"><Package :size="15" class="text-soft" :aria-label="t('pack.from_pack')" /></span>
           <span v-if="item.locked" :title="t('content.locked')"><Lock :size="15" :aria-label="t('content.locked')" /></span>
           <span class="flex items-center gap-1.5" @click.stop>
             <ToggleSwitch

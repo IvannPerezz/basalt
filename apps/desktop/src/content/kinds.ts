@@ -6,13 +6,19 @@ import type { ContentVersion, InstanceView, ProjectKind } from '../ipc/bindings'
 export const KINDS = ['mod', 'resourcepack', 'datapack', 'shader'] as const satisfies readonly ProjectKind[]
 export type Kind = (typeof KINDS)[number]
 
+/** What can be looked for. A modpack is not inside an instance: it is one. */
+export const SHELVES = ['mod', 'modpack', 'resourcepack', 'datapack', 'shader'] as const satisfies readonly ProjectKind[]
+export type Shelf = (typeof SHELVES)[number]
+export const isShelf = (kind: unknown): kind is Shelf => SHELVES.some((one) => one === kind)
+
 export const kindIcons = { mod: Blocks, resourcepack: Image, datapack: Database, shader: Sun }
 
 export const isKind = (kind: unknown): kind is Kind => KINDS.some((one) => one === kind)
 
 /** Loaders that can be chosen when looking for each kind. */
-export const loadersOf: Record<Kind, readonly string[]> = {
+export const loadersOf: Record<Shelf, readonly string[]> = {
   mod: ['fabric', 'forge', 'neoforge', 'quilt'],
+  modpack: ['fabric', 'forge', 'neoforge', 'quilt'],
   resourcepack: [],
   datapack: [],
   shader: ['iris', 'optifine'],

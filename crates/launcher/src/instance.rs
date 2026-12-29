@@ -7,7 +7,7 @@ use basalt_loaders::Loader;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 
-use crate::{Crash, settings::GameOptions};
+use crate::{Crash, PackLink, settings::GameOptions};
 
 const ICON_SIDE: u32 = 256;
 const ICON_BYTES: usize = 256 * 1024;
@@ -36,6 +36,7 @@ pub(crate) struct Instance {
     pub last_played: Option<u64>,
     pub played_seconds: u64,
     pub crash: Option<Crash>,
+    pub pack: Option<PackLink>,
 }
 
 /// What the user fills in to create an instance.
@@ -99,6 +100,7 @@ pub struct InstanceView {
     /// Why it closed on its own the last time.
     pub crash: Option<Crash>,
     pub activity: Option<Activity>,
+    pub pack: Option<PackLink>,
 }
 
 impl Instance {
@@ -119,6 +121,7 @@ impl Instance {
             played_seconds: self.played_seconds,
             crash: self.crash,
             activity,
+            pack: self.pack,
         }
     }
 }

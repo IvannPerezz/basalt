@@ -3,7 +3,11 @@
 //! Files change only through a [`Change`]: new files are downloaded and checked in a folder of the
 //! launcher first, and what they replace is kept there, so it can be undone.
 
+mod export;
 mod files;
+mod pack;
+#[cfg(test)]
+mod pack_tests;
 mod plan;
 #[cfg(test)]
 mod tests;
@@ -31,8 +35,11 @@ use crate::{
     Activity, Launcher, LoaderVersionId, Reserved, blocking, instance::Instance, lock, now,
     run::Sink,
 };
+pub use export::{ExportChoices, ExportEntry, ExportRequest};
 pub(crate) use files::recover;
 use files::{Move, Place, Roots};
+pub(crate) use pack::{Opened, PackState};
+pub use pack::{PackAction, PackItem, PackLink, PackPlan, PackSource};
 pub use plan::{
     Chosen, ContentRequest, GameChange, InstallPlan, OptionalItem, PlanItem, PlanProblem,
     ProjectRef, Stopped, Update,
@@ -132,6 +139,8 @@ pub enum ChangeKind {
     Import,
     /// Another version of the game or its loader.
     Game,
+    /// Another version of its modpack.
+    Pack,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,6 +155,9 @@ pub(crate) struct Change {
     pub after: Vec<Entry>,
     /// Old and new.
     pub games: Option<(Game, Game)>,
+    /// Old and new modpack.
+    #[serde(default)]
+    pub packs: Option<(Option<PackState>, Option<PackState>)>,
 }
 
 /// The last change, as the UI sees it.
@@ -175,6 +187,8 @@ pub struct ContentItem {
     pub icon_url: Option<String>,
     pub project: Option<String>,
     pub version_id: Option<String>,
+    /// The modpack of the instance decides about it.
+    pub from_pack: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -187,8 +201,9 @@ pub struct ContentList {
     pub last: Option<ContentChange>,
 }
 
-fn item((entry, enabled): (Entry, bool)) -> ContentItem {
+fn item((entry, enabled): (Entry, bool), pack: Option<&PackState>) -> ContentItem {
     ContentItem {
+        from_pack: pack.is_some_and(|pack| pack.owns(&entry)),
         file: entry.file().into(),
         title: entry.title(),
         kind: entry.kind,
@@ -219,6 +234,7 @@ struct Work {
     remove: Vec<String>,
     disable: Vec<String>,
     game: Option<Game>,
+    pack: Option<pack::PackWork>,
 }
 
 impl Work {
@@ -231,6 +247,7 @@ impl Work {
             remove: Vec::new(),
             disable: Vec::new(),
             game: None,
+            pack: None,
         }
     }
 }
@@ -344,11 +361,15 @@ impl Launcher {
     pub async fn content(&self, id: &str) -> Result<ContentList, AppError> {
         let entries = self.entries(&self.store.get(id)?).await?;
         let last = self.store.changes(id)?.into_iter().next();
+        let pack = self.store.pack(id)?;
         Ok(ContentList {
             unknown: entries
                 .iter()
                 .any(|(entry, _)| !entry.looked_up && entry.sha1.is_some()),
-            items: entries.into_iter().map(item).collect(),
+            items: entries
+                .into_iter()
+                .map(|one| item(one, pack.as_ref()))
+                .collect(),
             last: last.map(|(_, change)| ContentChange {
                 kind: change.kind,
                 at: change.at,
@@ -546,6 +567,11 @@ impl Launcher {
         disable: Vec<String>,
     ) -> Result<ContentList, AppError> {
         self.check_versions(game, loader.as_ref())?;
+        if self.store.get(id)?.pack.is_some() {
+            return Err(AppError::InvalidInput(
+                "its modpack decides the game".into(),
+            ));
+        }
         let mut work = Work::new(ChangeKind::Game);
         work.versions = self.chosen(chosen).await?;
         work.disable = disable;
@@ -592,11 +618,16 @@ impl Launcher {
     async fn apply(
         &self,
         instance: &Instance,
-        work: Work,
+        mut work: Work,
         folder: &str,
         stop: &CancellationToken,
         progress: &(dyn Fn(u64, u64) + Sync),
     ) -> Result<(), AppError> {
+        if let Some(pack) = work.pack.take() {
+            return self
+                .apply_pack(instance, pack, folder, stop, progress)
+                .await;
+        }
         let id = &instance.id;
         let roots = Roots::new(&self.dirs, id, folder)?;
         let loader = match &work.game {
@@ -669,7 +700,12 @@ impl Launcher {
         let _moving = self.moving.lock().await;
         let present = self.read_content(instance).await?;
         let change = arrange(instance, work, folder, arrivals, &present, &roots)?;
-        if change.moves.is_empty() && change.games.is_none() {
+        self.commit(id, roots, change).await
+    }
+
+    /// Moves the files of a change and writes it down. Call it with `moving` taken.
+    async fn commit(&self, id: &str, roots: Roots, change: Change) -> Result<(), AppError> {
+        if change.moves.is_empty() && change.games.is_none() && change.packs.is_none() {
             files::remove_folder(&roots.kept);
             return Ok(());
         }
@@ -719,7 +755,8 @@ impl Launcher {
             let roots = Roots::new(&self.dirs, id, &change.folder)?;
             self.store.reopen_change(number)?;
             let (moves, kept) = (change.moves.clone(), roots.kept.clone());
-            if let Err(error) = blocking(move || files::backward(&roots, &moves)).await {
+            let aside = change.kind == ChangeKind::Pack;
+            if let Err(error) = blocking(move || files::backward(&roots, &moves, aside)).await {
                 self.store.finish_again(number)?;
                 return Err(error);
             }
@@ -768,6 +805,7 @@ fn arrange(
             };
             (old, new)
         }),
+        packs: None,
     };
     let mut leaving: HashSet<&str> = HashSet::new();
     for path in &work.remove {

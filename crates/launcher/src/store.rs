@@ -11,7 +11,7 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
 use crate::{
     Crash,
-    content::{Change, Entry, Game},
+    content::{Change, Entry, Game, PackState},
     instance::{Instance, LoaderVersionId},
     settings::Settings,
 };
@@ -57,10 +57,20 @@ const MIGRATIONS: &[&str] = &[
         done INTEGER NOT NULL DEFAULT 0
     ) STRICT;
 ",
+    "
+    CREATE TABLE packs (
+        instance TEXT PRIMARY KEY REFERENCES instances (id) ON DELETE CASCADE,
+        link TEXT NOT NULL,
+        files TEXT NOT NULL
+    ) STRICT;
+    -- Its files are still arriving. If something interrupts it, there is nothing to keep.
+    ALTER TABLE instances ADD COLUMN unfinished INTEGER NOT NULL DEFAULT 0;
+",
 ];
 
 const COLUMNS: &str = "id, name, icon, category, game, loader, loader_version, options, installed,
-    created_at, last_played, played_seconds, crash";
+    created_at, last_played, played_seconds, crash,
+    (SELECT link FROM packs WHERE instance = instances.id)";
 
 /// A game that was running. The process id alone could belong to another program later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -155,6 +165,52 @@ impl Store {
             )
             .map_err(database)?;
         Ok(())
+    }
+
+    pub fn set_unfinished(&self, id: &str, unfinished: bool) -> Result<(), AppError> {
+        self.write(
+            "UPDATE instances SET unfinished = ?2 WHERE id = ?1",
+            params![id, unfinished],
+        )
+    }
+
+    /// Instances that something interrupted while they were being created.
+    pub fn never_finished(&self) -> Result<Vec<String>, AppError> {
+        let db = self.db();
+        let mut query = db
+            .prepare("SELECT id FROM instances WHERE unfinished = 1")
+            .map_err(database)?;
+        let rows = query.query_map([], |row| row.get(0)).map_err(database)?;
+        rows.collect::<Result<_, _>>().map_err(database)
+    }
+
+    /// What the modpack of an instance put in it.
+    pub fn pack(&self, id: &str) -> Result<Option<PackState>, AppError> {
+        let found: Option<(String, String)> = self
+            .db()
+            .query_row(
+                "SELECT link, files FROM packs WHERE instance = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .map_err(database)?;
+        found
+            .map(|(link, files)| {
+                Ok(PackState {
+                    link: serde_json::from_str(&link)?,
+                    files: serde_json::from_str(&files)?,
+                })
+            })
+            .transpose()
+            .map_err(|e: serde_json::Error| AppError::InvalidData(format!("pack of {id}: {e}")))
+    }
+
+    pub fn set_pack(&self, id: &str, pack: Option<&PackState>) -> Result<(), AppError> {
+        let mut db = self.db();
+        let all = db.transaction().map_err(database)?;
+        set_pack(&all, id, pack)?;
+        all.commit().map_err(database)
     }
 
     /// Saves what the user can edit.
@@ -288,6 +344,9 @@ impl Store {
         if let Some((_, new)) = &change.games {
             set_game(&all, id, new)?;
         }
+        if let Some((_, new)) = &change.packs {
+            set_pack(&all, id, new.as_ref())?;
+        }
         all.execute("UPDATE changes SET done = 1 WHERE id = ?1", [number])
             .map_err(database)?;
         all.commit().map_err(database)
@@ -305,6 +364,9 @@ impl Store {
         replace_content(&all, id, &paths(&change.after), &change.before)?;
         if let Some((old, _)) = &change.games {
             set_game(&all, id, old)?;
+        }
+        if let Some((old, _)) = &change.packs {
+            set_pack(&all, id, old.as_ref())?;
         }
         all.execute("DELETE FROM changes WHERE id = ?1", [number])
             .map_err(database)?;
@@ -394,6 +456,20 @@ fn replace_content(
     Ok(())
 }
 
+fn set_pack(db: &Transaction<'_>, id: &str, pack: Option<&PackState>) -> Result<(), AppError> {
+    let Some(pack) = pack else {
+        db.execute("DELETE FROM packs WHERE instance = ?1", [id])
+            .map_err(database)?;
+        return Ok(());
+    };
+    db.execute(
+        "INSERT OR REPLACE INTO packs (instance, link, files) VALUES (?1, ?2, ?3)",
+        params![id, json(&pack.link)?, json(&pack.files)?],
+    )
+    .map_err(database)?;
+    Ok(())
+}
+
 /// The files of the game must be downloaded for the new version.
 fn set_game(db: &Transaction<'_>, id: &str, game: &Game) -> Result<(), AppError> {
     db.execute(
@@ -415,6 +491,7 @@ fn instance(row: &Row<'_>) -> rusqlite::Result<Instance> {
     let version: Option<String> = row.get(6)?;
     let options: String = row.get(7)?;
     let crash: Option<String> = row.get(12)?;
+    let pack: Option<String> = row.get(13)?;
     let time = |i| Ok::<_, rusqlite::Error>(row.get::<_, Option<i64>>(i)?.map(i64::cast_unsigned));
     Ok(Instance {
         id: row.get(0)?,
@@ -442,6 +519,7 @@ fn instance(row: &Row<'_>) -> rusqlite::Result<Instance> {
         last_played: time(10)?,
         played_seconds: time(11)?.unwrap_or_default(),
         crash: crash.and_then(|text| serde_json::from_str(&text).ok()),
+        pack: pack.and_then(|text| serde_json::from_str(&text).ok()),
     })
 }
 
@@ -470,6 +548,7 @@ mod tests {
             last_played: None,
             played_seconds: 0,
             crash: None,
+            pack: None,
         }
     }
 

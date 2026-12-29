@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { Compass, FileArchive } from '@lucide/vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
-import { errorText } from '../errors'
-import { dialogs } from '../shell/dialogs'
+import { errorText, report } from '../errors'
+import { commands } from '../ipc/bindings'
+import { dialogs, openPack } from '../shell/dialogs'
 import { useInstances } from '../stores/instances'
+import StageBox from '../ui/StageBox.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiModal from '../ui/UiModal.vue'
+import UiTabs from '../ui/UiTabs.vue'
 import IconPicker from './IconPicker.vue'
 import { loaderNames } from './loaders'
+import OtherLaunchers from './OtherLaunchers.vue'
 import VersionFields from './VersionFields.vue'
 import { useVersions } from './versions'
 
@@ -17,23 +22,31 @@ const { t } = useI18n()
 const router = useRouter()
 const instances = useInstances()
 
+const from = ref<'nothing' | 'pack' | 'other'>('nothing')
+const ways = computed(() =>
+  (['nothing', 'pack', 'other'] as const).map((value) => ({ value, label: t(`create.from.${value}`) })),
+)
 const name = ref('')
 const icon = ref<string | null>(null)
 const versions = useVersions()
 const { loader, game, loaderVersion, failure, ready, load } = versions
 const creating = ref(false)
+const others = useTemplateRef('others')
+const chosen = ref(false)
 
 const suggested = computed(() => `${loaderNames[loader.value]} ${game.value}`.trim())
 watch(
   () => dialogs.create,
   (open) => {
     if (!open) return
+    from.value = 'nothing'
     name.value = ''
     icon.value = null
     failure.value = ''
     if (!ready.value) load()
   },
 )
+watch(from, () => (chosen.value = false))
 
 async function create(): Promise<void> {
   if (!ready.value || creating.value) return
@@ -55,31 +68,83 @@ async function create(): Promise<void> {
     creating.value = false
   }
 }
+
+function discover(): void {
+  dialogs.create = false
+  void router.push({ name: 'discover', params: { kind: 'modpack' } })
+}
+async function open(): Promise<void> {
+  try {
+    const [file] = await commands.choose('pack')
+    if (!file) return
+    dialogs.create = false
+    openPack({ file })
+  } catch (error) {
+    report(error)
+  }
+}
+async function bring(): Promise<void> {
+  await others.value?.bring()
+  dialogs.create = false
+  void router.push({ name: 'library' })
+}
 </script>
 
 <template>
   <UiModal v-model:open="dialogs.create" :title="t('create.title')" :origin="dialogs.origin">
-    <form id="create" class="grid gap-4" @submit.prevent="create">
-      <div class="flex items-center gap-4">
-        <IconPicker v-model="icon" :name="name || suggested" />
-        <label class="grid flex-1 gap-1.5">
-          <span class="font-semibold text-strong">{{ t('instance.name') }}</span>
-          <span class="field">
-            <input v-model="name" autofocus maxlength="64" :placeholder="suggested">
-          </span>
-        </label>
+    <UiTabs v-model="from" :options="ways" :label="t('create.from.label')" role="radiogroup" separate class="mb-4" />
+    <StageBox :stage="from">
+      <form v-if="from === 'nothing'" id="create" class="grid gap-4" @submit.prevent="create">
+        <div class="flex items-center gap-4">
+          <IconPicker v-model="icon" :name="name || suggested" />
+          <label class="grid flex-1 gap-1.5">
+            <span class="font-semibold text-strong">{{ t('instance.name') }}</span>
+            <span class="field">
+              <input v-model="name" autofocus maxlength="64" :placeholder="suggested">
+            </span>
+          </label>
+        </div>
+        <VersionFields :versions />
+        <p v-if="failure" role="alert" class="flex items-center gap-3 text-(--danger-text)">
+          {{ failure }}
+          <UiButton @click="load">{{ t('state.retry') }}</UiButton>
+        </p>
+      </form>
+      <div v-else-if="from === 'pack'" class="grid grid-cols-2 gap-3">
+        <button type="button" class="way" @click="discover">
+          <Compass :size="26" /> {{ t('create.discover') }}
+        </button>
+        <button type="button" class="way" @click="open">
+          <FileArchive :size="26" /> {{ t('create.open') }}
+        </button>
       </div>
-      <VersionFields :versions />
-      <p v-if="failure" role="alert" class="flex items-center gap-3 text-(--danger-text)">
-        {{ failure }}
-        <UiButton @click="load">{{ t('state.retry') }}</UiButton>
-      </p>
-    </form>
+      <OtherLaunchers v-else ref="others" v-model:ready="chosen" />
+    </StageBox>
     <template #actions>
       <UiButton @click="dialogs.create = false">{{ t('state.cancel') }}</UiButton>
-      <UiButton type="submit" form="create" variant="primary" :disabled="!ready" :loading="creating">
+      <UiButton v-if="from === 'nothing'" type="submit" form="create" variant="primary" :disabled="!ready" :loading="creating">
         {{ t('create.confirm') }}
+      </UiButton>
+      <UiButton v-else-if="from === 'other'" variant="primary" :disabled="!chosen" @click="bring">
+        {{ t('other.bring') }}
       </UiButton>
     </template>
   </UiModal>
 </template>
+
+<style scoped>
+.way {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  border-radius: var(--r-card);
+  padding: 26px 14px;
+  background: var(--plain);
+  color: var(--text-strong);
+  font-weight: 600;
+  transition: background-color 0.15s;
+}
+.way:hover {
+  background: var(--plain-hover);
+}
+</style>

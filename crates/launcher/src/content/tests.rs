@@ -24,7 +24,7 @@ use crate::{
     tests::{NoKeys, Seen},
 };
 
-fn jar(id: &str, version: &str) -> Vec<u8> {
+pub(super) fn jar(id: &str, version: &str) -> Vec<u8> {
     let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
     zip.start_file("fabric.mod.json", SimpleFileOptions::default())
         .unwrap();
@@ -33,7 +33,7 @@ fn jar(id: &str, version: &str) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
-fn sha1(bytes: &[u8]) -> String {
+pub(super) fn sha1(bytes: &[u8]) -> String {
     let file = tempfile::NamedTempFile::new().unwrap();
     fs::write(file.path(), bytes).unwrap();
     sha1_file(file.path()).unwrap()
@@ -43,7 +43,7 @@ type Stock = (Vec<Value>, HashMap<String, Vec<u8>>);
 
 /// Versions as the API gives them, and the files.
 #[derive(Clone, Default)]
-struct Shelf(Arc<Mutex<Stock>>);
+pub(super) struct Shelf(Arc<Mutex<Stock>>);
 
 impl Shelf {
     /// `sodium-2` for the game `game`, that needs `needs`.
@@ -74,8 +74,13 @@ impl Shelf {
         shelf.1.insert(id.into(), bytes);
     }
 
+    pub fn version(&self, id: &str) -> Value {
+        let shelf = self.0.lock().unwrap();
+        shelf.0.iter().find(|v| v["id"] == id).unwrap().clone()
+    }
+
     /// The file arrives damaged.
-    fn damage(&self, id: &str) {
+    pub fn damage(&self, id: &str) {
         let mut shelf = self.0.lock().unwrap();
         shelf.1.get_mut(id).unwrap()[0] ^= 1;
     }
@@ -96,6 +101,10 @@ impl Respond for Shelf {
         let query: HashMap<_, _> = request.url.query_pairs().into_owned().collect();
         let list = |name: &str| -> Option<Value> { serde_json::from_str(query.get(name)?).ok() };
         if let Some(id) = path.strip_prefix("/files/") {
+            return ResponseTemplate::new(200).set_body_bytes(shelf.1[id].clone());
+        }
+        if path.starts_with("/data/") {
+            let id = path.split('/').nth(4).unwrap();
             return ResponseTemplate::new(200).set_body_bytes(shelf.1[id].clone());
         }
         let hash = |v: &Value| v["files"][0]["hashes"]["sha1"].clone();
@@ -162,15 +171,15 @@ fn project(id: &Value) -> Value {
     })
 }
 
-struct World {
-    dir: TempDir,
-    server: MockServer,
-    shelf: Shelf,
-    launcher: Arc<Launcher>,
-    id: String,
+pub(super) struct World {
+    pub dir: TempDir,
+    pub server: MockServer,
+    pub shelf: Shelf,
+    pub launcher: Arc<Launcher>,
+    pub id: String,
 }
 
-fn open(dir: &Path, server: &MockServer) -> Arc<Launcher> {
+pub(super) fn open(dir: &Path, server: &MockServer) -> Arc<Launcher> {
     let config = NetConfig {
         https_only: false,
         attempts: 1,
@@ -187,7 +196,7 @@ fn open(dir: &Path, server: &MockServer) -> Arc<Launcher> {
     .unwrap()
 }
 
-fn fabric(version: &str) -> LoaderVersionId {
+pub(super) fn fabric(version: &str) -> LoaderVersionId {
     LoaderVersionId {
         kind: Loader::Fabric,
         version: version.into(),
@@ -195,7 +204,7 @@ fn fabric(version: &str) -> LoaderVersionId {
 }
 
 impl World {
-    async fn new() -> Self {
+    pub async fn new() -> Self {
         let (dir, server, shelf) = (
             tempfile::tempdir().unwrap(),
             MockServer::start().await,

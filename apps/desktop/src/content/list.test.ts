@@ -10,6 +10,7 @@ const item = (title: string, more: Partial<ContentItem> = {}): ContentItem => ({
   title,
   enabled: true,
   locked: false,
+  from_pack: false,
   size: 1,
   modified: 1,
   ...more,

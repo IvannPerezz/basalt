@@ -10,17 +10,22 @@ use basalt_content::{Category, Project, SearchPage, SearchQuery, Version};
 use basalt_core::{
     error::{AppError, IpcError},
     identity,
+    task::TaskId,
 };
 use basalt_launcher::{
-    Chosen, Console, ContentList, ContentRequest, GameChange, GameVersion, InstallPlan,
-    InstanceEdit, InstanceView, Launcher, LoaderVersionId, LogFile, LogKind, NewInstance,
-    ProjectRef, Settings, StorageUse, Update, total_memory_mb,
+    Chosen, Console, ContentList, ContentRequest, ExportChoices, ExportRequest, GameChange,
+    GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher, LoaderVersionId, LogFile,
+    LogKind, NewInstance, OtherInstances, PackPlan, PackSource, ProjectRef, Settings, StorageUse,
+    Update, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{State, WebviewWindow};
+use tauri_plugin_dialog::{DialogExt, FilePath};
+
+use crate::opening::{Opening, Waiting};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -348,6 +353,161 @@ pub async fn change_game(
         .get()?
         .change_game(&id, &game, loader, chosen, disable)
         .await?)
+}
+
+/// Reads a modpack and tells what it would do. Asking again cancels the previous one.
+#[tauri::command]
+pub async fn plan_pack(
+    core: State<'_, Core>,
+    source: PackSource,
+    instance: Option<String>,
+    task: TaskId,
+) -> Result<PackPlan> {
+    Ok(core
+        .get()?
+        .plan_pack(source, instance.as_deref(), task)
+        .await?)
+}
+
+/// Stops reading a modpack, or forgets the one that was read.
+#[tauri::command]
+pub async fn close_pack(core: State<'_, Core>) -> Result<()> {
+    core.get()?.close_pack();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn create_pack(
+    core: State<'_, Core>,
+    plan: String,
+    name: String,
+    icon: Option<String>,
+    off: Vec<String>,
+) -> Result<InstanceView> {
+    Ok(core.get()?.create_pack(&plan, name, icon, off).await?)
+}
+
+#[tauri::command]
+pub async fn pack_update(core: State<'_, Core>, id: String) -> Result<Option<Version>> {
+    Ok(core.get()?.pack_update(&id).await?)
+}
+
+#[tauri::command]
+pub async fn update_pack(
+    core: State<'_, Core>,
+    id: String,
+    plan: String,
+    off: Vec<String>,
+) -> Result<ContentList> {
+    Ok(core.get()?.update_pack(&id, &plan, off).await?)
+}
+
+#[tauri::command]
+pub async fn unlink_pack(core: State<'_, Core>, id: String) -> Result<InstanceView> {
+    Ok(core.get()?.unlink_pack(&id)?)
+}
+
+#[tauri::command]
+pub async fn export_choices(core: State<'_, Core>, id: String) -> Result<ExportChoices> {
+    Ok(core.get()?.export_choices(&id).await?)
+}
+
+/// Asks where to save the modpack and writes it. Returns false if the user changed their mind.
+#[tauri::command]
+pub async fn export_pack(
+    window: WebviewWindow,
+    core: State<'_, Core>,
+    id: String,
+    request: ExportRequest,
+) -> Result<bool> {
+    let name: String = format!("{} {}", request.name, request.version)
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || " .-_".contains(c) {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let dialog = window.dialog().file().set_parent(&window);
+    let dialog = dialog
+        .add_filter("Modpack", &["mrpack"])
+        .set_file_name(format!("{name}.mrpack"));
+    let chosen = ask(|answer| dialog.save_file(move |path| answer(path.into_iter().collect())));
+    let Some(path) = chosen.await?.into_iter().next() else {
+        return Ok(false);
+    };
+    core.get()?.export_pack(&id, request, path).await?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub async fn other_launchers(core: State<'_, Core>) -> Result<Vec<OtherInstances>> {
+    Ok(core.get()?.other_launchers().await)
+}
+
+#[tauri::command]
+pub async fn other_instances(core: State<'_, Core>, folder: PathBuf) -> Result<OtherInstances> {
+    Ok(core.get()?.other_instances(folder).await?)
+}
+
+#[tauri::command]
+pub async fn import_instance(
+    core: State<'_, Core>,
+    folder: PathBuf,
+    id: String,
+    icon: Option<String>,
+    commands: bool,
+) -> Result<InstanceView> {
+    Ok(core
+        .get()?
+        .import_instance(folder, &id, icon, commands)
+        .await?)
+}
+
+/// File or link that the system asked to open, only once.
+#[tauri::command]
+pub fn take_opening(waiting: State<'_, Waiting>) -> Option<Opening> {
+    waiting.take()
+}
+
+/// What the user can choose with the dialog of the system.
+#[derive(Debug, Clone, Copy, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum Choice {
+    Pack,
+    Content,
+    Folder,
+}
+
+async fn ask(open: impl FnOnce(Box<dyn FnOnce(Vec<FilePath>) + Send>)) -> Result<Vec<PathBuf>> {
+    let (sender, answer) = tokio::sync::oneshot::channel();
+    open(Box::new(move |paths| {
+        let _ = sender.send(paths);
+    }));
+    let paths = answer.await.unwrap_or_default().into_iter();
+    // Only phones have paths that are not files.
+    Ok(paths.filter_map(|path| path.into_path().ok()).collect())
+}
+
+/// Opens the dialog of the system. Nothing is chosen if the user closes it.
+#[tauri::command]
+pub async fn choose(window: WebviewWindow, choice: Choice) -> Result<Vec<PathBuf>> {
+    let dialog = window.dialog().file().set_parent(&window);
+    match choice {
+        Choice::Pack => {
+            let dialog = dialog.add_filter("Modpack", &["mrpack"]);
+            ask(|answer| dialog.pick_file(move |path| answer(path.into_iter().collect()))).await
+        }
+        Choice::Content => {
+            let dialog = dialog.add_filter("Mods, packs", &["jar", "zip"]);
+            ask(|answer| dialog.pick_files(move |paths| answer(paths.unwrap_or_default()))).await
+        }
+        Choice::Folder => {
+            ask(|answer| dialog.pick_folder(move |path| answer(path.into_iter().collect()))).await
+        }
+    }
 }
 
 /// The only places the UI can open outside the app.

@@ -92,7 +92,7 @@ async function open(id: string): Promise<void> {
             </span>
           </button>
           <span v-if="version.id === current" class="font-semibold text-(--good-text)">{{ t('content.installed') }}</span>
-          <UiButton v-else-if="kindOf(version.loaders, kinds)" @click="emit('install', version)">
+          <UiButton v-else-if="kinds.includes('modpack') || kindOf(version.loaders, kinds)" @click="emit('install', version)">
             <Download /> {{ t('play.install') }}
           </UiButton>
         </div>

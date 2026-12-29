@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '../format'
 import ContentPanel from '../content/ContentPanel.vue'
+import PackCard from '../content/PackCard.vue'
 import CrashCard from '../instance/CrashCard.vue'
 import InstanceIcon from '../instance/InstanceIcon.vue'
 import InstanceMenu from '../instance/InstanceMenu.vue'
@@ -86,6 +87,7 @@ const running = computed(() => {
         <p v-if="running?.offline" role="status" class="text-(--warn-text)">{{ t('instance.offline') }}</p>
         <p v-if="running?.rosetta" role="status" class="text-(--warn-text)">{{ t('instance.rosetta') }}</p>
         <CrashCard v-if="instance.crash && !instance.activity" :instance :crash="instance.crash" />
+        <PackCard v-if="instance.pack" :instance :pack="instance.pack" />
         <UiTabs v-model="tab" :options="tabs" :label="instance.name" class="self-start" />
         <TabPanel :index="tab === 'content' ? 0 : 1" class="flex min-h-72 flex-1 flex-col">
           <ContentPanel v-if="tab === 'content'" :instance class="min-h-0 flex-1" />

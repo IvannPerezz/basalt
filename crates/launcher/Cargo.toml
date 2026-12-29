@@ -28,6 +28,8 @@ basalt-core = { workspace = true }
 basalt-loaders = { workspace = true }
 basalt-minecraft = { workspace = true }
 basalt-net = { workspace = true }
+basalt-packs = { workspace = true }
+reqwest = { workspace = true }
 base64 = { workspace = true }
 dirs = { workspace = true }
 flate2 = { workspace = true }

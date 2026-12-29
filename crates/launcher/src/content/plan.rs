@@ -378,10 +378,12 @@ impl Launcher {
             loader: loader_name(&instance).map(Into::into),
             channel: self.store.settings()?.channel,
         };
+        // The author of a modpack chose versions that work together.
+        let pack = self.store.pack(id)?;
         let free: Vec<&Entry> = entries
             .iter()
             .map(|(entry, _)| entry)
-            .filter(|entry| !entry.locked)
+            .filter(|entry| !entry.locked && !pack.as_ref().is_some_and(|pack| pack.owns(entry)))
             .collect();
         let newest = self.newest_for(&target, &free).await?;
         let newer = |entry: &Entry| {

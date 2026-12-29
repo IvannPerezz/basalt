@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 
 import type { InstanceView, SearchQuery, Sort } from '../ipc/bindings'
-import { modLoaders, type Kind } from './kinds'
+import { modLoaders, type Shelf } from './kinds'
 
 export const PAGE = 20
 export const SORTS = ['relevance', 'downloads', 'follows', 'newest', 'updated'] as const satisfies readonly Sort[]
@@ -32,7 +32,7 @@ export const filters = reactive<Filters>({
 
 /** The version and the loader of an instance replace the ones of the filters. */
 export function toQuery(
-  kind: Kind,
+  kind: Shelf,
   { text, sort, page, game, loaders, categories, clientOnly, openSource }: Filters,
   instance?: Pick<InstanceView, 'game' | 'loader'>,
 ): SearchQuery {

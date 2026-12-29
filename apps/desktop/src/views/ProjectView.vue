@@ -20,7 +20,7 @@ import {
   type Picture,
   type ProjectRef,
 } from '../ipc/bindings'
-import { openInstall } from '../shell/dialogs'
+import { openInstall, openPack } from '../shell/dialogs'
 import SidePanel from '../shell/SidePanel.vue'
 import { pageTitle } from '../shell/title'
 import { useContent } from '../stores/content'
@@ -50,10 +50,18 @@ const installed = computed(
   () => instance.value && project.value && content.installed(instance.value.id, project.value.id),
 )
 
+const isPack = computed(() => project.value?.kinds.includes('modpack') ?? false)
+/** The instance of this modpack, if it was opened from it. */
+const linked = computed(() =>
+  isPack.value && instance.value?.pack?.project === project.value?.id ? instance.value : undefined,
+)
+
 const names = computed(() =>
-  (['about', 'gallery', 'versions', 'dependencies'] as const).filter(
-    (name) => name !== 'gallery' || project.value?.gallery.length,
-  ),
+  (['about', 'gallery', 'versions', 'dependencies'] as const).filter((name) => {
+    if (name === 'gallery') return project.value?.gallery.length
+    // Everything that a modpack needs is shown when it is opened.
+    return name !== 'dependencies' || !isPack.value
+  }),
 )
 type Tab = 'about' | 'gallery' | 'versions' | 'dependencies'
 const tab = computed<Tab>({
@@ -130,6 +138,14 @@ function zoom(one: Picture): void {
 function install(version?: ContentVersion): void {
   if (!project.value) return
   const { id: project_id, title, icon_url = null } = project.value
+  if (isPack.value) {
+    openPack({
+      project: { id: project_id, title, icon_url },
+      ...(version && { version: version.id }),
+      ...(linked.value && { instance: linked.value.id }),
+    })
+    return
+  }
   const kind = version && kindOf(version.loaders, kinds.value)
   openInstall({
     project: { id: project_id, title, icon_url },
@@ -170,8 +186,11 @@ function install(version?: ContentVersion): void {
           <UiButton v-if="kinds.length" variant="primary" :disabled="Boolean(installed)" @click="install()">
             <Download /> {{ t(installed ? 'content.installed' : 'play.install') }}
           </UiButton>
+          <UiButton v-else-if="isPack" variant="primary" @click="install()">
+            <Download /> {{ t(linked ? 'content.update' : 'play.install') }}
+          </UiButton>
           <p v-else class="max-w-52 text-right text-soft">{{ t('project.not_here') }}</p>
-          <p v-if="instance && kinds.length" class="text-xs text-soft">{{ instance.name }}</p>
+          <p v-if="instance && (kinds.length || linked)" class="text-xs text-soft">{{ instance.name }}</p>
         </div>
       </header>
 
@@ -224,8 +243,8 @@ function install(version?: ContentVersion): void {
           v-else-if="tab === 'versions'"
           :versions
           :kinds="project.kinds"
-          :instance
-          :current="installed?.version_id"
+          :instance="isPack ? undefined : instance"
+          :current="linked ? linked.pack?.version : installed?.version_id"
           @install="install"
         />
         <div v-else class="grid gap-5">

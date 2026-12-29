@@ -58,6 +58,24 @@ export const commands = {
 	undoContent: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("undo_content", { id }, options),
 	planGame: (id: string, game: string, loader: LoaderVersionId | null, options?: InvokeOptions) => __TAURI_INVOKE<GameChange>("plan_game", { id, game, loader }, options),
 	changeGame: (id: string, game: string, loader: LoaderVersionId | null, chosen: Chosen[], disable: string[], options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("change_game", { id, game, loader, chosen, disable }, options),
+	/** Reads a modpack and tells what it would do. Asking again cancels the previous one. */
+	planPack: (source: PackSource, instance: string | null, task: TaskId, options?: InvokeOptions) => __TAURI_INVOKE<PackPlan>("plan_pack", { source, instance, task }, options),
+	/** Stops reading a modpack, or forgets the one that was read. */
+	closePack: (options?: InvokeOptions) => __TAURI_INVOKE<null>("close_pack", undefined, options),
+	createPack: (plan: string, name: string, icon: string | null, off: string[], options?: InvokeOptions) => __TAURI_INVOKE<InstanceView>("create_pack", { plan, name, icon, off }, options),
+	packUpdate: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentVersion | null>("pack_update", { id }, options),
+	updatePack: (id: string, plan: string, off: string[], options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("update_pack", { id, plan, off }, options),
+	unlinkPack: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<InstanceView>("unlink_pack", { id }, options),
+	exportChoices: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportChoices>("export_choices", { id }, options),
+	/** Asks where to save the modpack and writes it. Returns false if the user changed their mind. */
+	exportPack: (id: string, request: ExportRequest, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("export_pack", { id, request }, options),
+	otherLaunchers: (options?: InvokeOptions) => __TAURI_INVOKE<OtherInstances[]>("other_launchers", undefined, options),
+	otherInstances: (folder: string, options?: InvokeOptions) => __TAURI_INVOKE<OtherInstances>("other_instances", { folder }, options),
+	importInstance: (folder: string, id: string, icon: string | null, commands: boolean, options?: InvokeOptions) => __TAURI_INVOKE<InstanceView>("import_instance", { folder, id, icon, commands }, options),
+	/** Opens the dialog of the system. Nothing is chosen if the user closes it. */
+	choose: (choice: Choice, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("choose", { choice }, options),
+	/** File or link that the system asked to open, only once. */
+	takeOpening: (options?: InvokeOptions) => __TAURI_INVOKE<Opening | null>("take_opening", undefined, options),
 	openPlace: (place: Place, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_place", { place }, options),
 	accounts: (options?: InvokeOptions) => __TAURI_INVOKE<Account[]>("accounts", undefined, options),
 	/** Face of an account, as a `data:` address of 8×8 pixels. */
@@ -80,6 +98,7 @@ export const events = {
 	instanceProblem: makeEvent<InstanceProblem, InstanceProblem>("instance-problem"),
 	instanceRemoved: makeEvent<InstanceRemoved, InstanceRemoved>("instance-removed"),
 	instanceUpdate: makeEvent<InstanceUpdate, InstanceUpdate>("instance-update"),
+	openingArrived: makeEvent<OpeningArrived, OpeningArrived>("opening-arrived"),
 	taskUpdate: makeEvent<TaskUpdate, TaskUpdate>("task-update"),
 };
 
@@ -157,7 +176,12 @@ export type Category = {
 
 export type ChangeKind = "install" | "update" | "remove" | "import" | 
 /**  Another version of the game or its loader. */
-"game";
+"game" | 
+/**  Another version of its modpack. */
+"pack";
+
+/**  What the user can choose with the dialog of the system. */
+export type Choice = "pack" | "content" | "folder";
 
 /**  An exact version of a plan that was accepted. */
 export type Chosen = {
@@ -216,6 +240,8 @@ export type ContentItem = {
 	icon_url?: string | null,
 	project?: string | null,
 	version_id?: string | null,
+	/**  The modpack of the instance decides about it. */
+	from_pack: boolean,
 };
 
 export type ContentList = {
@@ -318,6 +344,28 @@ export type DeviceCode = {
 /**  Stable identifier the frontend uses to pick a translated message. */
 export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "no_world" | "already_running" | "no_account" | "hook_failed" | "cancelled" | "internal";
 
+export type ExportChoices = {
+	entries: ExportEntry[],
+	/**  Mods and packs that are not in Modrinth. They would be copied into the pack. */
+	copied: string[],
+};
+
+/**  A file or folder at the root of an instance. */
+export type ExportEntry = {
+	name: string,
+	folder: boolean,
+	size: number,
+	usual: boolean,
+};
+
+export type ExportRequest = {
+	name: string,
+	version: string,
+	summary?: string | null,
+	/**  Names of [`ExportEntry`]. */
+	entries: string[],
+};
+
 export type GameChange = {
 	/**  New versions of what does not work as it is. */
 	plan: InstallPlan,
@@ -414,6 +462,7 @@ export type InstanceView = {
 	/**  Why it closed on its own the last time. */
 	crash?: Crash | null,
 	activity?: Activity | null,
+	pack?: PackLink | null,
 };
 
 /**  Error shape that crosses the IPC boundary. */
@@ -503,11 +552,94 @@ export type OnPlay = "keep" | "minimize" |
 /**  Destroys the window, which frees its memory, and opens it again at the end. */
 "close";
 
+export type Opening = 
+/**  Modpack file. */
+{ type: "pack"; value: string } | 
+/**  Project of Modrinth: `basalt://modrinth/<project>`. */
+{ type: "project"; value: string };
+
+/**  There is something to open. The window asks for it, because it may not be ready yet. */
+export type OpeningArrived = null;
+
 export type OptionalItem = {
 	project: ProjectRef,
 	kind: ProjectKind,
 	wanted_by: string,
 };
+
+export type OtherInstance = {
+	/**  Identifies it inside its launcher. */
+	id: string,
+	name: string,
+	game: string,
+	loader?: LoaderVersionId | null,
+	/**  Picture as a `data:` address, of any size. */
+	icon?: string | null,
+	/**  Memory, and commands that must be accepted. */
+	options: GameOptions,
+};
+
+export type OtherInstances = {
+	launcher: OtherLauncher,
+	folder: string,
+	items: OtherInstance[],
+};
+
+export type OtherLauncher = 
+/**  Or MultiMC, which has the same files. */
+"prism" | "modrinth_app" | "curse_forge" | "at_launcher" | "official";
+
+export type PackAction = "add" | "update" | "remove";
+
+/**  A mod or a pack that would change. */
+export type PackItem = {
+	path: string,
+	title: string,
+	icon_url?: string | null,
+	kind: ProjectKind,
+	action: PackAction,
+	from?: string | null,
+	to?: string | null,
+	/**  The player chooses it. */
+	optional: boolean,
+	/**  It comes inside the pack, so no source checked it. */
+	inside: boolean,
+};
+
+/**  Modpack of an instance. */
+export type PackLink = {
+	title: string,
+	number: string,
+	/**  Nothing if it is not in any source, and then it cannot look for updates. */
+	project?: string | null,
+	version?: string | null,
+	channel: VersionChannel,
+	published?: string | null,
+	icon_url?: string | null,
+};
+
+/**  What a modpack would do, to show it before doing it. */
+export type PackPlan = {
+	/**  To accept it. */
+	id: string,
+	link: PackLink,
+	summary?: string | null,
+	game: string,
+	loader?: LoaderVersionId | null,
+	items: PackItem[],
+	/**  Settings and other files that change. */
+	others: number,
+	/**  Files that the user changed, and stay as they are. */
+	kept: string[],
+	download: number,
+};
+
+/**  Where a modpack comes from. */
+export type PackSource = 
+/**  Version of a project. */
+{ type: "version"; value: string } | 
+/**  `.mrpack` file of the user. */
+{ type: "file"; value: string };
 
 export type Picture = {
 	url: string,

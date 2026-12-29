@@ -2,6 +2,7 @@
 //! the command line only call this crate and show what it reports.
 
 mod content;
+mod foreign;
 mod instance;
 mod logs;
 mod run;
@@ -38,9 +39,11 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 pub use content::{
-    ChangeKind, Chosen, ContentChange, ContentItem, ContentList, ContentRequest, GameChange,
-    InstallPlan, OptionalItem, PlanItem, PlanProblem, ProjectRef, Stopped, Update,
+    ChangeKind, Chosen, ContentChange, ContentItem, ContentList, ContentRequest, ExportChoices,
+    ExportEntry, ExportRequest, GameChange, InstallPlan, OptionalItem, PackAction, PackItem,
+    PackLink, PackPlan, PackSource, PlanItem, PlanProblem, ProjectRef, Stopped, Update,
 };
+pub use foreign::{OtherInstance, OtherInstances, OtherLauncher};
 pub use instance::{Activity, InstanceEdit, InstanceView, LoaderVersionId, NewInstance};
 pub use logs::{Console, LogFile, LogKind};
 pub use settings::{GameOptions, Hooks, OnPlay, Resolution, Settings, Variable};
@@ -130,6 +133,11 @@ pub struct Launcher {
     modrinth: Modrinth,
     /// The last search. A new one replaces it.
     searching: Mutex<CancellationToken>,
+    /// The modpack that is being shown, and what stops reading it.
+    opened: Mutex<Option<Arc<content::Opened>>>,
+    opening: Mutex<CancellationToken>,
+    /// Where the files of modpacks can come from.
+    pack_hosts: fn(&reqwest::Url) -> bool,
     /// Taken while files of the content are read or moved.
     moving: tokio::sync::Mutex<()>,
     /// Held while the launcher is open.
@@ -152,6 +160,17 @@ async fn blocking<T: Send + 'static>(
     tokio::task::spawn_blocking(work)
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+fn instance_folders(dirs: &DataDirs, id: &str) -> Result<[PathBuf; 3], AppError> {
+    Ok([dirs.instance(id)?, dirs.run(id)?, dirs.previous(id)?])
+}
+
+fn remove_all(folder: &std::path::Path) -> Result<(), AppError> {
+    match std::fs::remove_dir_all(folder) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
 }
 
 /// Frees an instance when the work on it ends, also if it fails.
@@ -184,14 +203,31 @@ impl Launcher {
     ) -> Result<Arc<Self>, AppError> {
         let guard = claim(&dirs)?;
         let store = Store::open(&dirs.root().join("launcher.db"))?;
+        let https_only = config.https_only;
         let net = Client::new(NetConfig {
             concurrency: store.settings()?.concurrency as usize,
             ..config
         })?;
         content::recover(&store, &dirs)?;
+        for id in store.never_finished()? {
+            tracing::warn!(id, "an instance that was never finished is removed");
+            for folder in instance_folders(&dirs, &id)? {
+                remove_all(&folder)?;
+            }
+            store.remove(&id)?;
+        }
+        let _ = std::fs::remove_dir_all(dirs.cache().join("packs"));
         Ok(Arc::new(Self {
             modrinth: modrinth(net.clone()),
             searching: Mutex::default(),
+            opened: Mutex::default(),
+            opening: Mutex::default(),
+            // Tests have their own server.
+            pack_hosts: if https_only {
+                basalt_packs::is_allowed
+            } else {
+                |_| true
+            },
             moving: tokio::sync::Mutex::default(),
             accounts: AccountManager::open(AuthClient::new(net.clone()), dirs.clone(), keys)?,
             net,
@@ -277,6 +313,38 @@ impl Launcher {
     /// # Errors
     /// Invalid values, or I/O and database errors.
     pub fn create(&self, new: NewInstance) -> Result<InstanceView, AppError> {
+        let id = self.add(new, false)?;
+        self.announce(&id)
+    }
+
+    /// Creates an instance whose files are about to arrive. End it with [`Self::finish_new`].
+    fn create_unfinished(&self, new: NewInstance) -> Result<InstanceView, AppError> {
+        let id = self.add(new, true)?;
+        self.announce(&id)
+    }
+
+    /// Starts to download the game of a new instance, or deletes it if its files did not arrive.
+    async fn finish_new(
+        self: &Arc<Self>,
+        id: &str,
+        result: Result<(), AppError>,
+    ) -> Result<InstanceView, AppError> {
+        if let Err(error) = result.and_then(|()| self.store.set_unfinished(id, false)) {
+            self.delete(id).await?;
+            return Err(error);
+        }
+        // There is nothing before it to go back to.
+        for (number, _) in self.store.changes(id)? {
+            self.store.forget_change(number)?;
+        }
+        let kept = self.dirs.previous(id)?;
+        blocking(move || remove_all(&kept)).await?;
+        self.close_pack();
+        self.install(id, false)?;
+        self.announce(id)
+    }
+
+    fn add(&self, new: NewInstance, unfinished: bool) -> Result<String, AppError> {
         let name = clean_name(&new.name)?;
         self.check_versions(&new.game, new.loader.as_ref())?;
         let id = new_id(&name, &self.dirs)?;
@@ -294,8 +362,10 @@ impl Launcher {
             last_played: None,
             played_seconds: 0,
             crash: None,
+            pack: None,
         })?;
-        self.announce(&id)
+        self.store.set_unfinished(&id, unfinished)?;
+        Ok(id)
     }
 
     /// # Errors
@@ -333,6 +403,8 @@ impl Launcher {
         // Where each file came from. The copies are compared before trusting it.
         self.store
             .save_content(&instance.id, &[], &self.store.content(id)?)?;
+        self.store
+            .set_pack(&instance.id, self.store.pack(id)?.as_ref())?;
         self.announce(&instance.id)
     }
 
@@ -344,17 +416,8 @@ impl Launcher {
         self.store.get(id)?;
         self.reserve(id, None)?;
         let _reserved = Reserved(self, id.into());
-        let folders = [
-            self.dirs.instance(id)?,
-            self.dirs.run(id)?,
-            self.dirs.previous(id)?,
-        ];
-        for folder in folders {
-            blocking(move || match std::fs::remove_dir_all(folder) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
-                _ => Ok(()),
-            })
-            .await?;
+        for folder in instance_folders(&self.dirs, id)? {
+            blocking(move || remove_all(&folder)).await?;
         }
         self.store.remove(id)?;
         self.events.emit(Event::Removed(id.into()));

@@ -37,6 +37,8 @@ export const useInstances = defineStore('instances', () => {
     return activity && 'task' in activity ? (tasks.get(activity.task) ?? 0) : 0
   }
 
+  const taskProgress = (task: string) => tasks.get(task) ?? 0
+
   function put(instance: InstanceView): void {
     const index = list.value.findIndex(({ id }) => id === instance.id)
     if (index < 0) list.value.push(instance)
@@ -117,6 +119,7 @@ export const useInstances = defineStore('instances', () => {
     setGroup,
     byId,
     progress,
+    taskProgress,
     load,
     start,
     attempt,

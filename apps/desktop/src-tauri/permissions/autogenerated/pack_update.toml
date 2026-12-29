@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pack-update"
+description = "Enables the pack_update command without any pre-configured scope."
+commands.allow = ["pack_update"]
+
+[[permission]]
+identifier = "deny-pack-update"
+description = "Denies the pack_update command without any pre-configured scope."
+commands.deny = ["pack_update"]
