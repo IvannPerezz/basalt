@@ -32,7 +32,7 @@ with the real service or the real game is in `TODO.md`.
 | Plugins of servers | Built | Folders that the user registers |
 | Files and links that open the app | Built | `basalt://`, never `modrinth://` |
 | System notifications | Built | Only when the window is not in front |
-| Automatic updates of the app | Built, hidden | Needs the key of `docs/release.md` |
+| Automatic updates of the app | Built | Not tested yet with a published version |
 
 Out of scope, because they need the services of Modrinth: hosting, friends, shared instances, their notifications,
 Modrinth+ and publishing projects.
