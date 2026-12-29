@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch, type Component } from 'vue'
+import type { Component } from 'vue'
 
-import { motionFeel, usePresence } from '../motion'
+import { useFloating } from './floating'
 
 export interface MenuItem {
   label: string
@@ -13,57 +13,18 @@ export interface MenuItem {
   action: () => void
 }
 
-/** Menu that grows from the button that opens it. The slot is that button. */
+/** Menu that grows from the button that opens it, or from the pointer. The slot is that button. */
 const { items } = defineProps<{ items: readonly MenuItem[]; label: string }>()
 defineSlots<{
-  default: (props: {
+  default?: (props: {
     open: boolean
     toggle: () => void
     attrs: Record<string, unknown>
   }) => unknown
 }>()
 
-const id = useId()
-const open = ref(false)
-const anchor = useTemplateRef('anchor')
-const menu = useTemplateRef('menu')
-/** A dialog covers the rest of the page, so its menus have to be inside it. */
-const host = ref<HTMLElement>(document.body)
-
-const mounted = usePresence(open, menu, hidden, place)
-
-function hidden() {
-  return motionFeel() === 'soft' ? { scale: 0.92, y: 0, opacity: 0 } : { scale: 1, y: -6, opacity: 0 }
-}
-
-function trigger(): HTMLElement | null {
-  return anchor.value?.querySelector('button') ?? null
-}
-
-function place(element: HTMLElement): void {
-  const from = trigger()?.getBoundingClientRect()
-  if (!from) return
-  const [width, height] = [element.offsetWidth, element.offsetHeight]
-  const margin = 8
-  const above = from.bottom + 6 + height > innerHeight - margin && from.top > height + margin
-  const top = above ? from.top - height - 6 : from.bottom + 6
-  const wanted = from.left + width > innerWidth - margin ? from.right - width : from.left
-  const left = Math.max(margin, wanted)
-  element.style.left = `${left}px`
-  element.style.top = `${top}px`
-  const x = from.left + from.width / 2 - left
-  element.style.transformOrigin = `${x}px ${above ? height : 0}px`
-}
-
-function toggle(): void {
-  host.value = anchor.value?.closest('dialog') ?? document.body
-  open.value = !open.value
-}
-
-function close(focus = true): void {
-  open.value = false
-  if (focus) trigger()?.focus()
-}
+const { id, open, panel, host, mounted, toggle, openAt, close } = useFloating()
+defineExpose({ openAt })
 
 function choose(item: MenuItem): void {
   close()
@@ -71,7 +32,7 @@ function choose(item: MenuItem): void {
 }
 
 function buttons(): HTMLButtonElement[] {
-  return [...(menu.value?.querySelectorAll('button') ?? [])].filter((button) => !button.disabled)
+  return [...(panel.value?.querySelectorAll('button') ?? [])].filter((button) => !button.disabled)
 }
 
 function keys(event: KeyboardEvent): void {
@@ -89,26 +50,6 @@ function keys(event: KeyboardEvent): void {
   event.preventDefault()
   list[(next + list.length) % list.length]?.focus()
 }
-
-function outside(event: Event): void {
-  const target = event.target as Node
-  if (!menu.value?.contains(target) && !anchor.value?.contains(target)) close(false)
-}
-const dismiss = () => close(false)
-
-function listen(on: boolean): void {
-  const change = on ? addEventListener : removeEventListener
-  change('pointerdown', outside, true)
-  change('scroll', dismiss, true)
-  change('resize', dismiss)
-}
-watch(open, async (isOpen) => {
-  listen(isOpen)
-  if (!isOpen) return
-  await nextTick()
-  menu.value?.focus()
-})
-onBeforeUnmount(() => listen(false))
 </script>
 
 <template>
@@ -122,7 +63,7 @@ onBeforeUnmount(() => listen(false))
       <div
         v-if="mounted"
         :id
-        ref="menu"
+        ref="panel"
         role="menu"
         tabindex="-1"
         class="menu glass"

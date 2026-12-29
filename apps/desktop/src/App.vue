@@ -1,40 +1,39 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { onMounted } from 'vue'
 
-import { commands, type AppInfo } from './ipc/bindings'
-import TitleBar from './ui/TitleBar.vue'
+import SignInDialog from './accounts/SignInDialog.vue'
+import CreateDialog from './instance/CreateDialog.vue'
+import OptionsDialog from './instance/OptionsDialog.vue'
+import RemoveDialog from './instance/RemoveDialog.vue'
+import AccountPanel from './shell/AccountPanel.vue'
+import AppBar from './shell/AppBar.vue'
+import PageView from './shell/PageView.vue'
+import SideBar from './shell/SideBar.vue'
+import { useAccounts } from './stores/accounts'
+import { useApp } from './stores/app'
+import { useInstances } from './stores/instances'
+import ToastList from './ui/ToastList.vue'
 
-// Not part of the released app.
-const Gallery = import.meta.env.DEV
-  ? defineAsyncComponent(() => import('./gallery/GalleryView.vue'))
-  : undefined
-
-const { t } = useI18n()
-const info = ref<AppInfo>()
-const failed = ref(false)
-
-onMounted(async () => {
-  if (Gallery) return
-  try {
-    info.value = await commands.appInfo()
-  } catch (error) {
-    console.error(error)
-    failed.value = true
-  }
+onMounted(() => {
+  void useInstances().start()
+  void useAccounts().load()
+  void useApp().load()
 })
 </script>
 
 <template>
-  <component :is="Gallery" v-if="Gallery" />
+  <RouterView v-if="$route.meta.bare" />
   <template v-else>
-    <TitleBar />
-    <main class="grid h-screen place-content-center justify-items-center">
-      <template v-if="info">
-        <h1 class="text-3xl">{{ info.name }}</h1>
-        <p class="mt-2 tabular-nums">{{ t('app.version', { version: info.version }) }}</p>
-      </template>
-      <p v-else-if="failed" role="alert">{{ t('error.internal') }}</p>
-    </main>
+    <AppBar />
+    <div class="grid h-screen grid-cols-[64px_1fr] lg:grid-cols-[64px_1fr_264px]">
+      <SideBar />
+      <PageView />
+      <AccountPanel class="hidden lg:block" />
+    </div>
+    <CreateDialog />
+    <OptionsDialog />
+    <RemoveDialog />
+    <SignInDialog />
+    <ToastList />
   </template>
 </template>

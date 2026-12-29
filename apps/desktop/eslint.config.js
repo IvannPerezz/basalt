@@ -17,6 +17,8 @@ export default ts.config(
     rules: {
       // TypeScript already reports undefined names.
       'no-undef': 'off',
+      // An optional prop is `undefined`, and its type says so.
+      'vue/require-default-prop': 'off',
       'vue/max-attributes-per-line': 'off',
       'vue/singleline-html-element-content-newline': 'off',
       // Remote content must go through a sanitizer component instead.

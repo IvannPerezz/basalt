@@ -1,0 +1,104 @@
+<script setup lang="ts">
+import { Box, Plus, Search, SearchX } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import InstanceCard from '../instance/InstanceCard.vue'
+import { loaderNames, type LoaderChoice } from '../instance/loaders'
+import { FlipGroup } from '../motion'
+import { openCreate } from '../shell/dialogs'
+import LoadGate from '../shell/LoadGate.vue'
+import { useInstances } from '../stores/instances'
+import StateMessage from '../ui/StateMessage.vue'
+import UiButton from '../ui/UiButton.vue'
+import UiChip from '../ui/UiChip.vue'
+import UiSelect from '../ui/UiSelect.vue'
+import { arrange, type Order } from './library'
+
+const { t } = useI18n()
+const instances = useInstances()
+
+const KEY = 'library-order'
+const orders = ['recent', 'name', 'created', 'played'] as const
+const saved = orders.find((order) => order === localStorage.getItem(KEY))
+const chosenOrder = ref<Order>(saved ?? 'recent')
+const order = computed({
+  get: () => chosenOrder.value,
+  set: (value) => {
+    chosenOrder.value = value
+    localStorage.setItem(KEY, value)
+  },
+})
+const orderOptions = computed(() => orders.map((value) => ({ value, label: t(`library.order.${value}`) })))
+
+const search = ref('')
+const loaders = ref<LoaderChoice[]>([])
+/** Only the loaders that are in use. */
+const present = computed(() => {
+  const used = new Set(instances.list.map(({ loader }) => loader?.kind ?? 'vanilla'))
+  return (Object.keys(loaderNames) as LoaderChoice[]).filter((loader) => used.has(loader))
+})
+function filter(loader: LoaderChoice, on: boolean): void {
+  loaders.value = on ? [...loaders.value, loader] : loaders.value.filter((l) => l !== loader)
+}
+
+const shelves = computed(() =>
+  arrange(instances.list, {
+    search: search.value,
+    order: order.value,
+    loaders: loaders.value.filter((loader) => present.value.includes(loader)),
+  }),
+)
+</script>
+
+<template>
+  <div class="mx-auto grid max-w-6xl content-start gap-5 p-6">
+    <header class="flex items-center justify-between gap-4">
+      <h1 class="text-xl">{{ t('nav.library') }}</h1>
+      <UiButton variant="primary" @click="openCreate"><Plus /> {{ t('create.title') }}</UiButton>
+    </header>
+    <LoadGate>
+      <StateMessage
+        v-if="!instances.list.length"
+        :icon="Box"
+        :title="t('library.empty')"
+        :text="t('library.empty_help')"
+      />
+      <template v-else>
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="field min-w-56 flex-1">
+            <Search :size="17" />
+            <input v-model="search" type="search" :placeholder="t('library.search')" :aria-label="t('library.search')">
+          </label>
+          <UiSelect v-model="order" :options="orderOptions" :label="t('library.order.label')" />
+        </div>
+        <FlipGroup v-if="present.length > 1" class="flex flex-wrap gap-2">
+          <UiChip
+            v-for="loader in present"
+            :key="loader"
+            :model-value="loaders.includes(loader)"
+            @update:model-value="filter(loader, $event)"
+          >
+            {{ loaderNames[loader] }}
+          </UiChip>
+        </FlipGroup>
+
+        <StateMessage
+          v-if="!shelves.length"
+          :icon="SearchX"
+          :title="t('library.nothing')"
+          :text="t('library.nothing_help')"
+        />
+        <section v-for="shelf in shelves" :key="shelf.name">
+          <h2 v-if="shelf.name || shelves.length > 1" class="mb-2 text-base">
+            {{ shelf.name || t('library.no_group') }}
+            <span class="ml-1 text-soft tabular-nums">{{ shelf.items.length }}</span>
+          </h2>
+          <FlipGroup class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
+            <InstanceCard v-for="instance in shelf.items" :key="instance.id" :instance />
+          </FlipGroup>
+        </section>
+      </template>
+    </LoadGate>
+  </div>
+</template>

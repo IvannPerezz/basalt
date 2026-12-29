@@ -23,6 +23,10 @@ const wait = () => {
   if (toast.kind !== 'error') timer = setTimeout(() => (open.value = false), 5000)
 }
 const hold = () => clearTimeout(timer)
+function act(): void {
+  toast.action?.run()
+  open.value = false
+}
 onMounted(wait)
 onBeforeUnmount(hold)
 </script>
@@ -41,7 +45,10 @@ onBeforeUnmount(hold)
     >
       <component :is="icons[toast.kind]" :size="18" class="mark" />
       <span>{{ toast.text }}</span>
-      <button type="button" :aria-label="t('window.close')" @click="open = false">
+      <button v-if="toast.action" type="button" class="action" @click="act">
+        {{ toast.action.label }}
+      </button>
+      <button type="button" class="close" :aria-label="t('window.close')" @click="open = false">
         <X :size="16" />
       </button>
     </div>
@@ -70,7 +77,7 @@ onBeforeUnmount(hold)
 .error .mark {
   color: var(--danger-text);
 }
-.toast button {
+.toast .close {
   display: grid;
   width: 28px;
   height: 28px;
@@ -79,6 +86,13 @@ onBeforeUnmount(hold)
 }
 .toast button:hover {
   background: var(--plain-hover);
+}
+.toast .action {
+  border-radius: var(--r-pill);
+  padding: 4px 10px;
+  color: var(--accent-text);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 :global([data-design='basalt'] .toast) {

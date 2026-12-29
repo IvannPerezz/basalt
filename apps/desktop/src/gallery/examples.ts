@@ -1,0 +1,162 @@
+import { emit } from '@tauri-apps/api/event'
+import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
+
+import type { Account, InstanceView, Line, Settings } from '../ipc/bindings'
+
+/** Not the skin of anybody. */
+const FACE =
+  'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path fill="%23c68a5e" d="M0 0h8v8H0z"/><path fill="%233b2417" d="M0 0h8v2H0zM0 2h1v2H0zM7 2h1v2H7zM2 6h4v1H2z"/><path fill="%23fff" d="M1 4h1v1H1zM6 4h1v1H6z"/><path fill="%233a4fa0" d="M2 4h1v1H2zM5 4h1v1H5z"/></svg>'
+
+/**
+ * Invented data to look at the screens in a normal browser during development. Nothing is
+ * installed or played, and the released app does not contain it.
+ */
+export function startExamples(): void {
+  mockWindows('main')
+  const now = Math.floor(Date.now() / 1000)
+  const make = (id: string, name: string, more: Partial<InstanceView>): InstanceView => ({
+    id,
+    name,
+    game: '26.4.1',
+    options: {},
+    installed: true,
+    created_at: now - 900_000,
+    played_seconds: 0,
+    ...more,
+  })
+  let list: InstanceView[] = [
+    make('bosque', 'Bosque tranquilo', {
+      loader: { kind: 'fabric', version: '0.20.1' },
+      last_played: now - 5400,
+      played_seconds: 48_300,
+    }),
+    make('tecnico', 'Técnico', {
+      loader: { kind: 'neoforge', version: '26.4.1.7-beta' },
+      last_played: now - 90_000,
+      played_seconds: 9_000,
+      crash: {
+        cause: {
+          type: 'dependencies',
+          problems: [{ by: 'create', needs: 'flywheel', version: '1.0.5', missing: true }],
+        },
+        code: 1,
+      },
+    }),
+    make('amigos', 'Survival con amigos', { group: 'Con amigos', last_played: now - 700_000, played_seconds: 420 }),
+    make('clasico', 'Clásico 1.8.9', {
+      game: '1.8.9',
+      loader: { kind: 'forge', version: '11.15.1.2318' },
+      group: 'Con amigos',
+      installed: false,
+    }),
+  ]
+  let accounts: Account[] = [{ id: 'a', name: 'Ejemplo', verified_at: now - 3600, active: true }]
+  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep' }
+  const timers = new Map<string, ReturnType<typeof setInterval>>()
+
+  const find = (id: unknown) => list.find((instance) => instance.id === id)
+  function put(id: string, change: Partial<InstanceView>): void {
+    list = list.map((one) => (one.id === id ? { ...one, ...change } : one))
+    void emit('instance-update', find(id))
+  }
+  function install(id: string): void {
+    let done = 0
+    put(id, { activity: { type: 'installing', task: id } })
+    timers.set(
+      id,
+      setInterval(() => {
+        done += 4
+        void emit('task-update', { task_id: id, state: { type: 'progress', done, total: 100 } })
+        if (done < 100) return
+        clearInterval(timers.get(id))
+        put(id, { activity: null, installed: true })
+      }, 150),
+    )
+  }
+  const lines: Line[] = Array.from({ length: 400 }, (_, i) => ({
+    level: i % 37 === 5 ? 'warn' : i % 91 === 7 ? 'error' : 'info',
+    time: Date.now() - (400 - i) * 900,
+    text: `[Render thread] Línea de ejemplo ${i + 1}`,
+  }))
+
+  type Values = Record<string, unknown>
+  const answers: Record<string, (values: Values) => unknown> = {
+    app_info: () => ({ name: 'Basalt', version: '0.0.0', repository: '', memory_mb: 32_768 }),
+    instances: () => list,
+    create_instance: ({ new: created }) => {
+      const id = `nueva-${list.length}`
+      list = [...list, make(id, '', { ...(created as object), installed: false, created_at: now })]
+      return find(id)
+    },
+    edit_instance: ({ id, edit }) => put(id as string, edit as Partial<InstanceView>),
+    duplicate_instance: ({ id, name }) => {
+      const copy = { ...(find(id) as InstanceView), id: `copia-${list.length}`, name: name as string }
+      list = [...list, copy]
+      void emit('instance-update', copy)
+      return copy
+    },
+    delete_instance: ({ id }) => {
+      list = list.filter((one) => one.id !== id)
+      void emit('instance-removed', id)
+    },
+    install_instance: ({ id }) => install(id as string),
+    play_instance: ({ id }) =>
+      put(id as string, {
+        activity: { type: 'running', since: now, offline: false, rosetta: false },
+        last_played: Math.floor(Date.now() / 1000),
+        crash: null,
+      }),
+    stop_instance: ({ id }) => {
+      clearInterval(timers.get(id as string))
+      put(id as string, { activity: null })
+    },
+    game_versions: () => [
+      { id: '26.5-snapshot-2', kind: 'snapshot', release_time: '' },
+      ...['26.4.1', '26.4', '26.3', '26.2', '26.1', '1.21.11', '1.20.1', '1.12.2', '1.8.9'].map((id) => ({
+        id,
+        kind: 'release',
+        release_time: '',
+      })),
+    ],
+    loader_games: () => ['26.4.1', '26.4', '26.3', '1.21.11', '1.20.1', '1.12.2'],
+    loader_versions: () =>
+      Array.from({ length: 60 }, (_, i) => ({
+        version: `0.20.${60 - i}`,
+        channel: i % 7 === 0 ? 'beta' : 'stable',
+        recommended: i === 1,
+        latest: i === 0,
+        unavailable: i === 50 ? 'no_installer' : null,
+      })),
+    console: ({ from }) => ({
+      lines: (from as number) ? [] : lines,
+      next: 1,
+      skipped: false,
+    }),
+    logs: () => [{ kind: 'log', name: 'latest.log', modified: now - 5400, size: 4000 }],
+    read_log: () => lines.slice(0, 40),
+    settings: () => settings,
+    save_settings: ({ settings: next }) => void (settings = next as Settings),
+    detect_java: () => [{ path: 'C:\\Java\\25\\bin\\java.exe', version: '25.0.1', major: 25, arch: 'amd64' }],
+    check_java: ({ path }) => ({ path, version: '25.0.1', major: 25, arch: 'amd64' }),
+    storage: () => ({
+      instances: 2.1e9,
+      game_files: 7.4e8,
+      cache: 3.2e6,
+      java: [{ id: 'mojang/java-runtime-epsilon/25.0.1', size: 2.4e8 }],
+    }),
+    accounts: () => accounts,
+    account_face: () => FACE,
+    use_account: () => undefined,
+    open_place: () => undefined,
+    remove_account: ({ id }) => void (accounts = accounts.filter((account) => account.id !== id)),
+  }
+  mockIPC(
+    (command, values) => {
+      const answer = answers[command]
+      if (answer) return answer((values ?? {}) as Values) ?? null
+      const error = { code: 'internal', message: `no example for ${command}`, retryable: false }
+      return Promise.reject(error)
+    },
+    { shouldMockEvents: true },
+  )
+}

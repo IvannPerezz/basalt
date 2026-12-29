@@ -386,28 +386,4 @@ onMounted(enter)
     radial-gradient(circle at 72% 34%, #fff3c4 0 34px, transparent 35px),
     linear-gradient(#3b6fe0, #f08bb4 55%, #ffb45e);
 }
-.field {
-  display: flex;
-  height: 38px;
-  align-items: center;
-  gap: 8px;
-  border-radius: var(--r-pill);
-  padding: 0 14px;
-  background: var(--plain);
-  box-shadow: inset 0 0 0 1px var(--plain-line);
-}
-.field:focus-within {
-  box-shadow: inset 0 0 0 2px var(--accent-text);
-}
-.field input {
-  min-width: 0;
-  flex: 1;
-  background: none;
-  color: var(--text-strong);
-  outline: none;
-  user-select: text;
-}
-::placeholder {
-  color: var(--text-soft);
-}
 </style>

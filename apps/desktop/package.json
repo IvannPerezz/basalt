@@ -17,8 +17,10 @@
     "@fontsource-variable/inter": "^6.0.1",
     "@lucide/vue": "^1.96.0",
     "@tauri-apps/api": "^2.13.0",
+    "pinia": "^4.1.1",
     "vue": "^3.5.48",
-    "vue-i18n": "^11.7.2"
+    "vue-i18n": "^11.7.2",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -29,7 +31,6 @@
     "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.14.0",
     "globals": "^17.15.1",
-    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.79.0",

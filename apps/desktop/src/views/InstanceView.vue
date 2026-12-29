@@ -1,0 +1,91 @@
+<script setup lang="ts">
+import { ArrowLeft, CircleHelp, Ellipsis, Settings } from '@lucide/vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useFormat } from '../format'
+import CrashCard from '../instance/CrashCard.vue'
+import InstanceIcon from '../instance/InstanceIcon.vue'
+import InstanceMenu from '../instance/InstanceMenu.vue'
+import InstancePlay from '../instance/InstancePlay.vue'
+import { loaderNames } from '../instance/loaders'
+import LogsPanel from '../instance/LogsPanel.vue'
+import { openOptions } from '../shell/dialogs'
+import LoadGate from '../shell/LoadGate.vue'
+import { useInstances } from '../stores/instances'
+import StateMessage from '../ui/StateMessage.vue'
+import UiButton from '../ui/UiButton.vue'
+
+const { id } = defineProps<{ id: string }>()
+const { t } = useI18n()
+const { ago, duration } = useFormat()
+const instances = useInstances()
+const instance = computed(() => instances.byId(id))
+
+const facts = computed(() => {
+  const it = instance.value
+  if (!it) return []
+  return [
+    it.game,
+    it.loader ? `${loaderNames[it.loader.kind]} ${it.loader.version}` : loaderNames.vanilla,
+    ...(it.played_seconds >= 60 ? [t('instance.time', { time: duration(it.played_seconds) })] : []),
+    it.last_played ? t('instance.last', { ago: ago(it.last_played) }) : t('instance.never'),
+  ]
+})
+const running = computed(() => {
+  const activity = instance.value?.activity
+  return activity?.type === 'running' ? activity : undefined
+})
+</script>
+
+<template>
+  <div class="flex h-full min-h-[480px] flex-col gap-4 p-6">
+    <LoadGate>
+      <StateMessage v-if="!instance" :icon="CircleHelp" :title="t('instance.gone')" :text="t('instance.gone_help')">
+        <RouterLink v-slot="{ navigate }" custom :to="{ name: 'library' }">
+          <UiButton @click="navigate"><ArrowLeft /> {{ t('nav.library') }}</UiButton>
+        </RouterLink>
+      </StateMessage>
+      <template v-else>
+        <header data-instance class="flex flex-wrap items-center gap-4">
+          <InstanceIcon :instance :size="72" />
+          <div class="min-w-48 flex-1">
+            <h1 class="truncate text-2xl">{{ instance.name }}</h1>
+            <ul class="mt-1.5 flex flex-wrap gap-1.5">
+              <li v-for="fact in facts" :key="fact" class="fact">{{ fact }}</li>
+            </ul>
+          </div>
+          <div class="flex items-center gap-2">
+            <InstancePlay :instance />
+            <UiButton icon :aria-label="t('instance.options')" @click="openOptions(id)"><Settings /></UiButton>
+            <InstanceMenu v-slot="{ toggle, attrs }" :instance>
+              <UiButton
+                icon
+                variant="quiet"
+                v-bind="attrs"
+                :aria-label="t('instance.actions', { name: instance.name })"
+                @click="toggle"
+              >
+                <Ellipsis />
+              </UiButton>
+            </InstanceMenu>
+          </div>
+        </header>
+        <p v-if="running?.offline" role="status" class="text-(--warn-text)">{{ t('instance.offline') }}</p>
+        <p v-if="running?.rosetta" role="status" class="text-(--warn-text)">{{ t('instance.rosetta') }}</p>
+        <CrashCard v-if="instance.crash && !instance.activity" :instance :crash="instance.crash" />
+        <LogsPanel :instance class="min-h-64 flex-1" />
+      </template>
+    </LoadGate>
+  </div>
+</template>
+
+<style scoped>
+.fact {
+  border-radius: var(--r-pill);
+  padding: 2px 10px;
+  background: var(--plain);
+  font-size: 12px;
+  font-weight: 600;
+}
+</style>

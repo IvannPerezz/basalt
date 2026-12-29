@@ -1,0 +1,68 @@
+<script setup lang="ts">
+import { House, Library, Plus, Settings } from '@lucide/vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import InstanceIcon from '../instance/InstanceIcon.vue'
+import InstanceMenu from '../instance/InstanceMenu.vue'
+import { useInstances } from '../stores/instances'
+import { openCreate } from './dialogs'
+import SideLink from './SideLink.vue'
+
+const { t } = useI18n()
+const instances = useInstances()
+const recent = computed(() => instances.recent.slice(0, 5))
+</script>
+
+<template>
+  <nav class="side" :aria-label="t('nav.main')">
+    <SideLink :to="{ name: 'home' }" :label="t('nav.home')"><House /></SideLink>
+    <SideLink :to="{ name: 'library' }" :label="t('nav.library')"><Library /></SideLink>
+    <hr v-if="recent.length">
+    <InstanceMenu v-for="instance in recent" :key="instance.id" v-slot="{ openAt }" :instance>
+      <SideLink
+        :to="{ name: 'instance', params: { id: instance.id } }"
+        :label="instance.name"
+        @contextmenu="openAt"
+      >
+        <InstanceIcon :instance :size="32" />
+        <i v-if="instance.activity?.type === 'running'" class="live" />
+      </SideLink>
+    </InstanceMenu>
+    <SideLink :label="t('nav.create')" @click="openCreate"><Plus /></SideLink>
+    <SideLink class="mt-auto" :to="{ name: 'settings' }" :label="t('nav.settings')">
+      <Settings />
+    </SideLink>
+  </nav>
+</template>
+
+<style scoped>
+.side {
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 52px 0 12px;
+}
+hr {
+  width: 28px;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--plain-line);
+}
+.live {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--surface-1);
+  border-radius: 50%;
+  background: var(--good-text);
+}
+:global([data-design='basalt'] nav.side) {
+  background: var(--surface-2);
+  box-shadow: inset -1px 0 0 var(--plain-line);
+}
+</style>

@@ -1,0 +1,31 @@
+import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
+
+const routes: RouteRecordRaw[] = [
+  { path: '/', name: 'home', component: () => import('./views/HomeView.vue') },
+  { path: '/library', name: 'library', component: () => import('./views/LibraryView.vue') },
+  {
+    path: '/instance/:id',
+    name: 'instance',
+    component: () => import('./views/InstanceView.vue'),
+    props: true,
+  },
+  {
+    path: '/settings/:section?',
+    name: 'settings',
+    component: () => import('./views/SettingsView.vue'),
+    props: true,
+  },
+  { path: '/:rest(.*)', redirect: '/' },
+]
+
+// Not part of the released app.
+if (import.meta.env.DEV) {
+  routes.unshift({
+    path: '/gallery',
+    name: 'gallery',
+    component: () => import('./gallery/GalleryView.vue'),
+    meta: { bare: true },
+  })
+}
+
+export const router = createRouter({ history: createWebHashHistory(), routes })
