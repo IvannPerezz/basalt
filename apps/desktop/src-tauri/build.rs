@@ -56,6 +56,8 @@ const COMMANDS: &[&str] = &[
     "other_launchers",
     "other_instances",
     "import_instance",
+    "curseforge_key",
+    "set_curseforge_key",
     "choose",
     "take_opening",
     "open_place",

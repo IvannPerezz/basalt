@@ -265,13 +265,19 @@ async fn tokens_are_never_stored_or_printed_in_clear() {
     let manager = world.manager();
     let account = world.sign_in(&manager).await.unwrap();
     let session = manager.session(account.id, &world.cancel).await.unwrap();
-    let printed = format!("{session:?}{}", serde_json::to_string(&account).unwrap());
+    let key = basalt_core::secret::Secret::new("site-key");
+    manager.set_secret("site", Some(&key)).unwrap();
+    let printed = format!(
+        "{key:?}{session:?}{}",
+        serde_json::to_string(&account).unwrap()
+    );
     drop(manager);
+    assert_eq!(world.manager().secret("site").unwrap(), Some(key));
     for entry in std::fs::read_dir(world.dir.path()).unwrap() {
         let path = entry.unwrap().path();
         if path.is_file() {
             let bytes = std::fs::read(&path).unwrap();
-            for secret in ["mc-token", "ms-refresh"] {
+            for secret in ["mc-token", "ms-refresh", "site-key"] {
                 let found = bytes.windows(secret.len()).any(|w| w == secret.as_bytes());
                 assert!(!found, "{secret} in {}", path.display());
                 assert!(!printed.contains(secret));

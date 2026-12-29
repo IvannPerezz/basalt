@@ -7,10 +7,12 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use basalt_core::{error::AppError, identity};
-use reqwest::{RequestBuilder, Response, StatusCode, header::RETRY_AFTER};
+use basalt_core::{error::AppError, identity, secret::Secret};
+use reqwest::{RequestBuilder, Response, StatusCode, header::RETRY_AFTER, redirect::Policy};
 use serde::de::DeserializeOwned;
 use tokio_util::sync::CancellationToken;
+
+use crate::guard::{Allowed, Guard};
 
 #[derive(Debug, Clone)]
 pub struct NetConfig {
@@ -46,6 +48,7 @@ pub struct Client {
     pub(crate) config: NetConfig,
     concurrency: Arc<AtomicUsize>,
     requests: Arc<AtomicU64>,
+    guard: Option<Guard>,
 }
 
 /// Answer of an API. It has no `Debug` because it may contain tokens.
@@ -75,18 +78,30 @@ impl Client {
     pub fn new(config: NetConfig) -> Result<Self, AppError> {
         // Fails only if another part of the process already installed a provider, which is fine.
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        let http = reqwest::Client::builder()
-            .user_agent(identity::user_agent())
-            .https_only(config.https_only)
-            .connect_timeout(Duration::from_secs(15))
-            .read_timeout(Duration::from_secs(30))
-            .build()
-            .map_err(|e| AppError::Internal(format!("cannot create the HTTP client: {e}")))?;
         Ok(Self {
-            http,
+            http: build(&config, Policy::default())?,
             concurrency: Arc::new(AtomicUsize::new(config.concurrency)),
             config,
             requests: Arc::default(),
+            guard: None,
+        })
+    }
+
+    /// The same client with a key in a header, which only the `allowed` addresses receive, also
+    /// after a redirect. It shares the limit of simultaneous downloads.
+    ///
+    /// # Errors
+    /// [`AppError::InvalidInput`] if the key cannot go in a header.
+    pub fn with_key(
+        &self,
+        header: &'static str,
+        key: &Secret,
+        allowed: Allowed,
+    ) -> Result<Self, AppError> {
+        Ok(Self {
+            http: build(&self.config, Policy::none())?,
+            guard: Some(Guard::new(header, key, allowed)?),
+            ..self.clone()
         })
     }
 
@@ -107,7 +122,10 @@ impl Client {
 
     async fn dispatch(&self, request: RequestBuilder) -> Result<Response, Failure> {
         self.requests.fetch_add(1, Ordering::Relaxed);
-        Ok(request.send().await.map_err(network_error)?)
+        match &self.guard {
+            Some(guard) => guard.send(&self.http, request).await,
+            None => Ok(request.send().await.map_err(network_error)?),
+        }
     }
 
     pub(crate) async fn send(&self, request: RequestBuilder) -> Result<Response, Failure> {
@@ -283,12 +301,23 @@ impl Client {
     }
 }
 
+fn build(config: &NetConfig, redirects: Policy) -> Result<reqwest::Client, AppError> {
+    reqwest::Client::builder()
+        .user_agent(identity::user_agent())
+        .https_only(config.https_only)
+        .redirect(redirects)
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| AppError::Internal(format!("cannot create the HTTP client: {e}")))
+}
+
 fn parse<T: DeserializeOwned>(bytes: &[u8], url: &str) -> Result<T, AppError> {
     serde_json::from_slice(bytes).map_err(|e| AppError::InvalidData(format!("{url}: {e}")))
 }
 
 /// Host and path only: query strings may carry private data.
-fn place(url: &reqwest::Url) -> String {
+pub(crate) fn place(url: &reqwest::Url) -> String {
     format!("{}{}", url.host_str().unwrap_or_default(), url.path())
 }
 

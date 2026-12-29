@@ -109,6 +109,10 @@ impl Store {
                 tokens BLOB NOT NULL,
                 active INTEGER NOT NULL DEFAULT 0
             ) STRICT;
+            CREATE TABLE IF NOT EXISTS secrets (
+                name TEXT PRIMARY KEY,
+                value BLOB NOT NULL
+            ) STRICT;
             CREATE UNIQUE INDEX IF NOT EXISTS one_active ON accounts (active) WHERE active = 1;",
         )
         .map_err(database)?;
@@ -241,6 +245,42 @@ impl Store {
         transaction.commit().map_err(database)
     }
 
+    /// Saves a secret that does not belong to an account, or deletes it.
+    pub fn set_secret(&self, name: &str, value: Option<&Secret>) -> Result<(), AppError> {
+        let Some(value) = value else {
+            let db = lock(&self.db);
+            db.execute("DELETE FROM secrets WHERE name = ?1", [name])
+                .map_err(database)?;
+            return Ok(());
+        };
+        let sealed = self.encrypt(name.as_bytes(), value.expose().as_bytes())?;
+        lock(&self.db)
+            .execute(
+                "INSERT INTO secrets (name, value) VALUES (?1, ?2)
+                 ON CONFLICT (name) DO UPDATE SET value = ?2",
+                params![name, sealed],
+            )
+            .map_err(database)?;
+        Ok(())
+    }
+
+    /// One that can no longer be read is as good as missing.
+    pub fn secret(&self, name: &str) -> Result<Option<Secret>, AppError> {
+        let sealed: Option<Vec<u8>> = lock(&self.db)
+            .query_row("SELECT value FROM secrets WHERE name = ?1", [name], |row| {
+                row.get(0)
+            })
+            .optional()
+            .map_err(database)?;
+        let Some(sealed) = sealed else {
+            return Ok(None);
+        };
+        let plain = self.decrypt(name.as_bytes(), &sealed)?;
+        Ok(plain
+            .and_then(|plain| String::from_utf8(plain).ok())
+            .map(Secret::new))
+    }
+
     fn cipher(&self) -> Result<XChaCha20Poly1305, AppError> {
         let mut cached = lock(&self.cipher);
         if let Some(cipher) = &*cached {
@@ -265,31 +305,38 @@ impl Store {
             minecraft_expires: tokens.minecraft_expires,
         })
         .map_err(|e| AppError::Internal(e.to_string()))?;
+        self.encrypt(id.as_bytes(), &plain)
+    }
+
+    /// `row` ties the value to its place, so it cannot be moved to another one.
+    fn encrypt(&self, row: &[u8], plain: &[u8]) -> Result<Vec<u8>, AppError> {
         let nonce = random::<NONCE>()?;
         let payload = Payload {
-            msg: &plain,
-            // Ties the tokens to their row.
-            aad: id.as_bytes(),
+            msg: plain,
+            aad: row,
         };
         let sealed = self
             .cipher()?
             .encrypt(&XNonce::from(nonce), payload)
-            .map_err(|_| AppError::Internal("cannot encrypt the tokens".into()))?;
+            .map_err(|_| AppError::Internal("cannot encrypt a secret".into()))?;
         Ok([nonce.as_slice(), &sealed].concat())
+    }
+
+    /// `None` if it was saved with another key or is damaged.
+    fn decrypt(&self, row: &[u8], sealed: &[u8]) -> Result<Option<Vec<u8>>, AppError> {
+        let cipher = self.cipher()?;
+        Ok(sealed
+            .split_first_chunk::<NONCE>()
+            .and_then(|(nonce, msg)| {
+                let payload = Payload { msg, aad: row };
+                cipher.decrypt(&XNonce::from(*nonce), payload).ok()
+            }))
     }
 
     /// Tokens that cannot be read (new key, damaged file) are as good as expired.
     fn unseal(&self, id: Uuid, sealed: &[u8]) -> Result<Tokens, AppError> {
-        let cipher = self.cipher()?;
-        let plain = sealed
-            .split_first_chunk::<NONCE>()
-            .and_then(|(nonce, msg)| {
-                let payload = Payload {
-                    msg,
-                    aad: id.as_bytes(),
-                };
-                cipher.decrypt(&XNonce::from(*nonce), payload).ok()
-            })
+        let plain = self
+            .decrypt(id.as_bytes(), sealed)?
             .and_then(|plain| serde_json::from_slice::<PlainTokens>(&plain).ok())
             .ok_or(AuthError::Expired)?;
         Ok(Tokens {

@@ -117,6 +117,8 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::other_launchers,
             commands::other_instances,
             commands::import_instance,
+            commands::curseforge_key,
+            commands::set_curseforge_key,
             commands::choose,
             commands::take_opening,
             commands::open_place,

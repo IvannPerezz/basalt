@@ -96,6 +96,20 @@ impl AccountManager {
         self.store.set_active(id)
     }
 
+    /// Saves a secret of the user next to the tokens, encrypted like them, or deletes it.
+    ///
+    /// # Errors
+    /// Database errors, or if the credential store of the system is not available.
+    pub fn set_secret(&self, name: &str, value: Option<&Secret>) -> Result<(), AppError> {
+        self.store.set_secret(name, value)
+    }
+
+    /// # Errors
+    /// As [`Self::set_secret`].
+    pub fn secret(&self, name: &str) -> Result<Option<Secret>, AppError> {
+        self.store.secret(name)
+    }
+
     /// Completes a sign-in, stores the account and makes it the active one.
     ///
     /// # Errors

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Coffee, HardDrive, Info, Languages, Paintbrush, SlidersHorizontal, UsersRound } from '@lucide/vue'
+import { Coffee, Flame, HardDrive, Info, Languages, Paintbrush, SlidersHorizontal, UsersRound } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AboutSettings from '../settings/AboutSettings.vue'
 import AccountSettings from '../settings/AccountSettings.vue'
 import AppearanceSettings from '../settings/AppearanceSettings.vue'
+import CurseForgeSettings from '../settings/CurseForgeSettings.vue'
 import DefaultSettings from '../settings/DefaultSettings.vue'
 import JavaSettings from '../settings/JavaSettings.vue'
 import LanguageSettings from '../settings/LanguageSettings.vue'
@@ -22,6 +23,7 @@ const sections = [
   { name: 'defaults', icon: SlidersHorizontal, view: DefaultSettings },
   { name: 'java', icon: Coffee, view: JavaSettings },
   { name: 'storage', icon: HardDrive, view: StorageSettings },
+  { name: 'curseforge', icon: Flame, view: CurseForgeSettings },
   { name: 'about', icon: Info, view: AboutSettings },
 ] as const
 

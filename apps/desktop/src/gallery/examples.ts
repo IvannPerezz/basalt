@@ -1,7 +1,7 @@
 import { emit } from '@tauri-apps/api/event'
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 
-import type { Account, InstanceView, Line, Settings } from '../ipc/bindings'
+import type { Account, CurseForgeKey, InstanceView, Line, Settings } from '../ipc/bindings'
 
 import { contentAnswers } from './exampleContent'
 
@@ -56,6 +56,7 @@ export function startExamples(): void {
       installed: false,
     }),
   ]
+  let curseforgeKey: CurseForgeKey = 'missing'
   let accounts: Account[] = [{ id: 'a', name: 'Ejemplo', verified_at: now - 3600, active: true }]
   let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release' }
   const timers = new Map<string, ReturnType<typeof setInterval>>()
@@ -167,6 +168,8 @@ export function startExamples(): void {
       cache: 3.2e6,
       java: [{ id: 'mojang/java-runtime-epsilon/25.0.1', size: 2.4e8 }],
     }),
+    curseforge_key: () => curseforgeKey,
+    set_curseforge_key: ({ key }) => (curseforgeKey = key ? 'saved' : 'missing'),
     accounts: () => accounts,
     account_face: () => FACE,
     use_account: () => undefined,

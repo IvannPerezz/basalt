@@ -56,6 +56,8 @@
     "allow-other-launchers",
     "allow-other-instances",
     "allow-import-instance",
+    "allow-curseforge-key",
+    "allow-set-curseforge-key",
     "allow-choose",
     "allow-take-opening",
     "allow-open-place",

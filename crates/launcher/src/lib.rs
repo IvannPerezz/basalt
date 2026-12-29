@@ -2,6 +2,7 @@
 //! the command line only call this crate and show what it reports.
 
 mod content;
+mod curseforge;
 mod foreign;
 mod instance;
 mod logs;
@@ -43,6 +44,7 @@ pub use content::{
     ExportEntry, ExportRequest, GameChange, InstallPlan, OptionalItem, PackAction, PackItem,
     PackLink, PackPlan, PackSource, PlanItem, PlanProblem, ProjectRef, Stopped, Update,
 };
+pub use curseforge::CurseForgeKey;
 pub use foreign::{OtherInstance, OtherInstances, OtherLauncher};
 pub use instance::{Activity, InstanceEdit, InstanceView, LoaderVersionId, NewInstance};
 pub use logs::{Console, LogFile, LogKind};
@@ -131,6 +133,7 @@ pub struct Launcher {
     listing: Mutex<CancellationToken>,
     redactor: Redactor,
     modrinth: Modrinth,
+    curseforge: Mutex<curseforge::Access>,
     /// The last search. A new one replaces it.
     searching: Mutex<CancellationToken>,
     /// The modpack that is being shown, and what stops reading it.
@@ -217,7 +220,9 @@ impl Launcher {
             store.remove(&id)?;
         }
         let _ = std::fs::remove_dir_all(dirs.cache().join("packs"));
+        let accounts = AccountManager::open(AuthClient::new(net.clone()), dirs.clone(), keys)?;
         Ok(Arc::new(Self {
+            curseforge: Mutex::new(curseforge::Access::open(&net, &accounts)),
             modrinth: modrinth(net.clone()),
             searching: Mutex::default(),
             opened: Mutex::default(),
@@ -229,7 +234,7 @@ impl Launcher {
                 |_| true
             },
             moving: tokio::sync::Mutex::default(),
-            accounts: AccountManager::open(AuthClient::new(net.clone()), dirs.clone(), keys)?,
+            accounts,
             net,
             store,
             dirs,

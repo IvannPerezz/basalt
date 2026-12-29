@@ -37,6 +37,8 @@ pub enum ErrorCode {
     NoWorld,
     AlreadyRunning,
     NoAccount,
+    KeyRefused,
+    NoKey,
     HookFailed,
     Cancelled,
     Internal,
@@ -122,6 +124,12 @@ pub enum AppError {
     AlreadyRunning,
     #[error("no account; sign in first")]
     NoAccount,
+    /// A source does not accept the key of the user.
+    #[error("{0} refused the key")]
+    KeyRefused(String),
+    /// A source needs a key that is not there.
+    #[error("{0} needs a key")]
+    NoKey(String),
     /// A command of the user, before or after the game.
     #[error("a hook failed: {0}")]
     Hook(String),
@@ -167,6 +175,8 @@ impl AppError {
             Self::NoWorld => ErrorCode::NoWorld,
             Self::AlreadyRunning => ErrorCode::AlreadyRunning,
             Self::NoAccount => ErrorCode::NoAccount,
+            Self::KeyRefused(_) => ErrorCode::KeyRefused,
+            Self::NoKey(_) => ErrorCode::NoKey,
             Self::Hook(_) => ErrorCode::HookFailed,
             Self::Cancelled => ErrorCode::Cancelled,
             Self::Internal(_) => ErrorCode::Internal,

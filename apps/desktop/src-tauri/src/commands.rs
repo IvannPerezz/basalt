@@ -10,13 +10,14 @@ use basalt_content::{Category, Project, SearchPage, SearchQuery, Version};
 use basalt_core::{
     error::{AppError, IpcError},
     identity,
+    secret::Secret,
     task::TaskId,
 };
 use basalt_launcher::{
-    Chosen, Console, ContentList, ContentRequest, ExportChoices, ExportRequest, GameChange,
-    GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher, LoaderVersionId, LogFile,
-    LogKind, NewInstance, OtherInstances, PackPlan, PackSource, ProjectRef, Settings, StorageUse,
-    Update, total_memory_mb,
+    Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices, ExportRequest,
+    GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher, LoaderVersionId,
+    LogFile, LogKind, NewInstance, OtherInstances, PackPlan, PackSource, ProjectRef, Settings,
+    StorageUse, Update, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -592,6 +593,22 @@ pub async fn use_account(core: State<'_, Core>, id: Uuid) -> Result<()> {
 #[tauri::command]
 pub async fn remove_account(core: State<'_, Core>, id: Uuid) -> Result<()> {
     Ok(core.get()?.accounts().remove(id).await?)
+}
+
+/// Which key of CurseForge is used, never the key.
+#[tauri::command]
+pub async fn curseforge_key(core: State<'_, Core>) -> Result<CurseForgeKey> {
+    Ok(core.get()?.curseforge_key())
+}
+
+/// Checks and saves a key, or forgets the saved one.
+#[tauri::command]
+pub async fn set_curseforge_key(
+    core: State<'_, Core>,
+    key: Option<String>,
+) -> Result<CurseForgeKey> {
+    let key = key.map(Secret::new);
+    Ok(core.get()?.set_curseforge_key(key).await?)
 }
 
 async fn enter(

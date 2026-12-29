@@ -504,6 +504,7 @@ export const en = {
     defaults: 'Game',
     java: 'Java',
     storage: 'Storage',
+    curseforge: 'CurseForge',
     about: 'About',
   },
   appearance: {
@@ -560,6 +561,16 @@ export const en = {
     remove_java: 'Remove Java {name}',
     open: 'Open the data folder',
   },
+  curseforge: {
+    explain: 'CurseForge asks for a key to use its content. It is personal: do not share it. It is stored encrypted on this computer and only sent to CurseForge.',
+    key: 'Key',
+    other_key: 'Change the key',
+    save: 'Check and save',
+    remove: 'Remove',
+    saved: 'The key works',
+    environment: 'Using the key of the development environment',
+    apply: 'Ask for a key',
+  },
   about: {
     license: 'Free software under the GNU GPL 3.0.',
     credits: 'Its greys come from Modrinth App (GPL 3.0). The fonts are Inter and Archivo (OFL 1.1), and the icons are Lucide (ISC).',
@@ -596,6 +607,8 @@ export const en = {
     no_world: 'Data packs go inside a world. Choose which one.',
     already_running: 'Another launcher is already using these files. Close it first.',
     no_account: 'Sign in with a Microsoft account to play.',
+    key_refused: 'CurseForge does not accept that key. Check that you copied all of it.',
+    no_key: 'The key of CurseForge is missing. Add it in Settings.',
     hook_failed: 'One of the commands that run before or after the game has failed.',
     cancelled: 'The operation was cancelled.',
     internal: 'Something went wrong. Try again.',

@@ -1,5 +1,6 @@
-//! Content providers: Modrinth and, later, CurseForge.
+//! Content providers: Modrinth and CurseForge.
 
+mod curseforge;
 mod jar;
 mod markup;
 mod model;
@@ -11,6 +12,7 @@ use std::{collections::HashMap, future::Future};
 use basalt_core::error::AppError;
 use tokio_util::sync::CancellationToken;
 
+pub use curseforge::{CurseForge, CurseForgeTransport, Direct};
 pub use jar::{ModInfo, read_mod};
 pub use model::{
     Category, Channel, Dependency, DependencyKind, File, Hit, License, Link, LinkKind, Picture,

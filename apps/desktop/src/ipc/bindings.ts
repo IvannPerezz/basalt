@@ -72,6 +72,10 @@ export const commands = {
 	otherLaunchers: (options?: InvokeOptions) => __TAURI_INVOKE<OtherInstances[]>("other_launchers", undefined, options),
 	otherInstances: (folder: string, options?: InvokeOptions) => __TAURI_INVOKE<OtherInstances>("other_instances", { folder }, options),
 	importInstance: (folder: string, id: string, icon: string | null, commands: boolean, options?: InvokeOptions) => __TAURI_INVOKE<InstanceView>("import_instance", { folder, id, icon, commands }, options),
+	/** Which key of CurseForge is used, never the key. */
+	curseforgeKey: (options?: InvokeOptions) => __TAURI_INVOKE<CurseForgeKey>("curseforge_key", undefined, options),
+	/** Checks and saves a key, or forgets the saved one. */
+	setCurseforgeKey: (key: string | null, options?: InvokeOptions) => __TAURI_INVOKE<CurseForgeKey>("set_curseforge_key", { key }, options),
 	/** Opens the dialog of the system. Nothing is chosen if the user closes it. */
 	choose: (choice: Choice, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("choose", { choice }, options),
 	/** File or link that the system asked to open, only once. */
@@ -323,6 +327,11 @@ export type CrashCause =
 /**  Files made for another loader, which were ignored. */
 { type: "wrong_loader"; files: string[] } | { type: "graphics" } | { type: "unknown" };
 
+/**  Which key is used. The key itself never leaves the core. */
+export type CurseForgeKey = "missing" | "saved" | 
+/**  From the environment of whoever develops the app. */
+"environment";
+
 export type Dependency = {
 	by: string,
 	needs: string,
@@ -342,7 +351,7 @@ export type DeviceCode = {
 };
 
 /**  Stable identifier the frontend uses to pick a translated message. */
-export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "no_world" | "already_running" | "no_account" | "hook_failed" | "cancelled" | "internal";
+export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "no_world" | "already_running" | "no_account" | "key_refused" | "no_key" | "hook_failed" | "cancelled" | "internal";
 
 export type ExportChoices = {
 	entries: ExportEntry[],

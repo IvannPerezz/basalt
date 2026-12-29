@@ -503,6 +503,7 @@ export const es: Messages = {
     defaults: 'Juego',
     java: 'Java',
     storage: 'Almacenamiento',
+    curseforge: 'CurseForge',
     about: 'Acerca de',
   },
   appearance: {
@@ -559,6 +560,16 @@ export const es: Messages = {
     remove_java: 'Quitar Java {name}',
     open: 'Abrir la carpeta de datos',
   },
+  curseforge: {
+    explain: 'CurseForge pide una clave para usar su contenido. Es personal: no la compartas. Se guarda cifrada en este equipo y solo se envía a CurseForge.',
+    key: 'Clave',
+    other_key: 'Cambiar la clave',
+    save: 'Comprobar y guardar',
+    remove: 'Quitar',
+    saved: 'La clave funciona',
+    environment: 'Se usa la clave del entorno de desarrollo',
+    apply: 'Pedir una clave',
+  },
   about: {
     license: 'Software libre con licencia GNU GPL 3.0.',
     credits: 'Sus grises vienen de Modrinth App (GPL 3.0). Las fuentes son Inter y Archivo (OFL 1.1), y los iconos, Lucide (ISC).',
@@ -595,6 +606,8 @@ export const es: Messages = {
     no_world: 'Los paquetes de datos van dentro de un mundo. Elige cuál.',
     already_running: 'Otro launcher ya está usando estos archivos. Ciérralo antes.',
     no_account: 'Inicia sesión con una cuenta de Microsoft para jugar.',
+    key_refused: 'CurseForge no acepta esa clave. Comprueba que la has copiado entera.',
+    no_key: 'Falta la clave de CurseForge. Añádela en Ajustes.',
     hook_failed: 'Ha fallado uno de los comandos que se ejecutan antes o después del juego.',
     cancelled: 'Se ha cancelado la operación.',
     internal: 'Algo ha fallado. Inténtalo de nuevo.',
