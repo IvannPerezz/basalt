@@ -5,6 +5,9 @@
   "windows": ["main"],
   "permissions": [
     "allow-app-info",
+    "allow-find-update",
+    "allow-install-update",
+    "allow-tell",
     "allow-instances",
     "allow-create-instance",
     "allow-edit-instance",

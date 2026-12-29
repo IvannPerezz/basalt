@@ -60,7 +60,7 @@ export function startExamples(): void {
   ]
   let curseforgeKey: CurseForgeKey = 'missing'
   let accounts: Account[] = [{ id: 'a', name: 'Ejemplo', verified_at: now - 3600, active: true }]
-  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false }, discord: false }
+  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false }, discord: false, notices: true }
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
   const find = (id: unknown) => list.find((instance) => instance.id === id)
@@ -132,7 +132,7 @@ export function startExamples(): void {
 
   type Values = Record<string, unknown>
   const answers: Record<string, (values: Values) => unknown> = {
-    app_info: () => ({ name: 'Basalt', version: '0.0.0', repository: '', memory_mb: 32_768, discord: true }),
+    app_info: () => ({ name: 'Basalt', version: '0.0.0', repository: '', memory_mb: 32_768, discord: true, updates: true }),
     instances: () => list,
     create_instance: ({ new: created }) => {
       const id = `nueva-${list.length}`
@@ -266,6 +266,9 @@ export function startExamples(): void {
     share_log: () => ({ id: 'Ejemplo', url: 'https://mclo.gs/Ejemplo' }),
     unshare_log: () => undefined,
     create_shortcut: ({ name }) => `${name as string}.lnk`,
+    find_update: () => ({ version: '0.2.0', notes: null }),
+    install_update: () => new Promise((resolve) => setTimeout(resolve, 1500)),
+    tell: () => undefined,
     settings: () => settings,
     save_settings: ({ settings: next }) => void (settings = next as Settings),
     detect_java: () => [{ path: 'C:\\Java\\25\\bin\\java.exe', version: '25.0.1', major: 25, arch: 'amd64' }],

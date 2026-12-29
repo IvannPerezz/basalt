@@ -10,6 +10,8 @@ struct Identity {
     msa_client_id: String,
     /// Empty until there is one.
     discord_app_id: String,
+    /// Empty until there is one.
+    updater_key: String,
     deep_link_scheme: String,
     repository: String,
 }
@@ -26,6 +28,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         id.deep_link_scheme
     );
     println!("cargo::rustc-env=APP_DISCORD_APP_ID={}", id.discord_app_id);
+    println!("cargo::rustc-env=APP_UPDATER_KEY={}", id.updater_key);
     println!("cargo::rustc-env=APP_REPOSITORY={}", id.repository);
     Ok(())
 }

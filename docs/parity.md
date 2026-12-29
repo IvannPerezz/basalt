@@ -31,8 +31,8 @@ with the real service or the real game is in `TODO.md`.
 | Discord | Built | Off by default |
 | Plugins of servers | Built | Folders that the user registers |
 | Files and links that open the app | Built | `basalt://`, never `modrinth://` |
-| System notifications | Phase 9 | |
-| Automatic updates of the app | Phase 9 | |
+| System notifications | Built | Only when the window is not in front |
+| Automatic updates of the app | Built, hidden | Needs the key of `docs/release.md` |
 
 Out of scope, because they need the services of Modrinth: hosting, friends, shared instances, their notifications,
 Modrinth+ and publishing projects.

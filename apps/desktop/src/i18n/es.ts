@@ -23,6 +23,7 @@ export const es: Messages = {
     back: 'Atrás',
     forward: 'Adelante',
     path: 'Ruta',
+    folder: 'Carpeta abierta',
   },
   state: {
     done: 'Hecho',
@@ -674,6 +675,8 @@ export const es: Messages = {
     performance_help: 'Sin desenfoques ni animaciones.',
   },
   defaults: {
+    notices: 'Avisos del sistema',
+    notices_help: 'Cuando algo termina o falla y no estás mirando esta ventana.',
     discord: 'Mostrar en Discord',
     discord_help: 'La versión del juego y cuánto llevas jugando. Nunca el nombre de la instancia, del mundo ni del servidor.',
     help: 'Lo usan todas las instancias, salvo que tengan sus propias opciones.',
@@ -731,6 +734,18 @@ export const es: Messages = {
     saved: 'La clave funciona',
     environment: 'Se usa la clave del entorno de desarrollo',
     apply: 'Pedir una clave',
+  },
+  update: {
+    new: 'Hay una versión nueva: {version}',
+    see: 'Ver',
+    look: 'Buscar actualizaciones',
+    none: 'Ya tienes la última versión.',
+    install: 'Actualizar y reiniciar',
+    help: 'El juego sigue abierto si estás jugando.',
+  },
+  notice: {
+    ready: '{name} está lista para jugar',
+    crash: '{name} se ha cerrado por un error',
   },
   about: {
     license: 'Software libre con licencia GNU GPL 3.0.',

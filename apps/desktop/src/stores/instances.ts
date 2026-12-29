@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 
-import { errorCode, report } from '../errors'
+import { errorCode, errorText, report } from '../errors'
+import { i18n } from '../i18n'
 import { commands, events, type InstanceView, type NewInstance, type PlayTarget } from '../ipc/bindings'
 import type { PlayState } from '../ui/PlayButton.vue'
 import { useAccounts } from './accounts'
@@ -55,13 +56,29 @@ export const useInstances = defineStore('instances', () => {
     }
   }
 
+  /** For the user who is looking at something else. The core knows if they are. */
+  function tell(text: string): void {
+    commands.tell(text).catch((error: unknown) => console.warn(errorCode(error)))
+  }
+  function follow(instance: InstanceView): void {
+    const before = byId(instance.id)?.activity?.type
+    put(instance)
+    const { t } = i18n.global
+    const { name } = instance
+    if (before === 'installing' && !instance.activity && instance.installed) tell(t('notice.ready', { name }))
+    if (before === 'running' && instance.crash) tell(t('notice.crash', { name }))
+  }
+
   async function start(): Promise<void> {
     await Promise.all([
-      events.instanceUpdate.listen(({ payload }) => put(payload)),
+      events.instanceUpdate.listen(({ payload }) => follow(payload)),
       events.instanceRemoved.listen(({ payload }) => {
         list.value = list.value.filter(({ id }) => id !== payload)
       }),
-      events.instanceProblem.listen(({ payload }) => report(payload.error)),
+      events.instanceProblem.listen(({ payload }) => {
+        report(payload.error)
+        if (errorCode(payload.error) !== 'cancelled') tell(errorText(payload.error))
+      }),
       events.taskUpdate.listen(({ payload: { task_id, state } }) => {
         if (state.type === 'progress') tasks.set(task_id, state.total ? state.done / state.total : 0)
         else if (state.type !== 'started') tasks.delete(task_id)

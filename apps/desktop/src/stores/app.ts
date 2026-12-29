@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import { report } from '../errors'
-import { commands, type AppInfo, type Settings } from '../ipc/bindings'
+import { errorCode, report } from '../errors'
+import { commands, type AppInfo, type AppUpdate, type Settings } from '../ipc/bindings'
 
 /** What never changes, and the general settings. */
 export const useApp = defineStore('app', () => {
@@ -35,5 +35,21 @@ export const useApp = defineStore('app', () => {
     }
   }
 
-  return { info, settings, online, load, change }
+  /** A new version of the app. */
+  const update = ref<AppUpdate | null>(null)
+  async function lookForUpdate(): Promise<void> {
+    update.value = await commands.findUpdate()
+  }
+  /** Without being asked for, so its errors are not shown. */
+  async function lookQuietly(): Promise<boolean> {
+    if (!info.value?.updates) return false
+    try {
+      await lookForUpdate()
+    } catch (error) {
+      console.warn(errorCode(error))
+    }
+    return Boolean(update.value)
+  }
+
+  return { info, settings, online, load, change, update, lookForUpdate, lookQuietly }
 })

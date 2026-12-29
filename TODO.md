@@ -37,4 +37,8 @@ The UI never shows anything listed here.
   - Discord: the real one accepts our application, but what it shows was only tested with an invented server
   - Uploading to mclo.gs was only tested with an invented service: the real one was asked for its errors and limits
   - Shortcuts of macOS and Linux were not opened, only written by the tests
-- [ ] Phase 9: release
+- [ ] Phase 9: release. The installers, the updates and the notices of the system are built. Left:
+  - The key of the updates, which only the owner can create: `docs/release.md`. Until then they are hidden, and
+    installing a signed version over an older one was not tested
+  - `release.yml` has not run yet: it needs a tag
+  - Notices were not seen on macOS and Linux

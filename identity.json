@@ -3,6 +3,7 @@
   "identifier": "io.github.ivannperezz.basalt",
   "msaClientId": "79d26aa2-10ae-485a-9001-b23d4aa021c7",
   "discordAppId": "1587569811750391972",
+  "updaterKey": "",
   "deepLinkScheme": "basalt",
   "repository": "https://github.com/IvannPerezz/basalt"
 }

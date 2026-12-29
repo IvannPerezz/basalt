@@ -72,6 +72,8 @@ about 10 events per second.
   files can come from.
   `launcher/src/content/pack.rs` installs and updates them, `export.rs` makes them, and
   `launcher/src/foreign.rs` reads the instances of other launchers.
+- `src-tauri/src/update.rs`: new versions of the app, from the releases of the repository. `docs/release.md` has how
+  to publish one.
 - `src-tauri/src/opening.rs`: files and links opened from the system. They only open a dialog or a page.
 - `apps/desktop/src/content`: search, project pages and the content tab. `RichText.vue` is the only place
   with `v-html`, and only for HTML that comes from `markup`.
@@ -157,6 +159,12 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   write the token in their own `logs/latest.log`, which is left as it is.
 - Nothing is installed without showing its plan first. A change is all or nothing, the last 10 can be
   undone, and one that was interrupted is recovered at the next start.
+- Updates are looked for once, when the app opens, and never installed without asking. While `updaterKey` of
+  `identity.json` is empty they do not exist. The signature has to carry its version, so an old release cannot be
+  announced as a new one.
+- The page decides what to tell with a notice of the system and Rust whether to show it: only if the window is not in
+  front. With the window closed while playing there are none.
+- The list of content is a `grid`, not a `listbox`, because its rows have buttons.
 - An exact version asked by a dependency wins; otherwise a newer installed one stays. An update that would
   break another mod says so (`held_by`) and is not chosen by default.
 - After `changeGame` the page installs the new version. Undoing it stops that download first.

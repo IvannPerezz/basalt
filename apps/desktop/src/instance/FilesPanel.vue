@@ -208,7 +208,7 @@ const outside = () =>
 <template>
   <section class="relative flex min-h-0 flex-col gap-3" :aria-label="t('files.title')">
     <div class="flex items-center gap-2">
-      <nav class="crumbs" :aria-label="t('nav.path')">
+      <nav class="crumbs" :aria-label="t('nav.folder')">
         <UiButton icon variant="quiet" :aria-label="t('files.root')" :title="t('files.root')" @click="go('')">
           <House />
         </UiButton>

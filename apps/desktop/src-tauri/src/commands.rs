@@ -27,8 +27,12 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
+use tauri_plugin_notification::NotificationExt;
 
-use crate::opening::{Opening, Waiting};
+use crate::{
+    opening::{Opening, Waiting},
+    update::{self, AppUpdate, Found},
+};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -72,6 +76,8 @@ pub struct AppInfo {
     memory_mb: u32,
     /// Whether this build can show in Discord what is being played.
     discord: bool,
+    /// Whether this build can update itself.
+    updates: bool,
 }
 
 #[tauri::command]
@@ -82,6 +88,7 @@ pub fn app_info() -> AppInfo {
         repository: identity::REPOSITORY,
         memory_mb: total_memory_mb(),
         discord: has_discord(),
+        updates: update::has_updates(),
     }
 }
 
@@ -229,6 +236,36 @@ pub async fn game_skins(core: State<'_, Core>) -> Result<Vec<SkinFile>> {
 #[tauri::command]
 pub async fn player_skin(core: State<'_, Core>, name: String) -> Result<SkinFile> {
     Ok(core.get()?.player_skin(&name).await?)
+}
+
+#[tauri::command]
+pub async fn find_update(app: AppHandle, found: State<'_, Found>) -> Result<Option<AppUpdate>> {
+    update::find(&app, &found).await
+}
+
+/// Installs the version that was found, and opens it.
+#[tauri::command]
+pub async fn install_update(
+    app: AppHandle,
+    core: State<'_, Core>,
+    found: State<'_, Found>,
+) -> Result<()> {
+    update::install(&app, &core, &found).await
+}
+
+/// Shows a notice of the system, only if the user is not looking at the window.
+#[tauri::command]
+pub async fn tell(window: WebviewWindow, core: State<'_, Core>, text: String) -> Result<()> {
+    let looking = window.is_focused().unwrap_or(false);
+    if looking || !core.get()?.settings()?.notices {
+        return Ok(());
+    }
+    let short: String = text.chars().take(200).collect();
+    let notice = window.app_handle().notification().builder();
+    if let Err(error) = notice.title(identity::NAME).body(short).show() {
+        tracing::warn!(%error, "notice not shown");
+    }
+    Ok(())
 }
 
 /// Sends a log to mclo.gs. The window asks the user first.

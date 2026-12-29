@@ -24,6 +24,7 @@ export const en = {
     back: 'Back',
     forward: 'Forward',
     path: 'Path',
+    folder: 'Open folder',
   },
   state: {
     done: 'Done',
@@ -675,6 +676,8 @@ export const en = {
     performance_help: 'No blur and no animations.',
   },
   defaults: {
+    notices: 'System notices',
+    notices_help: 'When something ends or fails and you are not looking at this window.',
     discord: 'Show in Discord',
     discord_help: 'The version of the game and how long you have played. Never the name of the instance, the world or the server.',
     help: 'Every instance uses this, unless it has its own options.',
@@ -732,6 +735,18 @@ export const en = {
     saved: 'The key works',
     environment: 'Using the key of the development environment',
     apply: 'Ask for a key',
+  },
+  update: {
+    new: 'There is a new version: {version}',
+    see: 'See it',
+    look: 'Check for updates',
+    none: 'You have the latest version.',
+    install: 'Update and restart',
+    help: 'The game stays open if you are playing.',
+  },
+  notice: {
+    ready: '{name} is ready to play',
+    crash: '{name} closed because of an error',
   },
   about: {
     license: 'Free software under the GNU GPL 3.0.',

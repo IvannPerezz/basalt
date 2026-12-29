@@ -7,6 +7,8 @@ pub const DEEP_LINK_SCHEME: &str = env!("APP_DEEP_LINK_SCHEME");
 pub const MSA_CLIENT_ID: &str = env!("APP_MSA_CLIENT_ID");
 /// Application of Discord that shows what is being played. Public too, and empty if there is none.
 pub const DISCORD_APP_ID: &str = env!("APP_DISCORD_APP_ID");
+/// Public half of the key that signs the new versions. Without it there are no updates.
+pub const UPDATER_KEY: &str = env!("APP_UPDATER_KEY");
 pub const REPOSITORY: &str = env!("APP_REPOSITORY");
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

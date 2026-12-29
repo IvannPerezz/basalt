@@ -5,6 +5,9 @@ use std::error::Error;
 /// Every command of the UI. Each one also needs a permission in `capabilities/main.json`.
 const COMMANDS: &[&str] = &[
     "app_info",
+    "find_update",
+    "install_update",
+    "tell",
     "instances",
     "create_instance",
     "edit_instance",

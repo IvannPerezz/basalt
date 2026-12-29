@@ -2,6 +2,7 @@
 
 mod commands;
 mod opening;
+mod update;
 mod window;
 
 use std::path::{Path, PathBuf};
@@ -66,6 +67,9 @@ fn ipc() -> Builder<tauri::Wry> {
     Builder::new()
         .commands(collect_commands![
             commands::app_info,
+            commands::find_update,
+            commands::install_update,
+            commands::tell,
             commands::instances,
             commands::create_instance,
             commands::edit_instance,
@@ -235,11 +239,14 @@ pub fn run() -> tauri::Result<()> {
         ))
         // Only used from Rust: the window has no permission for it.
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(ipc.invoke_handler())
         .setup(move |app| {
             ipc.mount_events(app)?;
             app.manage(Playing::default());
             app.manage(SignIn::default());
+            app.manage(update::Found::default());
             app.manage(Waiting::default());
             let arguments: Vec<String> = std::env::args_os()
                 .skip(1)

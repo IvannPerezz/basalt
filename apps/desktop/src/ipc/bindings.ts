@@ -7,6 +7,11 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
+	findUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<AppUpdate | null>("find_update", undefined, options),
+	/** Installs the version that was found, and opens it. */
+	installUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<null>("install_update", undefined, options),
+	/** Shows a notice of the system, only if the user is not looking at the window. */
+	tell: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("tell", { text }, options),
 	instances: (options?: InvokeOptions) => __TAURI_INVOKE<InstanceView[]>("instances", undefined, options),
 	createInstance: (_new: NewInstance, options?: InvokeOptions) => __TAURI_INVOKE<InstanceView>("create_instance", { new: _new }, options),
 	editInstance: (id: string, edit: InstanceEdit, options?: InvokeOptions) => __TAURI_INVOKE<InstanceView>("edit_instance", { id, edit }, options),
@@ -243,6 +248,13 @@ export type AppInfo = {
 	memory_mb: number,
 	/**  Whether this build can show in Discord what is being played. */
 	discord: boolean,
+	/**  Whether this build can update itself. */
+	updates: boolean,
+};
+
+export type AppUpdate = {
+	version: string,
+	notes?: string | null,
 };
 
 export type Backup = {
@@ -969,6 +981,8 @@ export type Settings = {
 	share: Share,
 	/**  Shows in Discord what is being played. */
 	discord: boolean,
+	/**  Notices of the system when something ends and the window is not in front. */
+	notices: boolean,
 };
 
 /**  What the instances have in common. */

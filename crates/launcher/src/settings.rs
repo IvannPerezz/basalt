@@ -76,6 +76,8 @@ pub struct Settings {
     pub share: Share,
     /// Shows in Discord what is being played.
     pub discord: bool,
+    /// Notices of the system when something ends and the window is not in front.
+    pub notices: bool,
 }
 
 impl Default for Settings {
@@ -88,6 +90,7 @@ impl Default for Settings {
             channel: Channel::default(),
             share: Share::default(),
             discord: false,
+            notices: true,
         }
     }
 }

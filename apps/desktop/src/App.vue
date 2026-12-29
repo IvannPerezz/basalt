@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 
 import SignInDialog from './accounts/SignInDialog.vue'
 import ManualDialog from './content/ManualDialog.vue'
@@ -22,11 +24,26 @@ import { useAccounts } from './stores/accounts'
 import { useApp } from './stores/app'
 import { useInstances } from './stores/instances'
 import ToastList from './ui/ToastList.vue'
+import { notify } from './ui/toasts'
 
+const { t } = useI18n()
+const router = useRouter()
+
+async function begin(): Promise<void> {
+  const app = useApp()
+  await app.load()
+  // For screen readers. The window has its own title.
+  document.title = app.info?.name ?? ''
+  if (!(await app.lookQuietly())) return
+  notify('info', t('update.new', { version: app.update?.version ?? '' }), {
+    label: t('update.see'),
+    run: () => void router.push({ name: 'settings', params: { section: 'about' } }),
+  })
+}
 onMounted(() => {
   void useInstances().start()
   void useAccounts().load()
-  void useApp().load()
+  void begin()
   void loadKey()
   void listenToOpenings()
 })
