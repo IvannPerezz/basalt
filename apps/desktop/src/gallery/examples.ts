@@ -51,7 +51,7 @@ export function startExamples(): void {
     }),
   ]
   let accounts: Account[] = [{ id: 'a', name: 'Ejemplo', verified_at: now - 3600, active: true }]
-  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep' }
+  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release' }
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
   const find = (id: unknown) => list.find((instance) => instance.id === id)

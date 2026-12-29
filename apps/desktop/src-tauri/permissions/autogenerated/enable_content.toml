@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-enable-content"
+description = "Enables the enable_content command without any pre-configured scope."
+commands.allow = ["enable_content"]
+
+[[permission]]
+identifier = "deny-enable-content"
+description = "Denies the enable_content command without any pre-configured scope."
+commands.deny = ["enable_content"]

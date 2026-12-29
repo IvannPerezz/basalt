@@ -1,15 +1,20 @@
 //! What the UI can ask for. Commands validate, delegate and convert errors.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError},
+};
 
 use basalt_auth::{Account, DeviceLogin, MicrosoftTokens};
+use basalt_content::{Category, Project, SearchPage, SearchQuery, Version};
 use basalt_core::{
     error::{AppError, IpcError},
     identity,
 };
 use basalt_launcher::{
-    Console, GameVersion, InstanceEdit, InstanceView, Launcher, LogFile, LogKind, NewInstance,
-    Settings, StorageUse, total_memory_mb,
+    Chosen, Console, ContentList, ContentRequest, GameChange, GameVersion, InstallPlan,
+    InstanceEdit, InstanceView, Launcher, LoaderVersionId, LogFile, LogKind, NewInstance,
+    ProjectRef, Settings, StorageUse, Update, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -198,14 +203,167 @@ pub async fn clear_cache(core: State<'_, Core>) -> Result<()> {
     Ok(core.get()?.clear_cache().await?)
 }
 
+/// Asking again cancels the previous search.
+#[tauri::command]
+pub async fn search_content(core: State<'_, Core>, query: SearchQuery) -> Result<SearchPage> {
+    Ok(core.get()?.search(&query).await?)
+}
+
+#[tauri::command]
+pub async fn content_categories(core: State<'_, Core>) -> Result<Vec<Category>> {
+    Ok(core.get()?.categories().await?)
+}
+
+#[tauri::command]
+pub async fn project(core: State<'_, Core>, id: String) -> Result<Project> {
+    Ok(core.get()?.project(&id).await?)
+}
+
+#[tauri::command]
+pub async fn project_names(core: State<'_, Core>, ids: Vec<String>) -> Result<Vec<ProjectRef>> {
+    Ok(core.get()?.project_names(&ids).await?)
+}
+
+#[tauri::command]
+pub async fn project_versions(core: State<'_, Core>, id: String) -> Result<Vec<Version>> {
+    Ok(core.get()?.project_versions(&id).await?)
+}
+
+/// With its changes.
+#[tauri::command]
+pub async fn project_version(core: State<'_, Core>, id: String) -> Result<Version> {
+    Ok(core.get()?.project_version(&id).await?)
+}
+
+#[tauri::command]
+pub async fn content(core: State<'_, Core>, id: String) -> Result<ContentList> {
+    Ok(core.get()?.content(&id).await?)
+}
+
+/// Finds out where the files that the user added on their own come from.
+#[tauri::command]
+pub async fn identify_content(core: State<'_, Core>, id: String) -> Result<ContentList> {
+    Ok(core.get()?.identify_content(&id).await?)
+}
+
+#[tauri::command]
+pub async fn worlds(core: State<'_, Core>, id: String) -> Result<Vec<String>> {
+    Ok(core.get()?.worlds(&id).await?)
+}
+
+#[tauri::command]
+pub async fn plan_content(
+    core: State<'_, Core>,
+    id: String,
+    requests: Vec<ContentRequest>,
+    world: Option<String>,
+) -> Result<InstallPlan> {
+    Ok(core
+        .get()?
+        .plan_content(&id, requests, world.as_deref())
+        .await?)
+}
+
+/// Installs exactly what a plan said.
+#[tauri::command]
+pub async fn install_content(
+    core: State<'_, Core>,
+    id: String,
+    chosen: Vec<Chosen>,
+    world: Option<String>,
+) -> Result<ContentList> {
+    Ok(core.get()?.install_content(&id, chosen, world).await?)
+}
+
+#[tauri::command]
+pub async fn check_updates(core: State<'_, Core>, id: String) -> Result<Vec<Update>> {
+    Ok(core.get()?.check_updates(&id).await?)
+}
+
+#[tauri::command]
+pub async fn enable_content(
+    core: State<'_, Core>,
+    id: String,
+    paths: Vec<String>,
+    enabled: bool,
+) -> Result<ContentList> {
+    Ok(core.get()?.enable_content(&id, &paths, enabled).await?)
+}
+
+#[tauri::command]
+pub async fn lock_content(
+    core: State<'_, Core>,
+    id: String,
+    path: String,
+    locked: bool,
+) -> Result<ContentList> {
+    Ok(core.get()?.lock_content(&id, &path, locked).await?)
+}
+
+#[tauri::command]
+pub async fn remove_content(
+    core: State<'_, Core>,
+    id: String,
+    paths: Vec<String>,
+) -> Result<ContentList> {
+    Ok(core.get()?.remove_content(&id, paths).await?)
+}
+
+/// Copies files that the user dropped on the window.
+#[tauri::command]
+pub async fn import_content(
+    core: State<'_, Core>,
+    id: String,
+    files: Vec<PathBuf>,
+    world: Option<String>,
+) -> Result<ContentList> {
+    Ok(core.get()?.import_content(&id, files, world).await?)
+}
+
+#[tauri::command]
+pub async fn undo_content(core: State<'_, Core>, id: String) -> Result<ContentList> {
+    Ok(core.get()?.undo_content(&id).await?)
+}
+
+#[tauri::command]
+pub async fn plan_game(
+    core: State<'_, Core>,
+    id: String,
+    game: String,
+    loader: Option<LoaderVersionId>,
+) -> Result<GameChange> {
+    Ok(core.get()?.plan_game(&id, &game, loader.as_ref()).await?)
+}
+
+#[tauri::command]
+pub async fn change_game(
+    core: State<'_, Core>,
+    id: String,
+    game: String,
+    loader: Option<LoaderVersionId>,
+    chosen: Vec<Chosen>,
+    disable: Vec<String>,
+) -> Result<ContentList> {
+    Ok(core
+        .get()?
+        .change_game(&id, &game, loader, chosen, disable)
+        .await?)
+}
+
 /// The only places the UI can open outside the app.
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Place {
     Data,
-    Instance { id: String },
+    Instance {
+        id: String,
+    },
     Repository,
     DeviceSignIn,
+    /// A page that a project links to.
+    Page {
+        url: String,
+    },
 }
 
 fn open_outside(target: impl AsRef<std::ffi::OsStr>) -> Result<()> {
@@ -222,6 +380,14 @@ pub async fn open_place(
         Place::Data => open_outside(core.get()?.data_dirs().root()),
         Place::Instance { id } => open_outside(core.get()?.folder(&id)?),
         Place::Repository => open_outside(identity::REPOSITORY),
+        Place::Page { url } => {
+            // Written by strangers: never open anything but a page.
+            let url = tauri::Url::parse(&url).ok();
+            match url.filter(|url| matches!(url.scheme(), "https" | "http")) {
+                Some(url) => open_outside(url.as_str()),
+                None => Err(AppError::InvalidInput("address".into()).into()),
+            }
+        }
         Place::DeviceSignIn => {
             let device = sign_in.device.lock();
             let device = device.unwrap_or_else(PoisonError::into_inner);

@@ -311,6 +311,8 @@ export const es: Messages = {
     no_game_profile: 'Esta cuenta aún no tiene nombre de jugador. Abre una vez el launcher oficial para crearlo.',
     secret_storage: 'El almacén de credenciales del sistema no está disponible y no se puede guardar la sesión de forma segura.',
     busy: 'Esta instancia se está instalando o está en marcha.',
+    conflict: 'Ya hay un archivo o un mod igual en esta instancia.',
+    no_world: 'Los paquetes de datos van dentro de un mundo. Elige cuál.',
     already_running: 'Otro launcher ya está usando estos archivos. Ciérralo antes.',
     no_account: 'Inicia sesión con una cuenta de Microsoft para jugar.',
     hook_failed: 'Ha fallado uno de los comandos que se ejecutan antes o después del juego.',

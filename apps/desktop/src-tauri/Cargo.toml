@@ -16,6 +16,7 @@ custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
 basalt-auth = { workspace = true, features = ["specta"] }
+basalt-content = { workspace = true, features = ["specta"] }
 basalt-core = { workspace = true, features = ["specta"] }
 basalt-launcher = { workspace = true, features = ["specta"] }
 basalt-loaders = { workspace = true, features = ["specta"] }

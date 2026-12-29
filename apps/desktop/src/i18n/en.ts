@@ -312,6 +312,8 @@ export const en = {
     no_game_profile: 'This account has no player name yet. Open the official launcher once to create it.',
     secret_storage: 'The credential store of the system is not available, so the session cannot be saved safely.',
     busy: 'This instance is being installed or played.',
+    conflict: 'The same file or mod is already in this instance.',
+    no_world: 'Data packs go inside a world. Choose which one.',
     already_running: 'Another launcher is already using these files. Close it first.',
     no_account: 'Sign in with a Microsoft account to play.',
     hook_failed: 'One of the commands that run before or after the game has failed.',

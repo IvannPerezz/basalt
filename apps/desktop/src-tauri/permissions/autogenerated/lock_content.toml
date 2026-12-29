@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lock-content"
+description = "Enables the lock_content command without any pre-configured scope."
+commands.allow = ["lock_content"]
+
+[[permission]]
+identifier = "deny-lock-content"
+description = "Denies the lock_content command without any pre-configured scope."
+commands.deny = ["lock_content"]

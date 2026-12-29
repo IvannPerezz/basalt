@@ -34,6 +34,30 @@ export const commands = {
 	storage: (options?: InvokeOptions) => __TAURI_INVOKE<StorageUse>("storage", undefined, options),
 	removeJava: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_java", { id }, options),
 	clearCache: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_cache", undefined, options),
+	/** Asking again cancels the previous search. */
+	searchContent: (query: SearchQuery, options?: InvokeOptions) => __TAURI_INVOKE<SearchPage>("search_content", { query }, options),
+	contentCategories: (options?: InvokeOptions) => __TAURI_INVOKE<Category[]>("content_categories", undefined, options),
+	project: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentProject>("project", { id }, options),
+	projectNames: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<ProjectRef[]>("project_names", { ids }, options),
+	projectVersions: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentVersion[]>("project_versions", { id }, options),
+	/** With its changes. */
+	projectVersion: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentVersion>("project_version", { id }, options),
+	content: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("content", { id }, options),
+	/** Finds out where the files that the user added on their own come from. */
+	identifyContent: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("identify_content", { id }, options),
+	worlds: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("worlds", { id }, options),
+	planContent: (id: string, requests: ContentRequest[], world: string | null, options?: InvokeOptions) => __TAURI_INVOKE<InstallPlan>("plan_content", { id, requests, world }, options),
+	/** Installs exactly what a plan said. */
+	installContent: (id: string, chosen: Chosen[], world: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("install_content", { id, chosen, world }, options),
+	checkUpdates: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Update[]>("check_updates", { id }, options),
+	enableContent: (id: string, paths: string[], enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("enable_content", { id, paths, enabled }, options),
+	lockContent: (id: string, path: string, locked: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("lock_content", { id, path, locked }, options),
+	removeContent: (id: string, paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("remove_content", { id, paths }, options),
+	/** Copies files that the user dropped on the window. */
+	importContent: (id: string, files: string[], world: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("import_content", { id, files, world }, options),
+	undoContent: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("undo_content", { id }, options),
+	planGame: (id: string, game: string, loader: LoaderVersionId | null, options?: InvokeOptions) => __TAURI_INVOKE<GameChange>("plan_game", { id, game, loader }, options),
+	changeGame: (id: string, game: string, loader: LoaderVersionId | null, chosen: Chosen[], disable: string[], options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("change_game", { id, game, loader, chosen, disable }, options),
 	openPlace: (place: Place, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_place", { place }, options),
 	accounts: (options?: InvokeOptions) => __TAURI_INVOKE<Account[]>("accounts", undefined, options),
 	/** Face of an account, as a `data:` address of 8×8 pixels. */
@@ -124,6 +148,25 @@ export type AppInfo = {
 	memory_mb: number,
 };
 
+export type Category = {
+	name: string,
+	kind: ProjectKind,
+	/**  Group of categories, such as `resolutions`. */
+	group: string,
+};
+
+export type ChangeKind = "install" | "update" | "remove" | "import" | 
+/**  Another version of the game or its loader. */
+"game";
+
+/**  An exact version of a plan that was accepted. */
+export type Chosen = {
+	kind: ProjectKind,
+	version: string,
+	/**  Others need it, so it is enabled even if it was not. */
+	needed: boolean,
+};
+
 /**  What the game has printed since the last time. */
 export type Console = {
 	lines: Line[],
@@ -131,6 +174,104 @@ export type Console = {
 	next: number,
 	/**  The beginning was too long and is not here. */
 	skipped: boolean,
+};
+
+/**  The last change, as the UI sees it. */
+export type ContentChange = {
+	kind: ChangeKind,
+	at: number,
+	titles: string[],
+};
+
+export type ContentDependency = {
+	kind: DependencyKind,
+	project?: string | null,
+	version?: string | null,
+	/**  Something that is not in this source. */
+	file?: string | null,
+};
+
+export type ContentFile = {
+	name: string,
+	url: string,
+	size: number,
+	sha1: string,
+	sha512: string,
+	primary: boolean,
+};
+
+export type ContentItem = {
+	/**  Identifies it inside the instance. */
+	path: string,
+	file: string,
+	kind: ProjectKind,
+	/**  World of a data pack. */
+	world?: string | null,
+	title: string,
+	version?: string | null,
+	enabled: boolean,
+	locked: boolean,
+	size: number,
+	modified: number,
+	icon_url?: string | null,
+	project?: string | null,
+	version_id?: string | null,
+};
+
+export type ContentList = {
+	items: ContentItem[],
+	/**  Files that the sources were not asked about yet. */
+	unknown: boolean,
+	/**  What would be undone. */
+	last?: ContentChange | null,
+};
+
+export type ContentProject = {
+	source: Source,
+	id: string,
+	title: string,
+	description: string,
+	/**  HTML that is safe to show. */
+	body: string,
+	icon_url?: string | null,
+	authors: string[],
+	downloads: number,
+	follows: number,
+	published: string,
+	updated: string,
+	license: License,
+	categories: string[],
+	kinds: ProjectKind[],
+	games: string[],
+	loaders: string[],
+	gallery: Picture[],
+	links: Link[],
+};
+
+/**  Something to install. */
+export type ContentRequest = {
+	/**  Identifier, not the short name. */
+	project: string,
+	kind: ProjectKind,
+	/**  The best one for the instance if nothing is chosen. */
+	version?: string | null,
+};
+
+export type ContentVersion = {
+	id: string,
+	project: string,
+	name: string,
+	number: string,
+	channel: VersionChannel,
+	games: string[],
+	loaders: string[],
+	/**  RFC 3339, always in UTC, so it can be compared as text. */
+	published: string,
+	downloads: number,
+	/**  HTML that is safe to show, when it was asked for. */
+	changelog?: string | null,
+	files: ContentFile[],
+	dependencies: ContentDependency[],
 };
 
 /**  How a game ended when nobody closed it. */
@@ -165,13 +306,28 @@ export type Dependency = {
 	missing: boolean,
 };
 
+export type DependencyKind = "required" | "optional" | "incompatible" | 
+/**  It is already inside the file. */
+"embedded";
+
 export type DeviceCode = {
 	code: string,
 	address: string,
 };
 
 /**  Stable identifier the frontend uses to pick a translated message. */
-export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "already_running" | "no_account" | "hook_failed" | "cancelled" | "internal";
+export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "no_world" | "already_running" | "no_account" | "hook_failed" | "cancelled" | "internal";
+
+export type GameChange = {
+	/**  New versions of what does not work as it is. */
+	plan: InstallPlan,
+	/**  Names of what works without changes. */
+	kept: string[],
+	/**  Mods without a version for the new game. They would be disabled. */
+	incompatible: Stopped[],
+	/**  Names of what cannot be checked. */
+	unknown: string[],
+};
 
 /**
  *  How to run the game. `None` takes the value from the general settings, and there it means what
@@ -195,12 +351,32 @@ export type GameVersion = {
 	release_time: string,
 };
 
+export type Hit = {
+	source: Source,
+	id: string,
+	title: string,
+	author: string,
+	description: string,
+	icon_url?: string | null,
+	downloads: number,
+	follows: number,
+	/**  RFC 3339. */
+	updated: string,
+	categories: string[],
+};
+
 /**  Commands of the user. Empty ones do nothing. They never go through a shell. */
 export type Hooks = {
 	before: string,
 	/**  Starts Java: receives its command as arguments. */
 	wrapper: string,
 	after: string,
+};
+
+export type InstallPlan = {
+	items: PlanItem[],
+	optional: OptionalItem[],
+	problems: PlanProblem[],
 };
 
 /**  What the user can change later. */
@@ -267,6 +443,11 @@ export type JavaRuntime = {
 
 export type Level = "debug" | "info" | "warn" | "error";
 
+export type License = {
+	name: string,
+	url?: string | null,
+};
+
 /**  One line on the screen. A message of several lines becomes several of these. */
 export type Line = {
 	level: Level,
@@ -274,6 +455,13 @@ export type Line = {
 	time?: number | null,
 	text: string,
 };
+
+export type Link = {
+	kind: LinkKind,
+	url: string,
+};
+
+export type LinkKind = "page" | "issues" | "source" | "wiki" | "discord" | "donate";
 
 export type Loader = "fabric" | "quilt" | "forge" | "neoforge";
 
@@ -315,14 +503,80 @@ export type OnPlay = "keep" | "minimize" |
 /**  Destroys the window, which frees its memory, and opens it again at the end. */
 "close";
 
+export type OptionalItem = {
+	project: ProjectRef,
+	kind: ProjectKind,
+	wanted_by: string,
+};
+
+export type Picture = {
+	url: string,
+	/**  The same picture without reducing it. */
+	full_url: string,
+	title?: string | null,
+	description?: string | null,
+};
+
 /**  The only places the UI can open outside the app. */
-export type Place = { type: "data" } | { type: "instance"; id: string } | { type: "repository" } | { type: "device_sign_in" };
+export type Place = { type: "data" } | { type: "instance"; id: string } | { type: "repository" } | { type: "device_sign_in" } | 
+/**  A page that a project links to. */
+{ type: "page"; url: string };
+
+export type PlanItem = {
+	project: ProjectRef,
+	kind: ProjectKind,
+	version: string,
+	number: string,
+	channel: VersionChannel,
+	size: number,
+	/**  Name of the project that needs it. */
+	needed_by?: string | null,
+	/**  Version that it replaces. */
+	replaces?: string | null,
+};
+
+/**  With the names of the projects. */
+export type PlanProblem = { kind: "no_version"; project: string; needed_by?: string | null } | 
+/**  The instance has no mod loader. */
+{ kind: "no_loader"; project: string } | { kind: "conflict"; project: string; with: string } | { kind: "locked"; project: string; needed_by: string } | { kind: "external"; file: string; needed_by: string };
+
+export type ProjectKind = "mod" | "resourcepack" | "datapack" | "shader" | "modpack" | 
+/**  For servers. It does nothing in the game. */
+"plugin";
+
+export type ProjectRef = {
+	id: string,
+	title: string,
+	icon_url?: string | null,
+};
 
 export type ReleaseChannel = "stable" | "beta";
 
 export type Resolution = {
 	width: number,
 	height: number,
+};
+
+export type SearchPage = {
+	hits: Hit[],
+	total: number,
+};
+
+export type SearchQuery = {
+	text: string,
+	kind: ProjectKind,
+	sort: Sort,
+	offset: number,
+	limit: number,
+	/**  Any of them. */
+	games: string[],
+	/**  Any of them. */
+	loaders: string[],
+	/**  All of them. */
+	categories: string[],
+	/**  Only what works without installing it on the server. */
+	client_only: boolean,
+	open_source: boolean,
 };
 
 export type Settings = {
@@ -332,6 +586,8 @@ export type Settings = {
 	/**  Simultaneous downloads. */
 	concurrency: number,
 	on_play: OnPlay,
+	/**  Least finished versions of mods that are chosen without asking. */
+	channel: VersionChannel,
 };
 
 /**  Skin a player is wearing. */
@@ -341,6 +597,15 @@ export type Skin = {
 };
 
 export type SkinVariant = "classic" | "CLASSIC" | "slim" | "SLIM";
+
+export type Sort = "relevance" | "downloads" | "follows" | "newest" | "updated";
+
+export type Source = "modrinth";
+
+export type Stopped = {
+	path: string,
+	title: string,
+};
 
 /**  Bytes of each part of the data folder. */
 export type StorageUse = {
@@ -371,10 +636,27 @@ export type Unavailable =
 /**  Needs a modified game JAR, which this launcher does not make. */
 "modified_game";
 
+export type Update = {
+	path: string,
+	world?: string | null,
+	kind: ProjectKind,
+	project: ProjectRef,
+	/**  Installed version. */
+	from: string,
+	version: string,
+	number: string,
+	channel: VersionChannel,
+	/**  Another installed project that asks for a different version. */
+	held_by?: string | null,
+};
+
 export type Variable = {
 	name: string,
 	value: string,
 };
+
+/**  How finished a version is, according to its author. */
+export type VersionChannel = "release" | "beta" | "alpha";
 
 export type VersionKind = "release" | "snapshot" | "old_beta" | "old_alpha" | 
 /**  A kind added by Mojang after this version of the launcher. */

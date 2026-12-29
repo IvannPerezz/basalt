@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plan-game"
+description = "Enables the plan_game command without any pre-configured scope."
+commands.allow = ["plan_game"]
+
+[[permission]]
+identifier = "deny-plan-game"
+description = "Denies the plan_game command without any pre-configured scope."
+commands.deny = ["plan_game"]

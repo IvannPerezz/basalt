@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-change-game"
+description = "Enables the change_game command without any pre-configured scope."
+commands.allow = ["change_game"]
+
+[[permission]]
+identifier = "deny-change-game"
+description = "Denies the change_game command without any pre-configured scope."
+commands.deny = ["change_game"]
