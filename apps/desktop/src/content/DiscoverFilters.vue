@@ -10,6 +10,7 @@ import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiChip from '../ui/UiChip.vue'
 import { softwareNames } from '../servers/software'
+import { categoryIcon } from './categoryIcons'
 import { categories, loadCategories, useCategoryName } from './categories'
 import { loadersOf, type Shelf } from './kinds'
 import { filters } from './search'
@@ -116,7 +117,9 @@ function toggle(list: 'loaders' | 'categories', name: string, on: boolean): void
           :model-value="filters.categories.includes(name)"
           @update:model-value="toggle('categories', name, $event)"
         >
-          {{ nameOf(name) }}
+          <span class="flex items-center gap-1.5">
+            <component :is="categoryIcon(name)" :size="14" aria-hidden="true" /> {{ nameOf(name) }}
+          </span>
         </UiChip>
       </div>
     </section>

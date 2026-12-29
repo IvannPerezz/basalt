@@ -7,7 +7,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import { useFormat } from '../format'
 import type { Hit } from '../ipc/bindings'
 import UiButton from '../ui/UiButton.vue'
-import { useCategoryName } from './categories'
+import CategoryPill from './CategoryPill.vue'
 import { isLoader } from './kinds'
 import ProjectIcon from './ProjectIcon.vue'
 
@@ -22,7 +22,6 @@ const { hit, to, installed = false, from = undefined } = defineProps<{
 const emit = defineEmits<{ install: [] }>()
 const { t } = useI18n()
 const { compact, since } = useFormat()
-const nameOf = useCategoryName()
 const categories = computed(() => hit.categories.filter((name) => !isLoader(name)).slice(0, 3))
 </script>
 
@@ -43,8 +42,8 @@ const categories = computed(() => hit.categories.filter((name) => !isLoader(name
           <Heart :size="13" /> {{ compact(hit.follows) }}
         </li>
         <li>{{ since(hit.updated) }}</li>
-        <li v-if="from" class="category from">{{ from }}</li>
-        <li v-for="one in categories" :key="one" class="category">{{ nameOf(one) }}</li>
+        <li v-if="from" class="from">{{ from }}</li>
+        <li v-for="one in categories" :key="one" class="flex"><CategoryPill :name="one" /></li>
       </ul>
     </div>
     <span v-if="installed" class="flex flex-none items-center gap-1.5 self-center font-semibold text-(--good-text)">
@@ -102,13 +101,11 @@ const categories = computed(() => hit.categories.filter((name) => !isLoader(name
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.category {
+.from {
   border-radius: var(--r-pill);
   padding: 1px 8px;
   background: var(--plain);
-  font-weight: 600;
-}
-.from {
   color: var(--text-strong);
+  font-weight: 600;
 }
 </style>

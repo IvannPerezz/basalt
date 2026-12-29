@@ -4,8 +4,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCategoryName } from '../content/categories'
-import { isKind, kindOf, works } from '../content/kinds'
+import CategoryPill from '../content/CategoryPill.vue'
+import { isKind, isLoader, kindOf, works } from '../content/kinds'
 import ProjectIcon from '../content/ProjectIcon.vue'
 import RichText from '../content/RichText.vue'
 import VersionList from '../content/VersionList.vue'
@@ -38,7 +38,6 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { compact, since } = useFormat()
-const nameOf = useCategoryName()
 const instances = useInstances()
 const content = useContent()
 const servers = useServers()
@@ -69,6 +68,8 @@ watch(
 const here = computed(() =>
   server.value ? { server: server.value.id } : instance.value ? { instance: instance.value.id } : {},
 )
+
+const categories = computed(() => (project.value?.categories ?? []).filter((name) => !isLoader(name)))
 
 const isPack = computed(() => project.value?.kinds.includes('modpack') ?? false)
 /** The instance of this modpack, if it was opened from it. */
@@ -250,9 +251,9 @@ function install(version?: ContentVersion): void {
           <dt class="text-xs font-bold text-soft">{{ t('project.license') }}</dt>
           <dd class="text-strong">{{ project.license.name }}</dd>
         </div>
-        <div v-if="project.categories.length">
+        <div v-if="categories.length">
           <dt class="text-xs font-bold text-soft">{{ t('category.categories') }}</dt>
-          <dd class="text-strong">{{ project.categories.map(nameOf).join(', ') }}</dd>
+          <dd class="mt-0.5 flex flex-wrap gap-1.5"><CategoryPill v-for="one in categories" :key="one" :name="one" /></dd>
         </div>
       </dl>
       <ul v-if="project.links.length" class="flex flex-wrap gap-2">
