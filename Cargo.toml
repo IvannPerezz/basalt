@@ -11,21 +11,29 @@ repository = "https://github.com/IvannPerezz/basalt"
 publish = false
 
 [workspace.dependencies]
+basalt-auth = { path = "crates/auth" }
 basalt-core = { path = "crates/core" }
 basalt-minecraft = { path = "crates/minecraft" }
 basalt-net = { path = "crates/net" }
 
-reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls-no-provider", "stream"] }
+reqwest = { version = "0.13", default-features = false, features = ["form", "http2", "json", "query", "rustls-no-provider", "stream"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 
+base64 = "0.23"
+chacha20poly1305 = "0.11"
 clap = { version = "4.6", features = ["derive"] }
 dirs = "6"
 fastrand = "2"
 flate2 = "1"
 fs4 = "0.13"
 futures = "0.3"
+getrandom = "0.4"
 hex = "0.4"
+keyring = "4.2"
+open = { version = "5.4", features = ["shellexecute-on-windows"] }
+png = "0.18"
 regex = "1"
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha1 = "0.11"

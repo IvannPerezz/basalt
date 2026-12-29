@@ -7,6 +7,7 @@ use std::error::Error;
 struct Identity {
     name: String,
     identifier: String,
+    msa_client_id: String,
     deep_link_scheme: String,
     repository: String,
 }
@@ -17,6 +18,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let id: Identity = serde_json::from_str(&std::fs::read_to_string(path)?)?;
     println!("cargo::rustc-env=APP_NAME={}", id.name);
     println!("cargo::rustc-env=APP_IDENTIFIER={}", id.identifier);
+    println!("cargo::rustc-env=APP_MSA_CLIENT_ID={}", id.msa_client_id);
     println!(
         "cargo::rustc-env=APP_DEEP_LINK_SCHEME={}",
         id.deep_link_scheme

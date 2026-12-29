@@ -16,8 +16,58 @@ pub enum ErrorCode {
     HashMismatch,
     DiskFull,
     JavaUnavailable,
+    RateLimited,
+    SignInFailed,
+    SignInDeclined,
+    SignInTimeout,
+    SignInExpired,
+    XboxBanned,
+    XboxNoProfile,
+    XboxRegion,
+    XboxAgeVerification,
+    XboxChildAccount,
+    XboxDenied,
+    AppNotApproved,
+    GameNotOwned,
+    NoGameProfile,
+    SecretStorage,
     Cancelled,
     Internal,
+}
+
+/// Why an account cannot be used. Every case needs a different action from the user.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum AuthError {
+    #[error("Microsoft rejected the sign-in: {0}")]
+    Failed(String),
+    #[error("the sign-in was declined")]
+    Declined,
+    #[error("the sign-in was not completed in time")]
+    Timeout,
+    /// The stored session no longer works.
+    #[error("the session expired, sign in again")]
+    Expired,
+    #[error("the account is banned from Xbox")]
+    XboxBanned,
+    #[error("the account has no Xbox profile")]
+    XboxNoProfile,
+    #[error("Xbox is not available in the region of the account")]
+    XboxRegion,
+    #[error("the account needs age verification")]
+    XboxAgeVerification,
+    #[error("child account outside a family group")]
+    XboxChildAccount,
+    /// XSTS code without a known meaning.
+    #[error("Xbox denied access (code {0})")]
+    XboxDenied(u64),
+    #[error("Mojang has not approved this application ID")]
+    AppNotApproved,
+    #[error("the account does not own Minecraft: Java Edition")]
+    GameNotOwned,
+    #[error("the account owns the game but has no profile yet")]
+    NoGameProfile,
+    #[error("the credential store of the system is not available: {0}")]
+    SecretStorage(String),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -45,6 +95,10 @@ pub enum AppError {
     DiskFull { needed: u64, available: u64 },
     #[error("no usable Java: {0}")]
     JavaUnavailable(String),
+    #[error("too many requests to {0}")]
+    RateLimited(String),
+    #[error(transparent)]
+    Auth(#[from] AuthError),
     #[error("operation cancelled")]
     Cancelled,
     #[error("internal error: {0}")]
@@ -64,6 +118,23 @@ impl AppError {
             Self::HashMismatch { .. } => ErrorCode::HashMismatch,
             Self::DiskFull { .. } => ErrorCode::DiskFull,
             Self::JavaUnavailable(_) => ErrorCode::JavaUnavailable,
+            Self::RateLimited(_) => ErrorCode::RateLimited,
+            Self::Auth(error) => match error {
+                AuthError::Failed(_) => ErrorCode::SignInFailed,
+                AuthError::Declined => ErrorCode::SignInDeclined,
+                AuthError::Timeout => ErrorCode::SignInTimeout,
+                AuthError::Expired => ErrorCode::SignInExpired,
+                AuthError::XboxBanned => ErrorCode::XboxBanned,
+                AuthError::XboxNoProfile => ErrorCode::XboxNoProfile,
+                AuthError::XboxRegion => ErrorCode::XboxRegion,
+                AuthError::XboxAgeVerification => ErrorCode::XboxAgeVerification,
+                AuthError::XboxChildAccount => ErrorCode::XboxChildAccount,
+                AuthError::XboxDenied(_) => ErrorCode::XboxDenied,
+                AuthError::AppNotApproved => ErrorCode::AppNotApproved,
+                AuthError::GameNotOwned => ErrorCode::GameNotOwned,
+                AuthError::NoGameProfile => ErrorCode::NoGameProfile,
+                AuthError::SecretStorage(_) => ErrorCode::SecretStorage,
+            },
             Self::Cancelled => ErrorCode::Cancelled,
             Self::Internal(_) => ErrorCode::Internal,
         }
@@ -80,7 +151,7 @@ impl AppError {
             ),
             Self::Network { retryable, .. } => *retryable,
             // A damaged transfer: downloading it again usually works.
-            Self::HashMismatch { .. } => true,
+            Self::HashMismatch { .. } | Self::RateLimited(_) => true,
             _ => false,
         }
     }

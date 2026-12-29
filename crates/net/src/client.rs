@@ -8,7 +8,7 @@ use std::{
 };
 
 use basalt_core::{error::AppError, identity};
-use reqwest::{Response, StatusCode, header::RETRY_AFTER};
+use reqwest::{RequestBuilder, Response, StatusCode, header::RETRY_AFTER};
 use serde::de::DeserializeOwned;
 use tokio_util::sync::CancellationToken;
 
@@ -45,6 +45,12 @@ pub struct Client {
     pub(crate) http: reqwest::Client,
     pub(crate) config: NetConfig,
     requests: Arc<AtomicU64>,
+}
+
+/// Answer of an API. It has no `Debug` because it may contain tokens.
+pub struct Reply {
+    pub status: u16,
+    pub body: Vec<u8>,
 }
 
 /// A failed attempt and how long the server asked to wait, if it did.
@@ -88,13 +94,46 @@ impl Client {
         self.requests.load(Ordering::Relaxed)
     }
 
-    pub(crate) async fn send(&self, request: reqwest::RequestBuilder) -> Result<Response, Failure> {
+    async fn dispatch(&self, request: RequestBuilder) -> Result<Response, Failure> {
         self.requests.fetch_add(1, Ordering::Relaxed);
-        let response = request.send().await.map_err(network_error)?;
-        let status = response.status();
-        if status.is_success() {
-            return Ok(response);
+        Ok(request.send().await.map_err(network_error)?)
+    }
+
+    pub(crate) async fn send(&self, request: RequestBuilder) -> Result<Response, Failure> {
+        let response = self.dispatch(request).await?;
+        if response.status().is_success() {
+            Ok(response)
+        } else {
+            Err(Self::failure(&response))
         }
+    }
+
+    /// Calls an API whose error answers carry meaning. Rate limits and server failures are
+    /// retried; any other status is returned.
+    ///
+    /// # Errors
+    /// Network errors or cancellation.
+    pub async fn call(
+        &self,
+        cancel: &CancellationToken,
+        build: impl Fn(&reqwest::Client) -> RequestBuilder,
+    ) -> Result<Reply, AppError> {
+        self.retry(cancel, || async {
+            let response = self.dispatch(build(&self.http)).await?;
+            let status = response.status();
+            if status.is_server_error() || matches!(status.as_u16(), 408 | 425 | 429) {
+                return Err(Self::failure(&response));
+            }
+            Ok(Reply {
+                status: status.as_u16(),
+                body: response.bytes().await.map_err(network_error)?.to_vec(),
+            })
+        })
+        .await
+    }
+
+    fn failure(response: &Response) -> Failure {
+        let status = response.status();
         let retry_after = response
             .headers()
             .get(RETRY_AFTER)
@@ -103,14 +142,15 @@ impl Client {
         let place = place(response.url());
         let error = if matches!(status, StatusCode::NOT_FOUND | StatusCode::GONE) {
             AppError::NotFound(place)
+        } else if status == StatusCode::TOO_MANY_REQUESTS {
+            AppError::RateLimited(place)
         } else {
             AppError::Network {
                 message: format!("{status} from {place}"),
-                retryable: status.is_server_error()
-                    || matches!(status.as_u16(), 408 | 416 | 425 | 429),
+                retryable: status.is_server_error() || matches!(status.as_u16(), 408 | 416 | 425),
             }
         };
-        Err(Failure { error, retry_after })
+        Failure { error, retry_after }
     }
 
     /// Runs `attempt` until it succeeds, fails for good, runs out of tries or is cancelled.

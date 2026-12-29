@@ -4,6 +4,7 @@ mod client;
 mod download;
 mod hash;
 
-pub use client::{Client, NetConfig};
+pub use client::{Client, NetConfig, Reply};
 pub use download::{Download, Summary, Verify};
 pub use hash::Hash;
+pub use reqwest::Url;
