@@ -1,0 +1,4 @@
+  <log4j:Event logger="net.neoforged.fml.loading.ModSorter" timestamp="1798514328017" level="ERROR" thread="main">
+    <log4j:Message><![CDATA[Missing or unsupported mandatory dependencies:
+	Mod ID: 'othermod', Requested by: 'testmod', Expected range: '[2,)', Actual version: '[MISSING]']]></log4j:Message>
+  </log4j:Event>

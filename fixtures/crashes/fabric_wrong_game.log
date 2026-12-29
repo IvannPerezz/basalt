@@ -1,0 +1,33 @@
+  <log4j:Event logger="FabricLoader/GameProvider" timestamp="1798514321727" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Loading Minecraft 26.1 with Fabric Loader 0.20.1]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Mappings" timestamp="1798514321733" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Mappings not present!]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Resolution" timestamp="1798514322069" level="WARN" thread="main">
+    <log4j:Message><![CDATA[Mod resolution failed]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Resolution" timestamp="1798514322070" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Immediate reason: [HARD_DEP_INCOMPATIBLE_PRESELECTED oldmod 1.0.0 {depends minecraft @ [1.20.1]}, ROOT_FORCELOAD_SINGLE oldmod 1.0.0]]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Resolution" timestamp="1798514322071" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Reason: [HARD_DEP oldmod 1.0.0 {depends minecraft @ [1.20.1]}]]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Resolution" timestamp="1798514322073" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Fix: add [], remove [], replace [[minecraft 26.1] -> add:minecraft 1.20.1 ([[1.20.1,1.20.1]])]]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader" timestamp="1798514322094" level="ERROR" thread="main">
+    <log4j:Message><![CDATA[Incompatible mods found!]]></log4j:Message>
+    <log4j:Throwable><![CDATA[net.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible with the game or each other!
+Hemos encontrado una solución prometedora:
+	 - Cambia 'Minecraft' (minecraft) 26.1 por la versión 1.20.1.
+Dependencias no satisfechas:
+	 - ¡El mod 'Old Mod' (oldmod) 1.0.0 necesita la versión 1.20.1 de 'Minecraft' (minecraft), pero sólo tienes una versión incorrecta: 26.1!
+	at net.fabricmc.loader.impl.FormattedException.ofLocalized(FormattedException.java:51)
+	at net.fabricmc.loader.impl.FabricLoaderImpl.load(FabricLoaderImpl.java:207)
+	at net.fabricmc.loader.impl.launch.knot.Knot.init(Knot.java:142)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:66)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+]]></log4j:Throwable>
+  </log4j:Event>
+

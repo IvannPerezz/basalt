@@ -1,0 +1,31 @@
+    <log4j:Message><![CDATA[Partial Report:
+---- Quilt Loader: Failed to load ----
+Date/Time: 2026/12/29 04:19:02.3608 [+0100]
+Quilt Loader Version: 0.30.2
+
+-- Error 1 --
+
+Test Mod requires version [0.6.0, ∞) of sodium, which is missing!
+
+Test Mod is loaded from <mods>/fab-missing.jar
+
+
+-- Plugin State --
+
+Cycle number = 1
+Cycle Step = SOLVE
+
+Loaded Plugins (2):
+ - 'quilt_loader' (Builtin)
+ - 'quilted_fabric_loader' (Builtin)
+
+
+
+
+---- end of report ----]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="Quilt Loader" timestamp="1798514342361" level="ERROR" thread="main">
+    <log4j:Message><![CDATA[For more details see the full crash report file: C:\Users\Player\game\crash-reports\crash-2026-12-29_04.19.02.3466-quilt_loader.txt]]></log4j:Message>
+  </log4j:Event>
+Game crashed! Saved the crash report to C:\Users\Player\game\crash-reports\crash-2026-12-29_04.19.02.3466-quilt_loader.txt
+

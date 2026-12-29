@@ -3,6 +3,7 @@ node_modules/
 dist/
 apps/desktop/src-tauri/gen/
 *.log
+!/fixtures/**/*.log
 .env
 .env.*
 !.env.example

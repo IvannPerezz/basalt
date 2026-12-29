@@ -1,0 +1,33 @@
+  <log4j:Event logger="FabricLoader/GameProvider" timestamp="1798514321726" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Loading Minecraft 26.1 with Fabric Loader 0.20.1]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Mappings" timestamp="1798514321733" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Mappings not present!]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Resolution" timestamp="1798514322051" level="WARN" thread="main">
+    <log4j:Message><![CDATA[Mod resolution failed]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Resolution" timestamp="1798514322051" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Immediate reason: [HARD_DEP_NO_CANDIDATE testmod 1.0.0 {depends sodium @ [>=0.6.0]}, ROOT_FORCELOAD_SINGLE testmod 1.0.0]]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Resolution" timestamp="1798514322052" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Reason: [HARD_DEP testmod 1.0.0 {depends sodium @ [>=0.6.0]}]]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader/Resolution" timestamp="1798514322055" level="INFO" thread="main">
+    <log4j:Message><![CDATA[Fix: add [add:sodium 0.6.0 ([[0.6.0,∞)])], remove [], replace []]]></log4j:Message>
+  </log4j:Event>
+  <log4j:Event logger="FabricLoader" timestamp="1798514322070" level="ERROR" thread="main">
+    <log4j:Message><![CDATA[Incompatible mods found!]]></log4j:Message>
+    <log4j:Throwable><![CDATA[net.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible with the game or each other!
+Hemos encontrado una solución prometedora:
+	 - Instala sodium, la versión 0.6.0 o posterior.
+Dependencias no satisfechas:
+	 - ¡El mod 'Test Mod' (testmod) 1.0.0 necesita la versión 0.6.0 o posterior de sodium, que no tienes!
+	at net.fabricmc.loader.impl.FormattedException.ofLocalized(FormattedException.java:51)
+	at net.fabricmc.loader.impl.FabricLoaderImpl.load(FabricLoaderImpl.java:207)
+	at net.fabricmc.loader.impl.launch.knot.Knot.init(Knot.java:142)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:66)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+]]></log4j:Throwable>
+  </log4j:Event>
+
