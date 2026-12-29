@@ -1,14 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Three basalt columns seen from above. Original artwork, GPL-3.0-only. -->
+  <!-- A "B" cut like a basalt column, lit by lava. Original artwork, GPL-3.0-only. -->
   <defs>
-    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#353b47" /><stop offset="1" stop-color="#171a20" />
+    <linearGradient id="stone" x2="0" y2="1">
+      <stop stop-color="#2b2f38" /><stop offset="1" stop-color="#101216" />
+    </linearGradient>
+    <linearGradient id="lava" x2="0" y2="1">
+      <stop stop-color="#ffb072" /><stop offset="1" stop-color="#ff6a1a" />
     </linearGradient>
   </defs>
-  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#b)" />
-  <g stroke="#171a20" stroke-width="20" stroke-linejoin="round">
-    <path fill="#ff9a62" d="M512 206l150 87v173l-150 87-150-87V293z" />
-    <path fill="#9aa5b8" d="M362 466l150 87v173l-150 87-150-87V553z" />
-    <path fill="#c9d1de" d="M662 466l150 87v173l-150 87-150-87V553z" />
-  </g>
+  <rect x="64" y="64" width="896" height="896" rx="206" fill="url(#stone)" />
+  <path
+    transform="translate(59.52 64) scale(8.96)"
+    fill="url(#lava)" stroke="url(#lava)" stroke-width="3" stroke-linejoin="round" fill-rule="evenodd"
+    d="M27 19H59L74 29V42L66 50L74 58V71L59 81H27ZM42 33V43H55L60 39.5V36.5L55 33ZM42 57V67H55L60 63.5V60.5L55 57Z"
+  />
 </svg>
