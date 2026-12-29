@@ -350,6 +350,8 @@ export const en = {
     locked: 'Kept in this version',
     added: 'Files added: {count}',
     drop: 'Drop the files here',
+    trust: 'Do you trust these files?',
+    trust_help: 'Mods can run anything on your computer. Only add files from places you trust.',
     empty: {
       mod: 'No mods yet',
       resourcepack: 'No resource packs yet',

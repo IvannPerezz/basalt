@@ -349,6 +349,8 @@ export const es: Messages = {
     locked: 'Fijado en esta versión',
     added: 'Archivos añadidos: {count}',
     drop: 'Suelta aquí los archivos',
+    trust: '¿Te fías de estos archivos?',
+    trust_help: 'Los mods pueden ejecutar cualquier cosa en tu equipo. Añade solo archivos de sitios en los que confíes.',
     empty: {
       mod: 'Aún no hay mods',
       resourcepack: 'Aún no hay paquetes de recursos',

@@ -195,13 +195,25 @@ function bringToWorld(): void {
   asking.value = false
   void bring(dropped.value, world.value)
 }
+/** A mod can do anything on the computer, and nobody checked a file that comes from outside. */
+const trusting = ref(false)
+function receive(files: string[]): void {
+  if (!files.some((file) => /\.jar$/i.test(file))) return void bring(files)
+  dropped.value = files
+  trusting.value = true
+}
+function trust(): void {
+  trusting.value = false
+  void bring(dropped.value)
+}
+const names = computed(() => dropped.value.map((file) => file.split(/[\\/]/).at(-1)).join(', '))
 let stopDrops: (() => void) | undefined
 let gone = false
 onMounted(async () => {
   const stop = await getCurrentWebview().onDragDropEvent(({ payload }) => {
     if (payload.type === 'enter') over.value = payload.paths.length > 0
     else if (payload.type !== 'over') over.value = false
-    if (payload.type === 'drop' && payload.paths.length) void bring(payload.paths)
+    if (payload.type === 'drop' && payload.paths.length) receive(payload.paths)
   })
   if (gone) stop()
   else stopDrops = stop
@@ -310,6 +322,14 @@ onBeforeUnmount(() => {
     <div v-if="over" class="drop"><FileDown :size="34" /> {{ t('content.drop') }}</div>
 
     <UpdatesDialog v-model:open="updating" :instance />
+    <UiModal v-model:open="trusting" :title="t('content.trust')">
+      <p class="font-semibold text-strong wrap-anywhere">{{ names }}</p>
+      <p class="mt-2">{{ t('content.trust_help') }}</p>
+      <template #actions>
+        <UiButton @click="trusting = false">{{ t('state.cancel') }}</UiButton>
+        <UiButton variant="primary" @click="trust">{{ t('content.add') }}</UiButton>
+      </template>
+    </UiModal>
     <UiModal v-model:open="asking" :title="t('content.which_world')">
       <UiSelect v-model="world" :options="worlds.map((value) => ({ value, label: value }))" :label="t('content.world')" />
       <template #actions>
