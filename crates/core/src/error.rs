@@ -9,6 +9,13 @@ use serde::Serialize;
 pub enum ErrorCode {
     Io,
     InvalidInput,
+    InvalidData,
+    UnsafePath,
+    NotFound,
+    Network,
+    HashMismatch,
+    DiskFull,
+    JavaUnavailable,
     Cancelled,
     Internal,
 }
@@ -19,6 +26,25 @@ pub enum AppError {
     Io(#[from] std::io::Error),
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    /// Something downloaded or read from disk does not have the expected format.
+    #[error("invalid data: {0}")]
+    InvalidData(String),
+    #[error("unsafe path: {0}")]
+    UnsafePath(String),
+    #[error("not found: {0}")]
+    NotFound(String),
+    #[error("network error: {message}")]
+    Network { message: String, retryable: bool },
+    #[error("hash mismatch in {file}: expected {expected}, got {actual}")]
+    HashMismatch {
+        file: String,
+        expected: String,
+        actual: String,
+    },
+    #[error("not enough disk space: {needed} bytes needed, {available} available")]
+    DiskFull { needed: u64, available: u64 },
+    #[error("no usable Java: {0}")]
+    JavaUnavailable(String),
     #[error("operation cancelled")]
     Cancelled,
     #[error("internal error: {0}")]
@@ -31,6 +57,13 @@ impl AppError {
         match self {
             Self::Io(_) => ErrorCode::Io,
             Self::InvalidInput(_) => ErrorCode::InvalidInput,
+            Self::InvalidData(_) => ErrorCode::InvalidData,
+            Self::UnsafePath(_) => ErrorCode::UnsafePath,
+            Self::NotFound(_) => ErrorCode::NotFound,
+            Self::Network { .. } => ErrorCode::Network,
+            Self::HashMismatch { .. } => ErrorCode::HashMismatch,
+            Self::DiskFull { .. } => ErrorCode::DiskFull,
+            Self::JavaUnavailable(_) => ErrorCode::JavaUnavailable,
             Self::Cancelled => ErrorCode::Cancelled,
             Self::Internal(_) => ErrorCode::Internal,
         }
@@ -45,7 +78,10 @@ impl AppError {
                 e.kind(),
                 ConnectionReset | Interrupted | TimedOut | WouldBlock
             ),
-            Self::InvalidInput(_) | Self::Cancelled | Self::Internal(_) => false,
+            Self::Network { retryable, .. } => *retryable,
+            // A damaged transfer: downloading it again usually works.
+            Self::HashMismatch { .. } => true,
+            _ => false,
         }
     }
 }

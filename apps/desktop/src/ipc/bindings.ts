@@ -57,7 +57,7 @@ export type AppInfo = {
 };
 
 /**  Stable identifier the frontend uses to pick a translated message. */
-export type ErrorCode = "io" | "invalid_input" | "cancelled" | "internal";
+export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "cancelled" | "internal";
 
 /**  Error shape that crosses the IPC boundary. */
 export type IpcError = {

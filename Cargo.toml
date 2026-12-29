@@ -12,12 +12,36 @@ publish = false
 
 [workspace.dependencies]
 basalt-core = { path = "crates/core" }
+basalt-minecraft = { path = "crates/minecraft" }
+basalt-net = { path = "crates/net" }
+
+reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls-no-provider", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 
 clap = { version = "4.6", features = ["derive"] }
+dirs = "6"
+fastrand = "2"
+flate2 = "1"
+fs4 = "0.13"
+futures = "0.3"
+hex = "0.4"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha1 = "0.11"
+sha2 = "0.11"
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+tar = "0.4"
+tempfile = "3"
 thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "time"] }
+tokio-util = "0.7"
+tracing = "0.1"
+tracing-subscriber = "0.3"
 uuid = { version = "1", features = ["serde", "v4"] }
+windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
+wiremock = "0.6"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 tauri = { version = "2.13", default-features = false }
 tauri-build = { version = "2.8", default-features = false }

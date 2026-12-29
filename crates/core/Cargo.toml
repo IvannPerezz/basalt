@@ -15,13 +15,19 @@ workspace = true
 specta = ["dep:specta"]
 
 [dependencies]
+dirs = { workspace = true }
+flate2 = { workspace = true }
 serde = { workspace = true }
 specta = { workspace = true, optional = true }
+tar = { workspace = true }
 thiserror = { workspace = true }
+tracing = { workspace = true }
 uuid = { workspace = true }
+zip = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+tempfile = { workspace = true }
 
 [build-dependencies]
 serde = { workspace = true }
