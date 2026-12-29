@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, ChevronsUpDown, LogOut, Plus } from '@lucide/vue'
+import { Check, LogOut, Plus } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
 import { vPress } from '../motion'
@@ -9,7 +9,6 @@ import UiPopover from '../ui/UiPopover.vue'
 import AccountFace from './AccountFace.vue'
 
 /** Who is playing. It opens the list of accounts, or the sign-in if there are none. */
-defineProps<{ compact?: boolean }>()
 const { t } = useI18n()
 const accounts = useAccounts()
 </script>
@@ -21,23 +20,12 @@ const accounts = useAccounts()
         v-press
         type="button"
         class="account"
-        :class="{ compact }"
         v-bind="accounts.list.length ? attrs : {}"
-        :aria-label="compact ? (accounts.active?.name ?? t('account.sign_in')) : undefined"
+        :aria-label="accounts.active?.name ?? t('account.sign_in')"
+        :title="accounts.active?.name ?? t('account.sign_in')"
         @click="accounts.list.length ? toggle() : accounts.askToSignIn()"
       >
-        <AccountFace :id="accounts.active?.id" :size="compact ? 24 : 40" />
-        <template v-if="!compact">
-          <span class="min-w-0 flex-1 text-left">
-            <strong class="block truncate text-strong">
-              {{ accounts.active?.name ?? t('account.sign_in') }}
-            </strong>
-            <span class="block truncate text-soft">
-              {{ accounts.active ? t('account.microsoft') : t('account.needed') }}
-            </span>
-          </span>
-          <ChevronsUpDown v-if="accounts.list.length" :size="16" class="text-soft" />
-        </template>
+        <AccountFace :id="accounts.active?.id" :size="24" />
       </button>
     </template>
     <template #panel="{ close }">
@@ -75,22 +63,12 @@ const accounts = useAccounts()
 <style scoped>
 .account {
   display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 12px;
-  border-radius: var(--r-card);
-  padding: 12px;
-  background: var(--surface-3);
+  border-radius: 8px;
+  padding: 2px;
   transition: background-color 0.15s;
 }
 .account:hover {
-  background: var(--surface-4);
-}
-.account.compact {
-  width: auto;
-  border-radius: 8px;
-  padding: 2px;
-  background: none;
+  background: var(--plain-hover);
 }
 .row {
   display: flex;

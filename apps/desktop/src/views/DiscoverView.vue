@@ -24,7 +24,6 @@ import { describe } from '../instance/loaders'
 import { commands, type Hit } from '../ipc/bindings'
 import { remembered } from '../remembered'
 import { openInstall, openPack } from '../shell/dialogs'
-import SidePanel from '../shell/SidePanel.vue'
 import { useContent } from '../stores/content'
 import { useInstances } from '../stores/instances'
 import SkeletonBox from '../ui/SkeletonBox.vue'
@@ -184,19 +183,14 @@ function clear(): void {
           @input="filters.page = 0"
         >
       </label>
-      <SidePanel>
-        <DiscoverFilters :kind :preset="Boolean(instance)" />
-        <template #narrow>
-          <UiPopover :label="t('discover.filters')">
-            <template #default="{ toggle, attrs }">
-              <UiButton v-bind="attrs" @click="toggle">
-                <ListFilter /> {{ t('discover.filters') }}<template v-if="active"> · {{ active }}</template>
-              </UiButton>
-            </template>
-            <template #panel><DiscoverFilters :kind :preset="Boolean(instance)" /></template>
-          </UiPopover>
+      <UiPopover :label="t('discover.filters')">
+        <template #default="{ toggle, attrs }">
+          <UiButton v-bind="attrs" @click="toggle">
+            <ListFilter /> {{ t('discover.filters') }}<template v-if="active"> · {{ active }}</template>
+          </UiButton>
         </template>
-      </SidePanel>
+        <template #panel><DiscoverFilters :kind :preset="Boolean(instance)" /></template>
+      </UiPopover>
       <UiTabs
         v-if="hasCurseForge"
         :model-value="source"

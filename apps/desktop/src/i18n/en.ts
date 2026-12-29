@@ -52,11 +52,9 @@ export const en = {
   },
   account: {
     title: 'Accounts',
-    playing_as: 'Playing as',
     sign_in: 'Sign in',
     sign_out: 'Sign out {name}',
     add: 'Add account',
-    microsoft: 'Microsoft',
     needed: 'So you can play',
     none: 'No accounts',
     use: 'Use',

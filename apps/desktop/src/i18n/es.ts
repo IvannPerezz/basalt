@@ -51,11 +51,9 @@ export const es: Messages = {
   },
   account: {
     title: 'Cuentas',
-    playing_as: 'Jugando como',
     sign_in: 'Iniciar sesión',
     sign_out: 'Cerrar la sesión de {name}',
     add: 'Añadir cuenta',
-    microsoft: 'Microsoft',
     needed: 'Para poder jugar',
     none: 'No hay cuentas',
     use: 'Usar',

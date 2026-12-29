@@ -165,7 +165,7 @@ onBeforeUnmount(() => setDownloadTarget(undefined))
         </template>
       </UiPopover>
 
-      <AccountButton class="lg:hidden" compact />
+      <AccountButton />
     </template>
   </TitleBar>
 </template>

@@ -21,7 +21,6 @@ import {
   type ProjectRef,
 } from '../ipc/bindings'
 import { openInstall, openPack } from '../shell/dialogs'
-import SidePanel from '../shell/SidePanel.vue'
 import { pageTitle } from '../shell/title'
 import { useContent } from '../stores/content'
 import { useInstances } from '../stores/instances'
@@ -194,38 +193,27 @@ function install(version?: ContentVersion): void {
         </div>
       </header>
 
-      <SidePanel>
-        <dl class="grid gap-3.5 px-1">
-          <div v-if="project.authors.length">
-            <dt class="text-xs font-bold text-soft">{{ t('project.authors') }}</dt>
-            <dd class="text-strong">{{ project.authors.slice(0, 6).join(', ') }}</dd>
-          </div>
-          <div v-if="project.license.name">
-            <dt class="text-xs font-bold text-soft">{{ t('project.license') }}</dt>
-            <dd class="text-strong">{{ project.license.name }}</dd>
-          </div>
-          <div v-if="project.categories.length">
-            <dt class="text-xs font-bold text-soft">{{ t('category.categories') }}</dt>
-            <dd class="text-strong">{{ project.categories.map(nameOf).join(', ') }}</dd>
-          </div>
-        </dl>
-        <ul class="mt-4 grid justify-items-start">
-          <li v-for="link in project.links" :key="link.url">
-            <UiButton variant="quiet" :title="link.url" @click="visit(link.url)">
-              <component :is="icons[link.kind]" /> {{ t(`project.link.${link.kind}`) }}
-            </UiButton>
-          </li>
-        </ul>
-        <template #narrow>
-          <ul class="flex flex-wrap gap-2">
-            <li v-for="link in project.links" :key="link.url">
-              <UiButton :title="link.url" @click="visit(link.url)">
-                <component :is="icons[link.kind]" /> {{ t(`project.link.${link.kind}`) }}
-              </UiButton>
-            </li>
-          </ul>
-        </template>
-      </SidePanel>
+      <dl class="flex flex-wrap gap-x-8 gap-y-3">
+        <div v-if="project.authors.length">
+          <dt class="text-xs font-bold text-soft">{{ t('project.authors') }}</dt>
+          <dd class="text-strong">{{ project.authors.slice(0, 6).join(', ') }}</dd>
+        </div>
+        <div v-if="project.license.name">
+          <dt class="text-xs font-bold text-soft">{{ t('project.license') }}</dt>
+          <dd class="text-strong">{{ project.license.name }}</dd>
+        </div>
+        <div v-if="project.categories.length">
+          <dt class="text-xs font-bold text-soft">{{ t('category.categories') }}</dt>
+          <dd class="text-strong">{{ project.categories.map(nameOf).join(', ') }}</dd>
+        </div>
+      </dl>
+      <ul v-if="project.links.length" class="flex flex-wrap gap-2">
+        <li v-for="link in project.links" :key="link.url">
+          <UiButton :title="link.url" @click="visit(link.url)">
+            <component :is="icons[link.kind]" /> {{ t(`project.link.${link.kind}`) }}
+          </UiButton>
+        </li>
+      </ul>
 
       <UiTabs v-model="tab" :options="tabs" :label="project.title" class="justify-self-start" />
       <TabPanel :index="names.indexOf(tab)">

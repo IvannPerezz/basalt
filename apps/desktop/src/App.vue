@@ -12,7 +12,6 @@ import GameDialog from './instance/GameDialog.vue'
 import GroupDialog from './instance/GroupDialog.vue'
 import OptionsDialog from './instance/OptionsDialog.vue'
 import RemoveDialog from './instance/RemoveDialog.vue'
-import AccountPanel from './shell/AccountPanel.vue'
 import { listenToOpenings } from './shell/openings'
 import AppBar from './shell/AppBar.vue'
 import PageView from './shell/PageView.vue'
@@ -35,10 +34,9 @@ onMounted(() => {
   <RouterView v-if="$route.meta.bare" />
   <template v-else>
     <AppBar />
-    <div class="grid h-screen grid-cols-[64px_1fr] lg:grid-cols-[64px_1fr_264px]">
+    <div class="grid h-screen grid-cols-[64px_minmax(0,1fr)]">
       <SideBar />
       <PageView />
-      <AccountPanel class="hidden lg:block" />
     </div>
     <CreateDialog />
     <OptionsDialog />
