@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use basalt_content::Channel;
 use basalt_core::error::AppError;
 use basalt_minecraft::process::split_command;
 use serde::{Deserialize, Serialize};
@@ -66,6 +67,8 @@ pub struct Settings {
     /// Simultaneous downloads.
     pub concurrency: u32,
     pub on_play: OnPlay,
+    /// Least finished versions of mods that are chosen without asking.
+    pub channel: Channel,
 }
 
 impl Default for Settings {
@@ -75,6 +78,7 @@ impl Default for Settings {
             java: BTreeMap::new(),
             concurrency: 16,
             on_play: OnPlay::default(),
+            channel: Channel::default(),
         }
     }
 }

@@ -7,16 +7,18 @@ use std::{
 
 use basalt_core::error::AppError;
 use basalt_loaders::Loader;
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
 use crate::{
     Crash,
+    content::{Change, Entry, Game},
     instance::{Instance, LoaderVersionId},
     settings::Settings,
 };
 
 /// Each entry upgrades the database by one version. Never change one that was released.
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
     CREATE TABLE instances (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -39,7 +41,23 @@ const MIGRATIONS: &[&str] = &["
         id INTEGER PRIMARY KEY CHECK (id = 0),
         value TEXT NOT NULL
     ) STRICT;
-"];
+",
+    "
+    CREATE TABLE content (
+        instance TEXT NOT NULL REFERENCES instances (id) ON DELETE CASCADE,
+        path TEXT NOT NULL,
+        value TEXT NOT NULL,
+        PRIMARY KEY (instance, path)
+    ) STRICT;
+    -- 'done' only when every file and row is in its place.
+    CREATE TABLE changes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        instance TEXT NOT NULL REFERENCES instances (id) ON DELETE CASCADE,
+        value TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+",
+];
 
 const COLUMNS: &str = "id, name, icon, category, game, loader, loader_version, options, installed,
     created_at, last_played, played_seconds, crash";
@@ -70,6 +88,8 @@ impl Store {
         let mut db = Connection::open(path).map_err(database)?;
         db.pragma_update(None, "journal_mode", "wal")
             .map_err(database)?;
+        db.pragma_update(None, "foreign_keys", true)
+            .map_err(database)?;
         let version: u32 = db
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .map_err(database)?;
@@ -90,7 +110,7 @@ impl Store {
     }
 
     fn db(&self) -> MutexGuard<'_, Connection> {
-        // Every write is a single statement, so a panic elsewhere leaves nothing half done.
+        // Every write is a statement or a transaction, so a panic leaves nothing half done.
         self.db.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -220,10 +240,174 @@ impl Store {
         )
     }
 
+    /// Content of an instance the last time it was read.
+    pub fn content(&self, id: &str) -> Result<Vec<Entry>, AppError> {
+        let db = self.db();
+        let mut query = db
+            .prepare("SELECT value FROM content WHERE instance = ?1 ORDER BY path")
+            .map_err(database)?;
+        let rows = query
+            .query_map([id], |row| row.get::<_, String>(0))
+            .map_err(database)?;
+        let rows: Vec<String> = rows.collect::<Result<_, _>>().map_err(database)?;
+        // One that cannot be read is found again on the disk.
+        Ok(rows
+            .iter()
+            .filter_map(|text| serde_json::from_str(text).ok())
+            .collect())
+    }
+
+    /// Forgets some files of an instance and saves others.
+    pub fn save_content(
+        &self,
+        id: &str,
+        gone: &[String],
+        entries: &[Entry],
+    ) -> Result<(), AppError> {
+        let mut db = self.db();
+        let all = db.transaction().map_err(database)?;
+        replace_content(&all, id, gone, entries)?;
+        all.commit().map_err(database)
+    }
+
+    pub fn begin_change(&self, id: &str, change: &Change) -> Result<i64, AppError> {
+        let db = self.db();
+        db.execute(
+            "INSERT INTO changes (instance, value) VALUES (?1, ?2)",
+            params![id, json(change)?],
+        )
+        .map_err(database)?;
+        Ok(db.last_insert_rowid())
+    }
+
+    /// The files are in their place: saves what is there now.
+    pub fn end_change(&self, id: &str, number: i64, change: &Change) -> Result<(), AppError> {
+        let mut db = self.db();
+        let all = db.transaction().map_err(database)?;
+        replace_content(&all, id, &paths(&change.before), &change.after)?;
+        if let Some((_, new)) = &change.games {
+            set_game(&all, id, new)?;
+        }
+        all.execute("UPDATE changes SET done = 1 WHERE id = ?1", [number])
+            .map_err(database)?;
+        all.commit().map_err(database)
+    }
+
+    /// From now on, and until [`Self::drop_change`], opening the launcher takes the change back.
+    pub fn reopen_change(&self, number: i64) -> Result<(), AppError> {
+        self.write("UPDATE changes SET done = 0 WHERE id = ?1", [number])
+    }
+
+    /// The files are as they were before the change.
+    pub fn drop_change(&self, id: &str, number: i64, change: &Change) -> Result<(), AppError> {
+        let mut db = self.db();
+        let all = db.transaction().map_err(database)?;
+        replace_content(&all, id, &paths(&change.after), &change.before)?;
+        if let Some((old, _)) = &change.games {
+            set_game(&all, id, old)?;
+        }
+        all.execute("DELETE FROM changes WHERE id = ?1", [number])
+            .map_err(database)?;
+        all.commit().map_err(database)
+    }
+
+    /// Changes of an instance, newest first.
+    pub fn changes(&self, id: &str) -> Result<Vec<(i64, Change)>, AppError> {
+        self.read_changes("WHERE instance = ?1 AND done = 1 ORDER BY id DESC", &[id])
+            .map(|all| all.into_iter().map(|(_, n, change)| (n, change)).collect())
+    }
+
+    /// Changes that something interrupted, with their instance.
+    pub fn unfinished(&self) -> Result<Vec<(String, i64, Change)>, AppError> {
+        self.read_changes("WHERE done = 0 ORDER BY id DESC", &[])
+    }
+
+    /// Whether a change that can be taken back keeps files there.
+    pub fn uses_folder(&self, id: &str, folder: &str) -> Result<bool, AppError> {
+        let all = self.read_changes("WHERE instance = ?1", &[id])?;
+        Ok(all.iter().any(|(_, _, change)| change.folder == folder))
+    }
+
+    fn read_changes(
+        &self,
+        which: &str,
+        values: &[&str],
+    ) -> Result<Vec<(String, i64, Change)>, AppError> {
+        let db = self.db();
+        let mut query = db
+            .prepare(&format!("SELECT instance, id, value FROM changes {which}"))
+            .map_err(database)?;
+        let rows = query
+            .query_map(rusqlite::params_from_iter(values), |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?))
+            })
+            .map_err(database)?;
+        rows.map(|row| {
+            let (instance, number, text) = row.map_err(database)?;
+            let change = serde_json::from_str(&text)
+                .map_err(|e| AppError::InvalidData(format!("change {number}: {e}")))?;
+            Ok((instance, number, change))
+        })
+        .collect()
+    }
+
+    /// Taking it back failed, and nothing moved.
+    pub fn finish_again(&self, number: i64) -> Result<(), AppError> {
+        self.write("UPDATE changes SET done = 1 WHERE id = ?1", [number])
+    }
+
+    /// Forgets a change that can no longer be undone.
+    pub fn forget_change(&self, number: i64) -> Result<(), AppError> {
+        self.write("DELETE FROM changes WHERE id = ?1", [number])
+    }
+
     fn write(&self, statement: &str, values: impl rusqlite::Params) -> Result<(), AppError> {
         self.db().execute(statement, values).map_err(database)?;
         Ok(())
     }
+}
+
+fn paths(entries: &[Entry]) -> Vec<String> {
+    entries.iter().map(|entry| entry.path.clone()).collect()
+}
+
+fn replace_content(
+    db: &Transaction<'_>,
+    id: &str,
+    gone: &[String],
+    entries: &[Entry],
+) -> Result<(), AppError> {
+    for path in gone {
+        db.execute(
+            "DELETE FROM content WHERE instance = ?1 AND path = ?2",
+            [id, path],
+        )
+        .map_err(database)?;
+    }
+    for entry in entries {
+        db.execute(
+            "INSERT OR REPLACE INTO content (instance, path, value) VALUES (?1, ?2, ?3)",
+            params![id, entry.path, json(entry)?],
+        )
+        .map_err(database)?;
+    }
+    Ok(())
+}
+
+/// The files of the game must be downloaded for the new version.
+fn set_game(db: &Transaction<'_>, id: &str, game: &Game) -> Result<(), AppError> {
+    db.execute(
+        "UPDATE instances SET game = ?2, loader = ?3, loader_version = ?4, installed = 0
+         WHERE id = ?1",
+        params![
+            id,
+            game.version,
+            game.loader.as_ref().map(|l| l.kind.id()),
+            game.loader.as_ref().map(|l| &l.version),
+        ],
+    )
+    .map_err(database)?;
+    Ok(())
 }
 
 fn instance(row: &Row<'_>) -> rusqlite::Result<Instance> {

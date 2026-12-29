@@ -86,7 +86,8 @@ impl Launcher {
             let java = dirs.java();
             let shared = [dirs.versions(), dirs.libraries(), dirs.assets()];
             Ok(StorageUse {
-                instances: size_of(&dirs.root().join("instances")),
+                instances: size_of(&dirs.root().join("instances"))
+                    + size_of(&dirs.root().join("previous")),
                 game_files: shared.iter().map(|dir| size_of(dir)).sum(),
                 cache: size_of(&dirs.cache()),
                 java: runtimes(&java)

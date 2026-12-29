@@ -31,7 +31,7 @@ use crate::{
 /// Time for the last command of the user, so a stuck one does not block the instance forever.
 const AFTER_HOOK: Duration = Duration::from_secs(300);
 
-struct Sink<'a>(&'a dyn Events);
+pub(crate) struct Sink<'a>(pub &'a dyn Events);
 
 impl EventSink for Sink<'_> {
     fn emit(&self, event: TaskEvent) {

@@ -32,6 +32,8 @@ pub enum ErrorCode {
     NoGameProfile,
     SecretStorage,
     Busy,
+    Conflict,
+    NoWorld,
     AlreadyRunning,
     NoAccount,
     HookFailed,
@@ -106,6 +108,12 @@ pub enum AppError {
     /// The instance is being installed or played.
     #[error("{0} is in use")]
     Busy(String),
+    /// A file or a mod is already there.
+    #[error("it is already there: {0}")]
+    Conflict(String),
+    /// Data packs belong to a world.
+    #[error("no world was chosen")]
+    NoWorld,
     #[error("another launcher is using the same data folder")]
     AlreadyRunning,
     #[error("no account; sign in first")]
@@ -150,6 +158,8 @@ impl AppError {
                 AuthError::SecretStorage(_) => ErrorCode::SecretStorage,
             },
             Self::Busy(_) => ErrorCode::Busy,
+            Self::Conflict(_) => ErrorCode::Conflict,
+            Self::NoWorld => ErrorCode::NoWorld,
             Self::AlreadyRunning => ErrorCode::AlreadyRunning,
             Self::NoAccount => ErrorCode::NoAccount,
             Self::Hook(_) => ErrorCode::HookFailed,

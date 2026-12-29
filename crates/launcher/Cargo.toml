@@ -15,6 +15,7 @@ workspace = true
 specta = [
     "dep:specta",
     "basalt-auth/specta",
+    "basalt-content/specta",
     "basalt-core/specta",
     "basalt-loaders/specta",
     "basalt-minecraft/specta",
@@ -22,6 +23,7 @@ specta = [
 
 [dependencies]
 basalt-auth = { workspace = true }
+basalt-content = { workspace = true }
 basalt-core = { workspace = true }
 basalt-loaders = { workspace = true }
 basalt-minecraft = { workspace = true }
@@ -39,6 +41,9 @@ tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
+zip = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+wiremock = { workspace = true }
+sha2 = { workspace = true }

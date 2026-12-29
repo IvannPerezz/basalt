@@ -79,7 +79,8 @@ impl ProjectKind {
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(rename_all = "lowercase")]
+// The generated types already have another `Channel`.
+#[serde(rename = "VersionChannel", rename_all = "lowercase")]
 pub enum Channel {
     #[default]
     Release,
@@ -162,6 +163,7 @@ pub struct Category {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename = "ContentProject")]
 pub struct Project {
     pub source: Source,
     pub id: String,
@@ -239,6 +241,7 @@ impl VersionFilter {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename = "ContentVersion")]
 pub struct Version {
     pub id: String,
     pub project: String,
@@ -269,6 +272,7 @@ impl Version {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename = "ContentFile")]
 pub struct File {
     pub name: String,
     pub url: String,
@@ -291,6 +295,7 @@ pub enum DependencyKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename = "ContentDependency")]
 pub struct Dependency {
     pub kind: DependencyKind,
     pub project: Option<String>,

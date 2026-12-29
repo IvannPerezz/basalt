@@ -1,6 +1,7 @@
 //! The launcher as a whole: instances, settings, accounts and running games. The desktop app and
 //! the command line only call this crate and show what it reports.
 
+mod content;
 mod instance;
 mod logs;
 mod run;
@@ -19,6 +20,7 @@ use std::{
 };
 
 use basalt_auth::{AccountManager, AuthClient, KeyStore};
+use basalt_content::Modrinth;
 use basalt_core::{
     error::{AppError, IpcError},
     paths::DataDirs,
@@ -35,6 +37,10 @@ use basalt_net::{Client, NetConfig};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
+pub use content::{
+    ChangeKind, Chosen, ContentChange, ContentItem, ContentList, ContentRequest, GameChange,
+    InstallPlan, OptionalItem, PlanItem, PlanProblem, ProjectRef, Stopped, Update,
+};
 pub use instance::{Activity, InstanceEdit, InstanceView, LoaderVersionId, NewInstance};
 pub use logs::{Console, LogFile, LogKind};
 pub use settings::{GameOptions, Hooks, OnPlay, Resolution, Settings, Variable};
@@ -121,6 +127,11 @@ pub struct Launcher {
     /// The last list of loader versions that was asked for. A new one replaces it.
     listing: Mutex<CancellationToken>,
     redactor: Redactor,
+    modrinth: Modrinth,
+    /// The last search. A new one replaces it.
+    searching: Mutex<CancellationToken>,
+    /// Taken while files of the content are read or moved.
+    moving: tokio::sync::Mutex<()>,
     /// Held while the launcher is open.
     _lock: File,
 }
@@ -161,13 +172,27 @@ impl Launcher {
         keys: Box<dyn KeyStore>,
         events: Box<dyn Events>,
     ) -> Result<Arc<Self>, AppError> {
+        Self::open_with(dirs, keys, events, NetConfig::default(), Modrinth::new)
+    }
+
+    fn open_with(
+        dirs: DataDirs,
+        keys: Box<dyn KeyStore>,
+        events: Box<dyn Events>,
+        config: NetConfig,
+        modrinth: impl FnOnce(Client) -> Modrinth,
+    ) -> Result<Arc<Self>, AppError> {
         let guard = claim(&dirs)?;
         let store = Store::open(&dirs.root().join("launcher.db"))?;
         let net = Client::new(NetConfig {
             concurrency: store.settings()?.concurrency as usize,
-            ..NetConfig::default()
+            ..config
         })?;
+        content::recover(&store, &dirs)?;
         Ok(Arc::new(Self {
+            modrinth: modrinth(net.clone()),
+            searching: Mutex::default(),
+            moving: tokio::sync::Mutex::default(),
             accounts: AccountManager::open(AuthClient::new(net.clone()), dirs.clone(), keys)?,
             net,
             store,
@@ -237,18 +262,23 @@ impl Launcher {
             .count()
     }
 
+    /// Both become part of file names later.
+    fn check_versions(&self, game: &str, loader: Option<&LoaderVersionId>) -> Result<(), AppError> {
+        for part in [Some(game), loader.map(|l| l.version.as_str())] {
+            if part.is_some_and(|p| self.dirs.run(p).is_err()) {
+                return Err(AppError::InvalidInput(format!("version {part:?}")));
+            }
+        }
+        Ok(())
+    }
+
     /// Creates an instance without downloading anything yet.
     ///
     /// # Errors
     /// Invalid values, or I/O and database errors.
     pub fn create(&self, new: NewInstance) -> Result<InstanceView, AppError> {
         let name = clean_name(&new.name)?;
-        for part in [Some(&new.game), new.loader.as_ref().map(|l| &l.version)] {
-            // Both become part of file names later.
-            if part.is_some_and(|p| self.dirs.run(p).is_err()) {
-                return Err(AppError::InvalidInput(format!("version {part:?}")));
-            }
-        }
+        self.check_versions(&new.game, new.loader.as_ref())?;
         let id = new_id(&name, &self.dirs)?;
         std::fs::create_dir_all(self.dirs.instance(&id)?)?;
         self.store.add(&Instance {
@@ -300,6 +330,9 @@ impl Launcher {
             let _ = blocking(move || Ok(std::fs::remove_dir_all(target)?)).await;
             return Err(error);
         }
+        // Where each file came from. The copies are compared before trusting it.
+        self.store
+            .save_content(&instance.id, &[], &self.store.content(id)?)?;
         self.announce(&instance.id)
     }
 
@@ -311,7 +344,12 @@ impl Launcher {
         self.store.get(id)?;
         self.reserve(id, None)?;
         let _reserved = Reserved(self, id.into());
-        for folder in [self.dirs.instance(id)?, self.dirs.run(id)?] {
+        let folders = [
+            self.dirs.instance(id)?,
+            self.dirs.run(id)?,
+            self.dirs.previous(id)?,
+        ];
+        for folder in folders {
             blocking(move || match std::fs::remove_dir_all(folder) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
                 _ => Ok(()),

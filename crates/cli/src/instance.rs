@@ -4,7 +4,10 @@ use std::io::{IsTerminal, Write, stderr};
 
 use basalt_auth::SystemKeyStore;
 use basalt_core::{error::AppError, paths::DataDirs, task::TaskState};
-use basalt_launcher::{Activity, Event, Events, Launcher, LoaderVersionId, NewInstance};
+use basalt_launcher::{
+    Activity, Chosen, ContentList, ContentRequest, Event, Events, Launcher, LoaderVersionId,
+    NewInstance,
+};
 use basalt_loaders::{Loader, preselected};
 use clap::Subcommand;
 use tokio::sync::mpsc;
@@ -36,6 +39,28 @@ pub enum Command {
     Play {
         id: String,
     },
+    /// Mods, packs and shaders of an instance.
+    Content {
+        id: String,
+    },
+    /// Install projects of Modrinth with everything they need.
+    Add {
+        id: String,
+        /// Short names or identifiers. `name@version` chooses a version by its identifier.
+        #[arg(required = true)]
+        projects: Vec<String>,
+        /// World for the data packs.
+        #[arg(long)]
+        world: Option<String>,
+    },
+    /// Update the content of an instance.
+    Update {
+        id: String,
+    },
+    /// Take back the last change of the content.
+    Undo {
+        id: String,
+    },
     /// Delete an instance with its worlds.
     Delete {
         id: String,
@@ -48,6 +73,53 @@ impl Events for Channel {
     fn emit(&self, event: Event) {
         let _ = self.0.send(event);
     }
+}
+
+fn print(list: &ContentList) {
+    for one in &list.items {
+        let state = if one.enabled { "" } else { " (disabled)" };
+        let version = one.version.as_deref().unwrap_or("?");
+        println!("{:<40} {} {version}{state}", one.path, one.title);
+    }
+}
+
+async fn install(
+    launcher: &Launcher,
+    id: &str,
+    requests: Vec<ContentRequest>,
+    world: Option<String>,
+) -> Result<(), AppError> {
+    let plan = launcher
+        .plan_content(id, requests, world.as_deref())
+        .await?;
+    for one in &plan.items {
+        let why = one
+            .needed_by
+            .as_ref()
+            .map(|by| format!(" (needed by {by})"));
+        println!(
+            "+ {} {}{}",
+            one.project.title,
+            one.number,
+            why.unwrap_or_default()
+        );
+    }
+    for one in &plan.optional {
+        println!("? {} goes well with {}", one.project.title, one.wanted_by);
+    }
+    for problem in &plan.problems {
+        println!("! {problem:?}");
+    }
+    let chosen = plan.items.into_iter().map(|one| Chosen {
+        kind: one.kind,
+        version: one.version,
+        needed: one.needed_by.is_some(),
+    });
+    let list = launcher
+        .install_content(id, chosen.collect(), world)
+        .await?;
+    print(&list);
+    Ok(())
 }
 
 pub async fn run(
@@ -102,6 +174,56 @@ pub async fn run(
                 loader,
             };
             println!("{}", launcher.create(new)?.id);
+            return Ok(());
+        }
+        Command::Content { id } => {
+            print(&launcher.identify_content(&id).await?);
+            return Ok(());
+        }
+        Command::Add {
+            id,
+            projects,
+            world,
+        } => {
+            let mut requests = Vec::new();
+            for text in projects {
+                let (name, version) = match text.split_once('@') {
+                    Some((name, version)) => (name, Some(version.to_owned())),
+                    None => (text.as_str(), None),
+                };
+                let project = launcher.project(name).await?;
+                let kind = project.kinds.first().copied();
+                requests.push(ContentRequest {
+                    kind: kind.ok_or_else(|| AppError::NotFound(format!("files of {name}")))?,
+                    project: project.id,
+                    version,
+                });
+            }
+            return install(&launcher, &id, requests, world).await;
+        }
+        Command::Update { id } => {
+            let updates = launcher.check_updates(&id).await?;
+            let mut requests = Vec::new();
+            for one in updates {
+                println!("{}: {} -> {}", one.project.title, one.from, one.number);
+                if let Some(by) = one.held_by {
+                    println!("  left as it is: {by} needs another version");
+                } else if one.world.is_none() {
+                    requests.push(ContentRequest {
+                        project: one.project.id,
+                        kind: one.kind,
+                        version: Some(one.version),
+                    });
+                }
+            }
+            if requests.is_empty() {
+                println!("nothing to update");
+                return Ok(());
+            }
+            return install(&launcher, &id, requests, None).await;
+        }
+        Command::Undo { id } => {
+            print(&launcher.undo_content(&id).await?);
             return Ok(());
         }
         Command::Delete { id } => return launcher.delete(&id).await,

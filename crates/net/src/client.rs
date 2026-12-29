@@ -148,6 +148,14 @@ impl Client {
         let retry_after = response
             .headers()
             .get(RETRY_AFTER)
+            .or_else(|| {
+                // Modrinth has its own name for it.
+                let limited = status == StatusCode::TOO_MANY_REQUESTS;
+                response
+                    .headers()
+                    .get("x-ratelimit-reset")
+                    .filter(|_| limited)
+            })
             .and_then(|v| v.to_str().ok()?.trim().parse().ok())
             .map(Duration::from_secs);
         let place = place(response.url());

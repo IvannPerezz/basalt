@@ -11,7 +11,7 @@ use basalt_minecraft::{crash::CrashCause, launch::LaunchCommand};
 
 use crate::{Activity, Event, Events, InstanceView, Launcher, NewInstance, Reserved, run::Game};
 
-struct NoKeys;
+pub(crate) struct NoKeys;
 
 impl KeyStore for NoKeys {
     fn load(&self) -> Result<Option<[u8; 32]>, AppError> {
@@ -23,7 +23,7 @@ impl KeyStore for NoKeys {
 }
 
 #[derive(Clone, Default)]
-struct Seen(Arc<Mutex<Vec<Event>>>);
+pub(crate) struct Seen(Arc<Mutex<Vec<Event>>>);
 
 impl Events for Seen {
     fn emit(&self, event: Event) {

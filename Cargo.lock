@@ -433,6 +433,7 @@ name = "basalt-desktop"
 version = "0.0.0"
 dependencies = [
  "basalt-auth",
+ "basalt-content",
  "basalt-core",
  "basalt-launcher",
  "basalt-loaders",
@@ -459,6 +460,7 @@ name = "basalt-launcher"
 version = "0.0.0"
 dependencies = [
  "basalt-auth",
+ "basalt-content",
  "basalt-core",
  "basalt-loaders",
  "basalt-minecraft",
@@ -470,6 +472,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "specta",
  "sysinfo",
  "tempfile",
@@ -477,6 +480,8 @@ dependencies = [
  "tokio-util",
  "tracing",
  "uuid",
+ "wiremock",
+ "zip",
 ]
 
 [[package]]

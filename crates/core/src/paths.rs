@@ -125,6 +125,14 @@ impl DataDirs {
         single_component(&self.root.join("instances"), id)
     }
 
+    /// Files that a change of the content of an instance took away, to be able to undo it.
+    ///
+    /// # Errors
+    /// Fails if `id` is not a safe folder name.
+    pub fn previous(&self, id: &str) -> Result<PathBuf, AppError> {
+        single_component(&self.root.join("previous"), id)
+    }
+
     /// Files generated for running an instance (natives, argument file), outside its game folder.
     ///
     /// # Errors
