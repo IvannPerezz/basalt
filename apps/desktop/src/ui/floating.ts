@@ -1,6 +1,6 @@
 import { nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 
-import { motionFeel, usePresence } from '../motion'
+import { motionFeel, motionOf, usePresence } from '../motion'
 
 const MARGIN = 8
 
@@ -63,9 +63,21 @@ export function useFloating() {
     await nextTick()
   }
 
-  /** After its content changed, so it does not leave the window. */
-  function replace(): void {
-    if (panel.value) place(panel.value)
+  /** Changes the content. The panel grows or shrinks to the new one, still next to its button. */
+  async function change(update: () => void): Promise<void> {
+    const element = panel.value
+    if (!element) return
+    const motion = motionOf(element)
+    const before = element.getBoundingClientRect()
+    motion.set({ width: before.width, height: before.height })
+    update()
+    await nextTick()
+    place(element)
+    const [width, height] = [element.offsetWidth, element.offsetHeight]
+    motion.set({ x: before.left - element.offsetLeft, y: before.top - element.offsetTop })
+    // While it grows, what does not fit yet must not bring a scrollbar.
+    element.style.overflow = 'hidden'
+    void motion.to({ x: 0, y: 0, width, height }, 'pop').then(() => (element.style.overflow = ''))
   }
 
   function close(focus = true): void {
@@ -96,5 +108,5 @@ export function useFloating() {
   })
   onBeforeUnmount(() => listen(false))
 
-  return { id, open, anchor, panel, host, mounted, toggle, openAt, replace, close }
+  return { id, open, anchor, panel, host, mounted, toggle, openAt, change, close }
 }

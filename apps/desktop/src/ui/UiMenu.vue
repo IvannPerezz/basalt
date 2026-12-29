@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Check, ChevronLeft, ChevronRight } from '@lucide/vue'
-import { computed, nextTick, ref, watch, type Component } from 'vue'
+import { computed, ref, useTemplateRef, watch, type Component } from 'vue'
 
+import { motionOf } from '../motion'
 import { useFloating } from './floating'
 
 export interface MenuItem {
@@ -28,11 +29,12 @@ defineSlots<{
   }) => unknown
 }>()
 
-const { id, open, panel, host, mounted, toggle, openAt, replace, close } = useFloating()
+const { id, open, panel, host, mounted, toggle, openAt, change, close } = useFloating()
 defineExpose({ openAt })
 
 /** The submenu that is open, by its label because the items can change meanwhile. */
 const inside = ref<string>()
+const page = useTemplateRef('page')
 const parent = computed(() => items.find((item) => item.items && item.label === inside.value))
 const shown = computed(() => parent.value?.items ?? items)
 watch(open, (isOpen) => {
@@ -41,12 +43,17 @@ watch(open, (isOpen) => {
 
 async function enter(label?: string): Promise<void> {
   const from = inside.value
-  inside.value = label
-  await nextTick()
-  replace()
+  await change(() => (inside.value = label))
+  if (page.value) {
+    // It enters from the side it is on, like the tabs.
+    const motion = motionOf(page.value)
+    motion.set({ x: label ? 28 : -28, opacity: 0 })
+    void motion.to({ x: 0 }, 'bouncy')
+    void motion.to({ opacity: 1 }, 'ui')
+  }
   // Coming back, the focus returns to where it was.
   const target = buttons().find((button) => button.dataset.label === from)
-  ;(target ?? buttons()[0])?.focus()
+  ;(target ?? buttons()[0])?.focus({ preventScroll: true })
 }
 
 function choose(item: MenuItem): void {
@@ -101,35 +108,37 @@ function keys(event: KeyboardEvent): void {
         :inert="!open"
         @keydown="keys"
       >
-        <button
-          v-if="parent"
-          type="button"
-          role="menuitem"
-          class="back"
-          @click="enter()"
-          @pointermove="($event.currentTarget as HTMLElement).focus({ preventScroll: true })"
-        >
-          <ChevronLeft :size="16" /> {{ parent.label }}
-        </button>
-        <template v-for="item in shown" :key="item.label">
-          <hr v-if="item.separated">
+        <div ref="page">
           <button
+            v-if="parent"
             type="button"
-            :role="item.checked === undefined ? 'menuitem' : 'menuitemradio'"
-            :aria-checked="item.checked"
-            :aria-haspopup="item.items ? 'menu' : undefined"
-            :data-label="item.label"
-            :class="{ danger: item.danger }"
-            :disabled="item.disabled"
-            @click="choose(item)"
+            role="menuitem"
+            class="back"
+            @click="enter()"
             @pointermove="($event.currentTarget as HTMLElement).focus({ preventScroll: true })"
           >
-            <component :is="item.icon" v-if="item.icon" :size="16" />
-            <span class="truncate">{{ item.label }}</span>
-            <Check v-if="item.checked" :size="16" class="end" />
-            <ChevronRight v-if="item.items" :size="16" class="end" />
+            <ChevronLeft :size="16" /> {{ parent.label }}
           </button>
-        </template>
+          <template v-for="item in shown" :key="item.label">
+            <hr v-if="item.separated">
+            <button
+              type="button"
+              :role="item.checked === undefined ? 'menuitem' : 'menuitemradio'"
+              :aria-checked="item.checked"
+              :aria-haspopup="item.items ? 'menu' : undefined"
+              :data-label="item.label"
+              :class="{ danger: item.danger }"
+              :disabled="item.disabled"
+              @click="choose(item)"
+              @pointermove="($event.currentTarget as HTMLElement).focus({ preventScroll: true })"
+            >
+              <component :is="item.icon" v-if="item.icon" :size="16" />
+              <span class="truncate">{{ item.label }}</span>
+              <Check v-if="item.checked" :size="16" class="end" />
+              <ChevronRight v-if="item.items" :size="16" class="end" />
+            </button>
+          </template>
+        </div>
       </div>
     </Teleport>
   </span>
@@ -142,7 +151,7 @@ function keys(event: KeyboardEvent): void {
   min-width: 200px;
   max-width: 280px;
   max-height: calc(100vh - 16px);
-  overflow-y: auto;
+  overflow: hidden auto;
   border-radius: var(--r-menu);
   padding: 5px;
   outline: none;

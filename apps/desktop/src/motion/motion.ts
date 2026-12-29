@@ -3,7 +3,18 @@ import { springs, type SpringName } from './tokens'
 
 export type MotionLevel = 'full' | 'reduced' | 'none'
 
-const REST = { x: 0, y: 0, scale: 1, scaleX: 1, opacity: 1, clipLeft: 0, clipRight: 0 }
+const REST = {
+  x: 0,
+  y: 0,
+  scale: 1,
+  scaleX: 1,
+  opacity: 1,
+  clipLeft: 0,
+  clipRight: 0,
+  /** Only for small panels: they move the layout. At rest the size is the natural one. */
+  width: 0,
+  height: 0,
+}
 export type Channel = keyof typeof REST
 export type Values = Partial<Record<Channel, number>>
 
@@ -16,6 +27,8 @@ const PRECISION: Record<Channel, number> = {
   opacity: 0.004,
   clipLeft: 0.1,
   clipRight: 0.1,
+  width: 0.1,
+  height: 0.1,
 }
 
 let level: MotionLevel = 'full'
@@ -169,6 +182,9 @@ export class Motion {
     if (has('opacity')) {
       const opacity = Math.min(Math.max(this.get('opacity'), 0), 1)
       style.opacity = opacity === 1 ? '' : String(opacity)
+    }
+    for (const size of ['width', 'height'] as const) {
+      if (has(size)) style[size] = this.tracks.get(size)?.moving ? `${this.get(size)}px` : ''
     }
     if (has('clipLeft') || has('clipRight')) {
       const inset = 'var(--clip-inset, 0px)'
