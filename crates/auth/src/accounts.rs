@@ -1,0 +1,243 @@
+//! The accounts of this computer.
+
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, PoisonError},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use basalt_core::{error::AppError, paths::DataDirs, secret::Secret};
+use serde::Serialize;
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+use crate::{
+    AuthClient, KeyStore, MicrosoftTokens, Skin,
+    chain::Profile,
+    skin,
+    store::{Store, Tokens},
+};
+
+/// A Minecraft token lasts a day. It is renewed when less than this remains, in seconds.
+const RENEW_BEFORE: u64 = 60 * 60;
+
+/// What the UI may know about an account. Tokens are never part of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Account {
+    pub id: Uuid,
+    pub name: String,
+    pub skin: Option<Skin>,
+    /// Last time the services confirmed the account, as Unix time in seconds.
+    pub verified_at: u64,
+    pub active: bool,
+}
+
+/// Identity to start the game with.
+#[derive(Debug, Clone)]
+pub struct PlaySession {
+    pub id: Uuid,
+    pub name: String,
+    pub access_token: Secret,
+    /// The services could not be reached: only single player and offline servers will work.
+    pub offline: bool,
+}
+
+pub struct AccountManager {
+    auth: AuthClient,
+    dirs: DataDirs,
+    store: Store,
+    renewals: Mutex<HashMap<Uuid, Arc<tokio::sync::Mutex<()>>>>,
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+impl AccountManager {
+    /// # Errors
+    /// Fails if the accounts database cannot be opened.
+    pub fn open(
+        auth: AuthClient,
+        dirs: DataDirs,
+        keys: Box<dyn KeyStore>,
+    ) -> Result<Self, AppError> {
+        let store = Store::open(&dirs.root().join("accounts.db"), keys)?;
+        Ok(Self {
+            auth,
+            dirs,
+            store,
+            renewals: Mutex::default(),
+        })
+    }
+
+    #[must_use]
+    pub fn auth(&self) -> &AuthClient {
+        &self.auth
+    }
+
+    /// # Errors
+    /// Database errors.
+    pub fn list(&self) -> Result<Vec<Account>, AppError> {
+        self.store.list()
+    }
+
+    /// # Errors
+    /// Database errors.
+    pub fn active(&self) -> Result<Option<Account>, AppError> {
+        Ok(self.store.list()?.into_iter().find(|a| a.active))
+    }
+
+    /// # Errors
+    /// Unknown account or database errors.
+    pub fn set_active(&self, id: Uuid) -> Result<(), AppError> {
+        self.store.set_active(id)
+    }
+
+    /// Completes a sign-in, stores the account and makes it the active one.
+    ///
+    /// # Errors
+    /// Any reason why the account cannot play, or storage errors.
+    pub async fn add(
+        &self,
+        microsoft: MicrosoftTokens,
+        cancel: &CancellationToken,
+    ) -> Result<Account, AppError> {
+        let minecraft = self.auth.minecraft_token(&microsoft.access, cancel).await?;
+        let profile = self.auth.profile(&minecraft.token, cancel).await?;
+        let tokens = Tokens {
+            microsoft_refresh: microsoft.refresh,
+            minecraft: minecraft.token,
+            minecraft_expires: now() + minecraft.expires_in,
+        };
+        let account = verified(profile, true);
+        let _guard = self.lock(account.id).await;
+        self.store.add(&account, &tokens)?;
+        Ok(account)
+    }
+
+    /// Forgets an account and its tokens.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn remove(&self, id: Uuid) -> Result<(), AppError> {
+        let _guard = self.lock(id).await;
+        self.store.remove(id)
+    }
+
+    /// Returns what the game needs, renewing the session only if it is about to expire.
+    ///
+    /// Without connection, an account that was verified on this computer can still play.
+    ///
+    /// # Errors
+    /// Any reason why the account can no longer play. The usual one is an expired session.
+    pub async fn session(
+        &self,
+        id: Uuid,
+        cancel: &CancellationToken,
+    ) -> Result<PlaySession, AppError> {
+        // Two renewals at once would invalidate each other. The second one finds it done.
+        let _guard = self.lock(id).await;
+        let account = self.store.get(id)?;
+        let tokens = self.store.tokens(id)?;
+        let session = |account: Account, token, offline| PlaySession {
+            id: account.id,
+            name: account.name,
+            access_token: token,
+            offline,
+        };
+        if tokens.minecraft_expires > now() + RENEW_BEFORE {
+            return Ok(session(account, tokens.minecraft, false));
+        }
+        match self.renew(&account, &tokens, cancel).await {
+            Ok((account, token)) => Ok(session(account, token, false)),
+            Err(error @ (AppError::Network { .. } | AppError::RateLimited(_))) => {
+                tracing::warn!(%error, "playing offline");
+                Ok(session(account, tokens.minecraft, true))
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn renew(
+        &self,
+        account: &Account,
+        old: &Tokens,
+        cancel: &CancellationToken,
+    ) -> Result<(Account, Secret), AppError> {
+        let microsoft = self.auth.refresh(&old.microsoft_refresh, cancel).await?;
+        // Saved at once: if a later step fails, the old refresh token may no longer work.
+        let mut tokens = Tokens {
+            microsoft_refresh: microsoft.refresh,
+            ..old.clone()
+        };
+        self.store.set_tokens(account.id, &tokens)?;
+        let minecraft = self.auth.minecraft_token(&microsoft.access, cancel).await?;
+        let profile = self.auth.profile(&minecraft.token, cancel).await?;
+        if profile.id != account.id {
+            return Err(AppError::InvalidData(
+                "the services returned another player".into(),
+            ));
+        }
+        tokens.minecraft = minecraft.token.clone();
+        tokens.minecraft_expires = now() + minecraft.expires_in;
+        self.store.set_tokens(account.id, &tokens)?;
+        let account = verified(profile, account.active);
+        self.store.update(&account)?;
+        Ok((account, minecraft.token))
+    }
+
+    /// Reads the name and skin again. Call it at startup and after changing the skin.
+    ///
+    /// # Errors
+    /// Network errors, or any reason why the account can no longer play.
+    pub async fn refresh_profile(
+        &self,
+        id: Uuid,
+        cancel: &CancellationToken,
+    ) -> Result<Account, AppError> {
+        let session = self.session(id, cancel).await?;
+        if !session.offline {
+            let profile = self.auth.profile(&session.access_token, cancel).await?;
+            let account = self.store.get(id)?;
+            self.store.update(&verified(profile, account.active))?;
+        }
+        self.store.get(id)
+    }
+
+    /// Face of an account as an 8×8 PNG, or a neutral one if its skin cannot be read.
+    pub async fn face(&self, account: &Account, cancel: &CancellationToken) -> Vec<u8> {
+        let Some(skin) = &account.skin else {
+            return skin::default_face();
+        };
+        match self.auth.skin_face(skin, &self.dirs, cancel).await {
+            Ok(face) => face,
+            Err(error) => {
+                tracing::warn!(%error, "using the neutral face");
+                skin::default_face()
+            }
+        }
+    }
+
+    async fn lock(&self, id: Uuid) -> tokio::sync::OwnedMutexGuard<()> {
+        let mutex = Arc::clone(
+            self.renewals
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .entry(id)
+                .or_default(),
+        );
+        mutex.lock_owned().await
+    }
+}
+
+fn verified(profile: Profile, active: bool) -> Account {
+    Account {
+        id: profile.id,
+        name: profile.name,
+        skin: profile.skin,
+        verified_at: now(),
+        active,
+    }
+}
