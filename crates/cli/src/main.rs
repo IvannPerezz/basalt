@@ -1,5 +1,7 @@
 //! Development binary to exercise the launcher core without the UI.
 
+mod account;
+
 use std::{
     io::{IsTerminal, Write, stderr},
     path::PathBuf,
@@ -20,7 +22,7 @@ use basalt_minecraft::{
     java,
     launch::{LaunchCommand, LaunchOptions, Session},
     manifest::{VersionKind, VersionManifest},
-    process,
+    process::{self, GameProcess},
     rules::Platform,
 };
 use basalt_net::{Client, NetConfig, Verify};
@@ -55,6 +57,11 @@ enum Command {
     ShowLaunch(Target),
     /// Install a version and check that Java can load it, without an account.
     Check(Target),
+    /// Install a version and play with the active account.
+    Launch(Target),
+    /// Manage the accounts.
+    #[command(subcommand)]
+    Account(account::Command),
     /// List the Java installations of this system.
     Java,
     /// Install Java from Adoptium.
@@ -126,12 +133,19 @@ async fn run(cli: Cli, cancel: &CancellationToken) -> Result<(), AppError> {
         }
         Command::ShowLaunch(target) => {
             let installed = install(&net, &dirs, &target, cancel).await?;
-            println!("{}", command(&dirs, &installed, &target)?.redacted());
+            println!(
+                "{}",
+                command(&dirs, &installed, &target, nobody())?.redacted()
+            );
         }
         Command::Check(target) => {
             let installed = install(&net, &dirs, &target, cancel).await?;
-            process::check_loads(&command(&dirs, &installed, &target)?).await?;
+            process::check_loads(&command(&dirs, &installed, &target, nobody())?).await?;
             println!("{}: Java loads the game", installed.version.id);
+        }
+        Command::Launch(target) => launch(&net, &dirs, &target, cancel).await?,
+        Command::Account(command) => {
+            account::run(command, &account::manager(&net, &dirs)?, cancel).await?;
         }
         Command::Java => {
             for java in java::detect().await {
@@ -192,10 +206,62 @@ async fn install(
     Ok(installed)
 }
 
+async fn launch(
+    net: &Client,
+    dirs: &DataDirs,
+    target: &Target,
+    cancel: &CancellationToken,
+) -> Result<(), AppError> {
+    // First of all, so an account that cannot play does not wait for the downloads.
+    let manager = account::manager(net, dirs)?;
+    let player = manager
+        .session(account::active(&manager)?.id, cancel)
+        .await?;
+    if player.offline {
+        println!("no connection to the Minecraft services: playing offline");
+    }
+    let installed = install(net, dirs, target, cancel).await?;
+    let session = Session {
+        name: player.name,
+        uuid: player.id,
+        access_token: player.access_token,
+        // Only used for telemetry. The game accepts them empty.
+        xuid: String::new(),
+        client_id: String::new(),
+    };
+    let command = command(dirs, &installed, target, session)?;
+    let output = dirs.run(&installed.version.id)?.join("game.log");
+    let mut game = GameProcess::start(&command, output)?;
+    println!("playing; output in {}", game.output.display());
+    // Ctrl+C closes the launcher and leaves the game open.
+    let exit = tokio::select! {
+        exit = game.wait() => exit?,
+        () = cancel.cancelled() => return Ok(()),
+    };
+    println!(
+        "the game closed with code {:?} after {} s",
+        exit.code,
+        exit.played.as_secs()
+    );
+    Ok(())
+}
+
+/// Placeholder identity to inspect a command. It cannot start a game.
+fn nobody() -> Session {
+    Session {
+        name: "<player>".into(),
+        uuid: Uuid::nil(),
+        access_token: Secret::new("<token>"),
+        xuid: String::new(),
+        client_id: String::new(),
+    }
+}
+
 fn command(
     dirs: &DataDirs,
     installed: &Installed,
     target: &Target,
+    session: Session,
 ) -> Result<LaunchCommand, AppError> {
     let id = &installed.version.id;
     let (game_dir, run_dir) = (dirs.instance(id)?, dirs.run(id)?);
@@ -203,14 +269,7 @@ fn command(
     LaunchCommand::build(
         installed,
         &LaunchOptions {
-            // Real accounts arrive with phase 2. These values cannot start a game.
-            session: Session {
-                name: "<player>".into(),
-                uuid: Uuid::nil(),
-                access_token: Secret::new("<token>"),
-                xuid: String::new(),
-                client_id: String::new(),
-            },
+            session,
             game_dir,
             run_dir,
             memory_mb: target.memory,

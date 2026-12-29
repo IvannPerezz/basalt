@@ -15,10 +15,12 @@ name = "basalt-cli"
 path = "src/main.rs"
 
 [dependencies]
+basalt-auth = { workspace = true }
 basalt-core = { workspace = true }
 basalt-minecraft = { workspace = true }
 basalt-net = { workspace = true }
 clap = { workspace = true }
+open = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing-subscriber = { workspace = true }
