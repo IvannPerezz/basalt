@@ -172,7 +172,9 @@ export class Motion {
     }
     if (has('clipLeft') || has('clipRight')) {
       const inset = 'var(--clip-inset, 0px)'
-      style.clipPath = `inset(${inset} ${this.get('clipRight')}px ${inset} ${this.get('clipLeft')}px round var(--clip-round, 999px))`
+      // Past its box the shape would be cut flat: it is squeezed against the edge instead.
+      const edge = (name: 'clipLeft' | 'clipRight') => `${Math.max(0, this.get(name))}px`
+      style.clipPath = `inset(${inset} ${edge('clipRight')} ${inset} ${edge('clipLeft')} round var(--clip-round, 999px))`
     }
   }
 }
