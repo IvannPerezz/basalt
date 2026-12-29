@@ -170,7 +170,11 @@ impl VersionJson {
             downloads: self.downloads.or(parent.downloads),
             java_version: self.java_version.or(parent.java_version),
             libraries,
-            logging: self.logging.or(parent.logging),
+            // Forge declares an empty one. Losing the settings of Mojang would bring back Log4Shell.
+            logging: self
+                .logging
+                .filter(|l| l.client.is_some())
+                .or(parent.logging),
             arguments,
             minecraft_arguments: self.minecraft_arguments.or(parent.minecraft_arguments),
         }
@@ -212,6 +216,14 @@ mod tests {
         assert_eq!(v.libraries.len(), count + own);
         assert_eq!(v.arguments.unwrap().jvm.len(), jvm + 3);
         assert!(v.asset_index.is_some() && v.logging.is_some() && v.inherits_from.is_none());
+    }
+
+    #[test]
+    fn an_empty_logging_block_keeps_the_log4j_settings_of_mojang() {
+        let forge = parse(include_str!("../../../fixtures/forge/version_1.12.2.json"));
+        assert!(forge.logging.as_ref().is_some_and(|l| l.client.is_none()));
+        let vanilla = parse(include_str!("../../../fixtures/mojang/1.8.9.json"));
+        assert!(forge.on_top_of(vanilla).logging.unwrap().client.is_some());
     }
 
     #[test]

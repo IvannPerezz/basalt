@@ -2,15 +2,19 @@
 
 use std::{
     fs::{self, File},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Stdio,
     time::{Duration, Instant},
 };
 
 use basalt_core::error::AppError;
-use tokio::process::{Child, Command};
+use tokio::{
+    io::{AsyncBufReadExt, BufReader},
+    process::{Child, Command},
+};
+use tokio_util::sync::CancellationToken;
 
-use crate::launch::LaunchCommand;
+use crate::{launch::LaunchCommand, native_text::encode};
 
 /// Stops Windows from opening a console window for `java.exe`.
 pub(crate) fn hide_console(command: &mut Command) {
@@ -90,36 +94,122 @@ impl GameProcess {
     }
 }
 
-/// Checks that Java accepts the arguments and can load the game, without an account.
+/// Checks that Java accepts the arguments and the mod loader reaches the game, without an account.
 ///
-/// Runs the main class with no game arguments. It must load all its libraries to parse them and
-/// then stops because the required ones are missing.
+/// Passes a window size that is not a number. The game must be fully loaded to read it, and then
+/// stops before opening.
 ///
 /// # Errors
-/// [`AppError::InvalidInput`] for versions before 1.6: they need no account data, so they would
-/// start for real. [`AppError::Internal`] with the output of Java if anything else happens.
+/// [`AppError::InvalidInput`] for versions before 1.6, which have no such option and would start.
+/// [`AppError::Internal`] with the output of Java if anything else happens.
 pub async fn check_loads(launch: &LaunchCommand) -> Result<(), AppError> {
-    if !launch.game.iter().any(|arg| arg == "--accessToken") {
+    if !launch
+        .game
+        .iter()
+        .any(|arg| arg == "--gameDir" || arg == "--accessToken")
+        || !launch.game.iter().any(|arg| arg == "--username")
+    {
         return Err(AppError::InvalidInput(
             "this version is too old to be checked without starting it".into(),
         ));
     }
     let mut launch = launch.clone();
-    launch.game.clear();
-    let mut command = command(&launch)?;
-    command.kill_on_drop(true);
-    let output = tokio::time::timeout(Duration::from_secs(60), command.output())
-        .await
-        .map_err(|_| AppError::Internal("the game did not stop on its own".into()))??;
-    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
-    text.push_str(&String::from_utf8_lossy(&output.stderr));
-    if text.contains("Missing required option") && text.contains("accessToken") {
-        return Ok(());
+    // Recent versions fall back to the default of `width`; `fullscreenWidth` has none.
+    for option in ["--width", "--fullscreenWidth"] {
+        launch.game.extend([option.into(), CHECK_MARK.into()]);
     }
+    let mut command = command(&launch)?;
+    command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    tokio::time::timeout(Duration::from_secs(90), wait_for_refusal(command.spawn()?))
+        .await
+        .map_err(|_| AppError::Internal("the game did not stop on its own".into()))?
+}
+
+/// Stops the game as soon as it refuses the size: `NeoForge` would wait in an error dialog.
+async fn wait_for_refusal(mut child: Child) -> Result<(), AppError> {
+    let closed = || AppError::Internal("the game has no output".into());
+    let mut out = BufReader::new(child.stdout.take().ok_or_else(closed)?).split(b'\n');
+    let mut err = BufReader::new(child.stderr.take().ok_or_else(closed)?).split(b'\n');
+    let (mut out_open, mut err_open) = (true, true);
+    let mut text = String::new();
+    while out_open || err_open {
+        let line = tokio::select! {
+            line = out.next_segment(), if out_open => {
+                let line = line?;
+                out_open = line.is_some();
+                line
+            }
+            line = err.next_segment(), if err_open => {
+                let line = line?;
+                err_open = line.is_some();
+                line
+            }
+        };
+        let line = String::from_utf8_lossy(&line.unwrap_or_default()).into_owned();
+        if line.contains(CHECK_MARK) && line.contains("argument") && line.contains("idth") {
+            child.kill().await?;
+            return Ok(());
+        }
+        text.push_str(&line);
+        text.push('\n');
+    }
+    let status = child.wait().await?;
     Err(AppError::Internal(format!(
         "unexpected output (exit code {:?}):\n{text}",
-        output.status.code()
+        status.code()
     )))
+}
+
+const CHECK_MARK: &str = "basalt-check";
+
+/// Runs a Java program that prepares files, such as those in the installer of Forge.
+///
+/// # Errors
+/// [`AppError::Internal`] with the end of its output if it fails, or cancellation.
+pub async fn run_tool(
+    java: &Path,
+    args: &[String],
+    dir: &Path,
+    cancel: &CancellationToken,
+) -> Result<(), AppError> {
+    for arg in args {
+        encode(arg)?;
+    }
+    let mut command = Command::new(java);
+    command
+        .args(args)
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .kill_on_drop(true);
+    clean_environment(&mut command, &[]);
+    hide_console(&mut command);
+    let output = tokio::select! {
+        () = cancel.cancelled() => return Err(AppError::Cancelled),
+        output = command.output() => output?,
+    };
+    if output.status.success() {
+        return Ok(());
+    }
+    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+    text.push_str(&String::from_utf8_lossy(&output.stderr));
+    let lines: Vec<&str> = text.lines().collect();
+    Err(AppError::Internal(format!(
+        "an installation step failed (exit code {:?}):\n{}",
+        output.status.code(),
+        lines[lines.len().saturating_sub(30)..].join("\n")
+    )))
+}
+
+/// Removes settings of other Java programs that would change or break this one.
+fn clean_environment(command: &mut Command, keep: &[(String, String)]) {
+    for name in ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"] {
+        if !keep.iter().any(|(key, _)| key == name) {
+            command.env_remove(name);
+        }
+    }
 }
 
 fn command(launch: &LaunchCommand) -> Result<Command, AppError> {
@@ -141,12 +231,7 @@ fn command(launch: &LaunchCommand) -> Result<Command, AppError> {
         .envs(launch.env.iter().map(|(k, v)| (k, v)))
         .current_dir(&launch.game_dir)
         .stdin(Stdio::null());
-    // Settings of other Java programs that would change or break the game.
-    for name in ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"] {
-        if !launch.env.iter().any(|(key, _)| key == name) {
-            command.env_remove(name);
-        }
-    }
+    clean_environment(&mut command, &launch.env);
     hide_console(&mut command);
     Ok(command)
 }
@@ -156,7 +241,7 @@ mod tests {
     use super::*;
 
     /// A shell stands in for Java, so these tests need no downloads.
-    fn shell(script: &str, dir: &std::path::Path) -> LaunchCommand {
+    fn shell(script: &str, dir: &Path) -> LaunchCommand {
         let (program, flag) = if cfg!(windows) {
             ("cmd.exe", "/c")
         } else {
@@ -215,8 +300,38 @@ mod tests {
 
     #[tokio::test]
     async fn versions_that_start_without_an_account_are_not_checked() {
-        let launch = shell("exit 0", std::path::Path::new("."));
+        let launch = shell("exit 0", Path::new("."));
         let result = check_loads(&launch).await;
         assert!(matches!(result, Err(AppError::InvalidInput(_))));
+    }
+
+    #[tokio::test]
+    async fn the_check_does_not_wait_for_an_error_dialog() {
+        let dir = tempfile::tempdir().unwrap();
+        let started = Instant::now();
+        // The pause stands in for the dialog.
+        let pause = if cfg!(windows) {
+            "ping -n 30 127.0.0.1 >nul"
+        } else {
+            "exec sleep 30 >/dev/null 2>&1"
+        };
+        let message = "Cannot parse argument basalt-check of option fullscreenWidth";
+        let separator = if cfg!(windows) { "&" } else { ";" };
+        let launch = shell(&format!("echo {message}{separator} {pause}"), dir.path());
+        let mut command = command(&launch).unwrap();
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        wait_for_refusal(command.spawn().unwrap()).await.unwrap();
+        assert!(started.elapsed() < Duration::from_secs(20));
+    }
+
+    #[tokio::test]
+    async fn the_check_reports_any_other_ending() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut command = command(&shell("echo broken&& exit 3", dir.path())).unwrap();
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        let error = wait_for_refusal(command.spawn().unwrap())
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("broken") || format!("{error:?}").contains("broken"));
     }
 }

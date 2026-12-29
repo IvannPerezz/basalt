@@ -40,6 +40,16 @@ impl Hash {
     }
 }
 
+/// SHA-1 of a file, as lowercase hexadecimal.
+///
+/// # Errors
+/// Returns the I/O error if the file cannot be read.
+pub fn sha1_file(path: &Path) -> std::io::Result<String> {
+    let mut hasher = Hasher::Sha1(sha1::Sha1::new());
+    hash_into(&mut hasher, path)?;
+    Ok(hasher.finish())
+}
+
 pub(crate) fn hash_into(hasher: &mut Hasher, path: &Path) -> std::io::Result<()> {
     let mut file = File::open(path)?;
     let mut buffer = vec![0; 1 << 17];

@@ -102,6 +102,12 @@ impl LaunchCommand {
             .join(PATH_SEPARATOR);
         let values = placeholders(installed, options, &classpath)?;
         let fill = |arg: &str| substitute(arg, &values);
+        // Forge uses this name to tell the game JAR apart from the libraries.
+        let mut jvm_values = values.clone();
+        if let Some(name) = installed.classpath.last().and_then(|p| p.file_stem()) {
+            jvm_values.insert("version_name", name.to_string_lossy().into_owned());
+        }
+        let fill_jvm = |arg: &str| substitute(arg, &jvm_values);
 
         let mut env = options.env.clone();
         let modern_java = installed.java_major >= 9;
@@ -117,15 +123,15 @@ impl LaunchCommand {
                         options.memory_mb.is_none()
                             || !MEMORY_FLAGS.iter().any(|f| flag.starts_with(f))
                     })
-                    .map(fill),
+                    .map(fill_jvm),
             ),
             (None, None) => {}
         }
         match &version.arguments {
             Some(arguments) if !arguments.jvm.is_empty() => {
-                jvm.extend(resolve(&arguments.jvm, platform, features).map(fill));
+                jvm.extend(resolve(&arguments.jvm, platform, features).map(fill_jvm));
             }
-            _ => jvm.extend(legacy_jvm_args(platform).iter().map(|a| fill(a))),
+            _ => jvm.extend(legacy_jvm_args(platform).iter().map(|a| fill_jvm(a))),
         }
         if !modern_java {
             // Java 8 has no argument files. The environment has room for the class path.
@@ -470,6 +476,21 @@ mod tests {
         let new = LaunchCommand::build(&installed(V26, 25), &options()).unwrap();
         assert!(new.argfile.is_some() && new.env.is_empty());
         assert_eq!(after(&new.jvm, "-cp"), Some(classpath.as_str()));
+    }
+
+    /// The module path of Forge ignores `${version_name}.jar`, which must be the game.
+    #[test]
+    fn jvm_arguments_name_the_game_jar_and_not_the_loader() {
+        let mut forge = installed(V1_20, 17);
+        forge.version.id = "forge-1.20.1-47".into();
+        let arg = "-DignoreList=${version_name}.jar";
+        let arguments = forge.version.arguments.as_mut().unwrap();
+        arguments
+            .jvm
+            .push(serde_json::from_value(arg.into()).unwrap());
+        let c = LaunchCommand::build(&forge, &options()).unwrap();
+        assert!(c.jvm.contains(&"-DignoreList=client.jar".to_owned()));
+        assert_eq!(after(&c.game, "--version"), Some("forge-1.20.1-47"));
     }
 
     #[test]

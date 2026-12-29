@@ -72,7 +72,16 @@ impl Installer<'_> {
 
         let mut classpath: Vec<PathBuf> =
             selection.classpath.iter().map(|f| f.path.clone()).collect();
-        let mut files = std::mem::take(&mut selection.classpath);
+        // Files without address come from the installer of a mod loader, not from the network.
+        let (mut files, generated): (Vec<_>, Vec<_>) = std::mem::take(&mut selection.classpath)
+            .into_iter()
+            .partition(|f| !f.url.is_empty());
+        if let Some(missing) = generated.iter().find(|f| !f.path.is_file()) {
+            return Err(AppError::NotFound(format!(
+                "{}, install the mod loader again",
+                missing.path.display()
+            )));
+        }
         files.extend(selection.natives.iter().map(|n| n.file.clone()));
 
         let jar_id = version.jar.as_deref().unwrap_or(&version.id);
