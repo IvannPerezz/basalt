@@ -15,7 +15,7 @@ import UiButton from '../ui/UiButton.vue'
 import UiChip from '../ui/UiChip.vue'
 import UiSelect from '../ui/UiSelect.vue'
 import UiTabs from '../ui/UiTabs.vue'
-import { arrange, biggest, layouts, parseSizes, smallest } from './library'
+import { arrange, layouts, parseSizes, percents } from './library'
 
 const { t } = useI18n()
 const instances = useInstances()
@@ -33,7 +33,12 @@ const layoutOptions = computed(() =>
 const SIZES = 'library-sizes'
 const sizes = reactive(parseSizes(localStorage.getItem(SIZES)))
 watch(sizes, () => localStorage.setItem(SIZES, JSON.stringify(sizes)))
-const size = computed({ get: () => sizes[layout.value], set: (value) => (sizes[layout.value] = value) })
+const size = computed(() => sizes[layout.value] / 100)
+const percent = computed({
+  get: () => String(sizes[layout.value]),
+  set: (value) => (sizes[layout.value] = Number(value)),
+})
+const percentOptions = percents.map((value) => ({ value: String(value), label: `${value} %` }))
 
 /** The buttons of a card keep their size, so its width has a fixed part. */
 const widths = { columns: [180, 120], tiles: [0, 168] } as const
@@ -85,16 +90,7 @@ const shelves = computed(() =>
           </label>
           <UiSelect v-model="order" :options="orderOptions" :label="t('library.order.label')" />
           <UiTabs v-model="layout" :options="layoutOptions" :label="t('library.layout.label')" role="radiogroup" />
-          <input
-            v-model.number="size"
-            type="range"
-            class="w-28"
-            :min="smallest"
-            :max="biggest"
-            step="0.05"
-            :aria-label="t('library.size')"
-            :title="t('library.size')"
-          >
+          <UiSelect v-model="percent" :options="percentOptions" :label="t('library.size')" />
         </div>
         <FlipGroup v-if="present.length > 1" class="flex flex-wrap gap-2">
           <UiChip

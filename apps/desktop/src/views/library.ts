@@ -15,12 +15,11 @@ const orders: Record<Order, (a: InstanceView, b: InstanceView) => number> = {
 export const layouts = ['columns', 'rows', 'tiles'] as const
 export type Layout = (typeof layouts)[number]
 
-/** Limits of the size of the instances. 1 is the normal one. */
-export const smallest = 0.7
-export const biggest = 1.8
+/** Sizes of the instances, in percent. */
+export const percents = [70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180] as const
 export type Sizes = Record<Layout, number>
 
-/** Reads the saved size of each layout. Anything missing or damaged is the normal size. */
+/** Reads the saved size of each layout. Anything missing or damaged is 100. */
 export function parseSizes(saved: string | null): Sizes {
   let values: Partial<Record<string, unknown>> = {}
   try {
@@ -28,10 +27,7 @@ export function parseSizes(saved: string | null): Sizes {
   } catch {
     // Damaged: the normal sizes are enough.
   }
-  const size = (layout: Layout) => {
-    const value = values[layout]
-    return typeof value === 'number' ? Math.min(Math.max(value, smallest), biggest) : 1
-  }
+  const size = (layout: Layout) => percents.find((percent) => percent === values[layout]) ?? 100
   return { columns: size('columns'), rows: size('rows'), tiles: size('tiles') }
 }
 

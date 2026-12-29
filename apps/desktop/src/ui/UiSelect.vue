@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends string">
-import { Check, ChevronDown } from '@lucide/vue'
+import { ChevronDown } from '@lucide/vue'
 import { computed } from 'vue'
 
 import UiButton from './UiButton.vue'
@@ -18,7 +18,7 @@ const current = computed(() => options.find(({ value }) => value === model.value
 const items = computed<MenuItem[]>(() =>
   options.map(({ value, label }) => ({
     label,
-    ...(value === model.value && { icon: Check }),
+    checked: value === model.value,
     action: () => (model.value = value),
   })),
 )

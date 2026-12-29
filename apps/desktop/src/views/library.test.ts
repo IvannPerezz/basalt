@@ -38,8 +38,8 @@ test('the search ignores accents and looks at the loader and version too', () =>
   expect(names({ search: 'mundo', loaders: ['forge'] })).toEqual([])
 })
 
-test('a saved size stays within its limits', () => {
-  expect(parseSizes(null)).toEqual({ columns: 1, rows: 1, tiles: 1 })
-  expect(parseSizes('{"tiles":1.4,"rows":99,"columns":"2"}')).toEqual({ columns: 1, rows: 1.8, tiles: 1.4 })
+test('a saved size is one of the offered ones', () => {
+  expect(parseSizes(null)).toEqual({ columns: 100, rows: 100, tiles: 100 })
+  expect(parseSizes('{"tiles":140,"rows":999,"columns":"70"}')).toEqual({ columns: 100, rows: 100, tiles: 140 })
   expect(parseSizes('{')).toEqual(parseSizes(null))
 })
