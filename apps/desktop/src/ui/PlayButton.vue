@@ -153,12 +153,16 @@ function click(): void {
   background: var(--danger);
 }
 
-:global([data-design='basalt'] .play .shape) {
-  box-shadow:
-    inset 0 -4px 0 var(--edge-dark),
-    inset 0 1px 0 var(--edge-light);
+/* Basalt: the main action is slanted too. */
+:global([data-design='basalt'] .play) {
+  border-radius: var(--r-button);
+  font-weight: 800;
 }
-:global([data-design='basalt'] .play:active .shape) {
-  box-shadow: inset 0 -1px 0 var(--edge-dark);
+:global([data-design='basalt'] .play .shape) {
+  --clip-round: 7px;
+  transform: skewX(var(--slant));
+}
+:global([data-design='basalt'] .play:not(.installing, .starting, .running) .shape) {
+  background: var(--slab);
 }
 </style>

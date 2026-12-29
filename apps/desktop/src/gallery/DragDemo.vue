@@ -56,7 +56,7 @@ function grab(event: PointerEvent): void {
   <div ref="area" class="relative h-56 overflow-hidden rounded-card bg-surface-2">
     <div
       ref="card"
-      class="slab absolute top-0 left-0 grid h-20 w-36 touch-none place-items-center rounded-card bg-surface-4 font-semibold text-strong"
+      class="absolute top-0 left-0 grid h-20 w-36 touch-none place-items-center rounded-card bg-surface-4 font-semibold text-strong"
       @pointerdown="grab"
     >
       Lánzame

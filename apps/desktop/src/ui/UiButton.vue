@@ -77,20 +77,19 @@ const { variant = 'plain', loading = false, disabled = false } = defineProps<{
   background: var(--plain-hover);
 }
 
-/* Basalt: a block with an edge below, which disappears when it sinks. */
+/* Basalt: filled blocks without outline. */
+:global([data-design='basalt'] .button) {
+  border-radius: var(--r-button);
+}
 :global([data-design='basalt'] .button.plain) {
   background: var(--surface-4);
+  box-shadow: none;
 }
 :global([data-design='basalt'] .button.plain:hover:enabled) {
   background: var(--surface-5);
 }
-:global([data-design='basalt'] .button:is(.plain, .primary, .danger)) {
-  padding-bottom: 3px;
-  box-shadow:
-    inset 0 -4px 0 var(--edge-dark),
-    inset 0 1px 0 var(--edge-light);
-}
-:global([data-design='basalt'] .button:is(.plain, .primary, .danger):active:enabled) {
-  box-shadow: inset 0 -1px 0 var(--edge-dark);
+:global([data-design='basalt'] .button.primary) {
+  background: var(--slab);
+  font-weight: 700;
 }
 </style>

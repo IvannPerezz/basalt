@@ -103,32 +103,39 @@ async function move(event: KeyboardEvent): Promise<void> {
   color: var(--surface-1);
 }
 
-/* Basalt: raised pills. Those of the options live in a groove. */
-:global([data-design='basalt'] .track.tablist) {
+/* Basalt: the chosen option is a slanted slab. The slant always means "you are here". */
+:global([data-design='basalt'] .track) {
+  isolation: isolate;
   padding: 0;
   background: none;
 }
 :global([data-design='basalt'] .track.radiogroup) {
-  box-shadow: inset 0 2px 0 var(--edge-dark);
+  gap: 4px;
 }
 :global([data-design='basalt'] .track .pill) {
-  background: var(--surface-5);
-}
-:global([data-design='basalt'] .track.tablist .pill) {
   --clip-inset: 0px;
-  background: var(--accent);
-  box-shadow:
-    inset 0 -4px 0 var(--edge-dark),
-    inset 0 1px 0 var(--edge-light);
+  --clip-round: 6px;
+  background: var(--slab);
+  transform: skewX(var(--slant));
 }
-:global([data-design='basalt'] .track.tablist button) {
-  height: 36px;
-  padding: 0 16px 2px;
+:global([data-design='basalt'] .track button) {
+  height: 34px;
+  padding: 0 16px;
+}
+:global([data-design='basalt'] .track.radiogroup button::before) {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 6px;
+  background: var(--surface-3);
+  content: '';
+  transform: skewX(var(--slant));
+  transition: background-color 0.15s;
+}
+:global([data-design='basalt'] .track.radiogroup button:hover::before) {
+  background: var(--surface-4);
 }
 :global([data-design='basalt'] .track button.on) {
-  color: var(--text-strong);
-}
-:global([data-design='basalt'] .track.tablist button.on) {
   color: var(--on-accent);
 }
 </style>

@@ -13,6 +13,7 @@
     "tauri": "node ../../scripts/tauri.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
     "@fontsource-variable/inter": "^6.0.1",
     "@lucide/vue": "^1.96.0",
     "@tauri-apps/api": "^2.13.0",
