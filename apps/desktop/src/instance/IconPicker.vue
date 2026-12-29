@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { ImagePlus, X } from '@lucide/vue'
+import { ImagePlus, Trash2 } from '@lucide/vue'
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { notify } from '../ui/toasts'
-import UiButton from '../ui/UiButton.vue'
 import InstanceIcon from './InstanceIcon.vue'
 
 defineProps<{ name: string }>()
@@ -13,6 +12,12 @@ const { t } = useI18n()
 const input = useTemplateRef('input')
 
 const SIDE = 128
+
+/** The first click takes the picture away and the next one looks for another. */
+function press(): void {
+  if (model.value) model.value = null
+  else input.value?.click()
+}
 
 /** The picture is drawn again as a small square PNG, so nothing else in the file is kept. */
 async function read(): Promise<void> {
@@ -40,19 +45,16 @@ async function read(): Promise<void> {
 
 <template>
   <div class="relative flex-none">
-    <button type="button" class="pick" :aria-label="t('instance.choose_icon')" @click="input?.click()">
-      <InstanceIcon :instance="{ name: name || '?', icon: model }" :size="76" />
-      <span class="over"><ImagePlus :size="22" /></span>
-    </button>
-    <UiButton
-      v-if="model"
-      icon
-      class="remove"
-      :aria-label="t('instance.remove_icon')"
-      @click="model = null"
+    <button
+      type="button"
+      class="pick"
+      :aria-label="model ? t('instance.remove_icon') : t('instance.choose_icon')"
+      :title="model ? t('instance.remove_icon') : t('instance.choose_icon')"
+      @click="press"
     >
-      <X />
-    </UiButton>
+      <InstanceIcon :instance="{ name: name || '?', icon: model }" :size="76" />
+      <span class="over"><component :is="model ? Trash2 : ImagePlus" :size="22" /></span>
+    </button>
     <input ref="input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden @change="read">
   </div>
 </template>
@@ -77,13 +79,5 @@ async function read(): Promise<void> {
 .pick:hover .over,
 .pick:focus-visible .over {
   opacity: 1;
-}
-.remove.remove {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 26px;
-  height: 26px;
-  background: var(--surface-5);
 }
 </style>
