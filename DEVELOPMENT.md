@@ -50,11 +50,15 @@ about 10 events per second.
   rest of the app uses. `AccountManager::session` is the only way to get a token to play.
 - `core::paths::safe_join` is the only way to join a path that comes from outside.
 
+- `crates/content`: `ContentProvider` (Modrinth), dependencies (`resolve`), what a JAR says (`jar`) and safe
+  HTML (`markup`). `launcher/src/content` plans, installs and undoes the content of instances.
+- `apps/desktop/src/content`: search, project pages and the content tab. `RichText.vue` is the only place
+  with `v-html`, and only for HTML that comes from `markup`.
 - `crates/launcher`: what the desktop app and `basalt-cli instance` share. `Launcher` keeps instances and
   settings in `launcher.db`, does one thing at a time with each instance and reports it with `Event`.
 
 Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` changes it for the app. `instances/<id>` is the game folder;
-`run/<id>` holds natives, the argument file and the game output; `accounts.db` holds the accounts; everything else is shared.
+`previous/<id>` holds the files that each change replaced; `run/<id>` holds natives, the argument file and the game output; `accounts.db` holds the accounts; everything else is shared.
 
 ## Conventions
 
@@ -120,5 +124,12 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   through events, so a game that writes a lot cannot flood the window.
 - Tokens, session ids and the user folder are hidden when a log is shown or copied. Very old versions
   write the token in their own `logs/latest.log`, which is left as it is.
+- Nothing is installed without showing its plan first. A change is all or nothing, the last 10 can be
+  undone, and one that was interrupted is recovered at the next start.
+- An exact version asked by a dependency wins; otherwise a newer installed one stays. An update that would
+  break another mod says so (`held_by`) and is not chosen by default.
+- After `changeGame` the page installs the new version. Undoing it stops that download first.
+- Pictures of projects only come from `cdn.modrinth.com`; other hosts would learn what the user looks at.
+- Plugins are for servers: the core refuses them in an instance.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - A skin texture is named after the SHA-256 of its file, so it is verified like any download.

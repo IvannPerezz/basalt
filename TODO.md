@@ -10,9 +10,12 @@ The UI never shows anything listed here.
 - [ ] Phase 4: base UI. Built; playing from the UI waits for the same approval as phase 2. Left:
   - Check whether the Windows 11 snap layouts menu is feasible; ask before adding native code
   - The message for duplicate mods comes from old Forge texts and has not been seen in a real game
-  - Change the game or loader version of an instance (phase 5, it needs to know its mods)
-  - Upload logs to mclo.gs, instance tabs for content, files, worlds and servers (phases 5 and 8)
-- [ ] Phase 5: Modrinth
+  - Upload logs to mclo.gs, instance tabs for files, worlds and servers (phase 8)
+- [ ] Phase 5: Modrinth. Built and tested with the real service; playing with mods waits for the same
+      approval as phase 2. Left:
+  - Test in the real window: files dropped on it, and data packs
+  - Choose files with a dialog, besides dropping them
+  - Modpacks (phase 6) and plugins (phase 8) are not in the search
 - [ ] Phase 6: modpacks
 - [ ] Phase 7: CurseForge. Blocked until there is a `CURSEFORGE_API_KEY`
 - [ ] Phase 8: parity, including the Screenshots page and instance tab of Modrinth App
