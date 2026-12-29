@@ -11,6 +11,7 @@ pub enum ErrorCode {
     InvalidInput,
     InvalidData,
     UnsafePath,
+    ForbiddenHost,
     NotFound,
     Network,
     HashMismatch,
@@ -87,6 +88,9 @@ pub enum AppError {
     InvalidData(String),
     #[error("unsafe path: {0}")]
     UnsafePath(String),
+    /// A modpack wants files from a place that is not trusted.
+    #[error("files cannot come from {0}")]
+    ForbiddenHost(String),
     #[error("not found: {0}")]
     NotFound(String),
     #[error("network error: {message}")]
@@ -135,6 +139,7 @@ impl AppError {
             Self::InvalidInput(_) => ErrorCode::InvalidInput,
             Self::InvalidData(_) => ErrorCode::InvalidData,
             Self::UnsafePath(_) => ErrorCode::UnsafePath,
+            Self::ForbiddenHost(_) => ErrorCode::ForbiddenHost,
             Self::NotFound(_) => ErrorCode::NotFound,
             Self::Network { .. } => ErrorCode::Network,
             Self::HashMismatch { .. } => ErrorCode::HashMismatch,

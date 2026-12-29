@@ -519,6 +519,7 @@ export const es: Messages = {
     invalid_input: 'Algunos datos introducidos no son válidos.',
     invalid_data: 'Un archivo está dañado o tiene un formato inesperado.',
     unsafe_path: 'Se ha bloqueado un archivo porque su ruta no es segura.',
+    forbidden_host: 'Este modpack descarga archivos de un sitio que los modpacks no pueden usar.',
     not_found: 'No se ha encontrado.',
     network: 'No se ha podido conectar. Comprueba tu conexión a internet.',
     hash_mismatch: 'Un archivo descargado ha llegado dañado.',

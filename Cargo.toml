@@ -18,6 +18,7 @@ basalt-launcher = { path = "crates/launcher" }
 basalt-loaders = { path = "crates/loaders" }
 basalt-minecraft = { path = "crates/minecraft" }
 basalt-net = { path = "crates/net" }
+basalt-packs = { path = "crates/packs" }
 
 reqwest = { version = "0.13", default-features = false, features = ["form", "http2", "json", "query", "rustls-no-provider", "stream"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }

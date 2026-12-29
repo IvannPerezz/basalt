@@ -520,6 +520,7 @@ export const en = {
     invalid_input: 'Some of the information entered is not valid.',
     invalid_data: 'A file is damaged or has an unexpected format.',
     unsafe_path: 'A file was blocked because its path is not safe.',
+    forbidden_host: 'This modpack downloads files from a site that modpacks cannot use.',
     not_found: 'It could not be found.',
     network: 'Could not connect. Check your internet connection.',
     hash_mismatch: 'A downloaded file arrived damaged.',

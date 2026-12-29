@@ -546,6 +546,17 @@ dependencies = [
 [[package]]
 name = "basalt-packs"
 version = "0.0.0"
+dependencies = [
+ "basalt-core",
+ "basalt-loaders",
+ "hex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha1",
+ "tempfile",
+ "zip",
+]
 
 [[package]]
 name = "base64"

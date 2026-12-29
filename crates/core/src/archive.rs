@@ -59,14 +59,55 @@ pub fn extract_zip(
             fs::create_dir_all(path)?;
             continue;
         }
-        let budget = entry
-            .compressed_size()
-            .saturating_mul(limits.ratio)
-            .max(1 << 20)
-            .min(left);
+        let budget = budget(entry.compressed_size(), limits, left);
         left -= write_entry(entry, &path, budget)?;
     }
     Ok(())
+}
+
+/// Reads the files of a ZIP without extracting them. `keep` receives each entry name and decides
+/// whether to read it. A file that is not read to its end is not checked.
+///
+/// # Errors
+/// Fails on symlinks, exceeded limits, corrupt data, I/O errors or the ones of `visit`.
+pub fn read_zip(
+    archive: &Path,
+    limits: Limits,
+    keep: impl Fn(&str) -> bool,
+    mut visit: impl FnMut(&str, &mut dyn Read) -> Result<(), AppError>,
+) -> Result<(), AppError> {
+    let mut zip = zip::ZipArchive::new(File::open(archive)?).map_err(corrupt)?;
+    if zip.len() > limits.entries {
+        return Err(too_big());
+    }
+    let mut left = limits.total_bytes;
+    for index in 0..zip.len() {
+        let entry = zip.by_index(index).map_err(corrupt)?;
+        let name = entry.name().map_err(corrupt)?.into_owned();
+        if !keep(&name) || entry.is_dir() {
+            continue;
+        }
+        if entry.is_symlink() {
+            return Err(AppError::UnsafePath(format!("symlink in archive: {name}")));
+        }
+        let budget = budget(entry.compressed_size(), limits, left);
+        // Declared sizes can lie, so count the bytes actually produced.
+        let mut reader = entry.take(budget.saturating_add(1));
+        visit(&name, &mut reader)?;
+        let read = budget.saturating_add(1) - reader.limit();
+        if read > budget {
+            return Err(too_big());
+        }
+        left -= read;
+    }
+    Ok(())
+}
+
+fn budget(compressed: u64, limits: Limits, left: u64) -> u64 {
+    compressed
+        .saturating_mul(limits.ratio)
+        .max(1 << 20)
+        .min(left)
 }
 
 /// Extracts a `.tar.gz` into `dest`. Links and special files are skipped.
@@ -183,6 +224,27 @@ mod tests {
         let result = extract_zip(zip.path(), dir.path(), Limits::default(), |_| true);
         assert!(matches!(result, Err(AppError::InvalidData(_))));
         assert!(!dir.path().join("zeros").exists());
+
+        let read = |limits| {
+            read_zip(
+                zip.path(),
+                limits,
+                |_| true,
+                |_, reader| {
+                    io::copy(reader, &mut io::sink())?;
+                    Ok(())
+                },
+            )
+        };
+        assert!(matches!(
+            read(Limits::default()),
+            Err(AppError::InvalidData(_))
+        ));
+        let ratio = Limits {
+            ratio: 100_000,
+            ..Limits::default()
+        };
+        assert!(read(ratio).is_ok());
 
         let few = Limits {
             entries: 1,
