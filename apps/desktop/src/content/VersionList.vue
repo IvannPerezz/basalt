@@ -7,19 +7,21 @@ import { errorText } from '../errors'
 import { useFormat } from '../format'
 import { loaderNames } from '../instance/loaders'
 import VersionPicker from '../instance/VersionPicker.vue'
-import { commands, type ContentVersion, type InstanceView, type ProjectKind } from '../ipc/bindings'
+import { commands, type ContentVersion, type InstanceView, type PluginServer, type ProjectKind } from '../ipc/bindings'
 import CollapseBox from '../ui/CollapseBox.vue'
 import SkeletonBox from '../ui/SkeletonBox.vue'
 import StateMessage from '../ui/StateMessage.vue'
 import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiButton from '../ui/UiButton.vue'
+import { isSoftware, runs, softwareNames } from '../servers/software'
 import { kindOf, works } from './kinds'
 import RichText from './RichText.vue'
 
-const { versions, kinds, instance, current } = defineProps<{
+const { versions, kinds, instance, server, current } = defineProps<{
   versions: readonly ContentVersion[]
   kinds: readonly ProjectKind[]
   instance?: InstanceView | undefined
+  server?: PluginServer | undefined
   /** Installed version. */
   current?: string | null | undefined
 }>()
@@ -36,10 +38,16 @@ const shown = computed(() =>
   versions.filter(
     (version) =>
       (!game.value || version.games.includes(game.value)) &&
-      (!instance || !compatible.value || works(version, kindOf(version.loaders, kinds), instance)),
+      (!compatible.value ||
+        ((!instance || works(version, kindOf(version.loaders, kinds), instance)) &&
+          (!server || runs(version, server)))),
   ),
 )
-const names: Record<string, string> = { ...loaderNames, iris: 'Iris', optifine: 'OptiFine' }
+const target = computed(() => (instance ?? server)?.name)
+/** What can be installed somewhere. */
+const usable = ({ loaders }: ContentVersion) =>
+  kinds.includes('modpack') || kindOf(loaders, kinds) || (kinds.includes('plugin') && loaders.some(isSoftware))
+const names: Record<string, string> = { ...loaderNames, ...softwareNames, iris: 'Iris', optifine: 'OptiFine' }
 const about = ({ loaders, games: list }: ContentVersion) =>
   [
     loaders.flatMap((loader) => names[loader] ?? []).join(', '),
@@ -66,11 +74,11 @@ async function open(id: string): Promise<void> {
 <template>
   <div class="grid gap-3">
     <div class="flex flex-wrap items-center gap-4">
-      <label v-if="instance" class="flex items-center gap-2.5">
-        <ToggleSwitch v-model="compatible" :label="t('project.compatible', { name: instance.name })" />
-        {{ t('project.compatible', { name: instance.name }) }}
+      <label v-if="target" class="flex items-center gap-2.5">
+        <ToggleSwitch v-model="compatible" :label="t('project.compatible', { name: target })" />
+        {{ t('project.compatible', { name: target }) }}
       </label>
-      <div v-if="!instance || !compatible" class="w-72">
+      <div v-if="!target || !compatible" class="w-72">
         <VersionPicker v-model="game" :choices="games" :label="t('create.game')" :empty="t('discover.any')">
           <UiButton class="mt-3 w-full" :disabled="!game" @click="game = ''">{{ t('discover.any') }}</UiButton>
         </VersionPicker>
@@ -92,7 +100,7 @@ async function open(id: string): Promise<void> {
             </span>
           </button>
           <span v-if="version.id === current" class="font-semibold text-(--good-text)">{{ t('content.installed') }}</span>
-          <UiButton v-else-if="kinds.includes('modpack') || kindOf(version.loaders, kinds)" @click="emit('install', version)">
+          <UiButton v-else-if="usable(version)" @click="emit('install', version)">
             <Download /> {{ t('play.install') }}
           </UiButton>
         </div>

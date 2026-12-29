@@ -22,6 +22,8 @@ const routes: RouteRecordRaw[] = [
     props: true,
   },
   { path: '/skins', name: 'skins', component: () => import('./views/SkinsView.vue') },
+  { path: '/servers', name: 'servers', component: () => import('./views/ServersView.vue') },
+  { path: '/server/:id', name: 'server', component: () => import('./views/ServerView.vue'), props: true },
   { path: '/screenshots', name: 'screenshots', component: () => import('./views/ScreenshotsView.vue') },
   {
     path: '/settings/:section?',

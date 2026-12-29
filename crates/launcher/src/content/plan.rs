@@ -217,7 +217,7 @@ impl Launcher {
         Ok(plan)
     }
 
-    async fn resolve_plan(
+    pub(super) async fn resolve_plan(
         &self,
         target: &Target,
         requests: Vec<ContentRequest>,
@@ -393,7 +393,17 @@ impl Launcher {
             .map(|(entry, _)| entry)
             .filter(|entry| !entry.locked && !pack.as_ref().is_some_and(|pack| pack.owns(entry)))
             .collect();
-        let newest = self.newest_for(&target, &free).await?;
+        self.updates_of(&target, &entries, &free).await
+    }
+
+    /// Newer versions of the files that are `free` to change.
+    pub(super) async fn updates_of(
+        &self,
+        target: &Target,
+        entries: &[(Entry, bool)],
+        free: &[&Entry],
+    ) -> Result<Vec<Update>, AppError> {
+        let newest = self.newest_for(target, free).await?;
         let newer = |entry: &Entry| {
             let (_, link, hash) = linked(entry).filter(|(_, link, _)| !link.is_blank())?;
             newest

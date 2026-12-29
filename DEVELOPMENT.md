@@ -56,6 +56,8 @@ about 10 events per second.
   them, and `downloadByHand` waits for them before installing.
 - `crates/launcher/src/places.rs`: worlds and servers of an instance. `nbt.rs` reads and writes the format of the game,
   keeping what it does not understand, and `ping.rs` asks a server how it is.
+- `crates/launcher/src/content/plugins.rs`: folders of servers that the user registers, and their plugins.
+  `apps/desktop/src/servers` has their screens.
 - `crates/launcher/src/skins.rs`: skins that the user keeps, in `launcher.db`, and how an account looks. `auth/src/skin.rs`
   reads the textures. `apps/desktop/src/skins` has the 3D view, which is our own WebGL: `model.ts` has the shape of the
   player.
@@ -169,7 +171,13 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   it. Changes that were not saved wait in memory until the app closes.
 - Logs are only read in the file editor, because what it shows has the secrets hidden.
 - Backups of worlds go to `backups/`, where the game leaves its own.
-- Plugins are for servers: the core refuses them in an instance.
+- Plugins are for servers: the core refuses them in an instance. A server is only a folder that the user registered,
+  outside our data. Only its folder of plugins changes, and forgetting the server leaves everything there.
+- What a server had before its last change is copied to `previous/<server>`, because it may be on another disk. Only
+  that change can be undone. What is known about its plugins stays in memory.
+- Paper runs plugins of Spigot and Bukkit, but Folia only its own. A proxy has no game version, so its plugins are not
+  filtered by it.
+- Java keeps the plugins of a running server open in Windows, so changing them fails with `file_in_use`.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.
 - Skins are drawn again before saving or sending them, so only their pixels stay. The old ones of 64×32 become

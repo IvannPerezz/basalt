@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-plugins"
+description = "Enables the import_plugins command without any pre-configured scope."
+commands.allow = ["import_plugins"]
+
+[[permission]]
+identifier = "deny-import-plugins"
+description = "Denies the import_plugins command without any pre-configured scope."
+commands.deny = ["import_plugins"]

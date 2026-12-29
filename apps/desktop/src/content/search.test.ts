@@ -48,6 +48,6 @@ describe('kinds', () => {
   it('tells what each version is', () => {
     expect(kindOf(['datapack'], ['mod', 'datapack'])).toBe('datapack')
     expect(kindOf(['datapack', 'fabric'], ['mod'])).toBe('mod')
-    expect(kindOf(['paper'], ['plugin'])).toBeUndefined()
+    expect(kindOf(['paper'], ['mod', 'plugin'])).toBeUndefined()
   })
 })

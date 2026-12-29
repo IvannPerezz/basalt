@@ -11,8 +11,7 @@ The UI never shows anything listed here.
   - Check whether the Windows 11 snap layouts menu is feasible; ask before adding native code
   - The message for duplicate mods comes from old Forge texts and has not been seen in a real game
 - [ ] Phase 5: Modrinth. Built and tested with the real service, also dropping files; playing with
-      mods waits for the same approval as phase 2. Left:
-  - Plugins (phase 8) are not in the search
+      mods waits for the same approval as phase 2
 - [ ] Phase 6: modpacks. Built and tested with real packs of 48 and 311 mods; playing waits for the same
       approval as phase 2. Left:
   - Check with an installed build that `.mrpack` files and `basalt://` links open the app; until then only
@@ -25,7 +24,7 @@ The UI never shows anything listed here.
   - Complete a real modpack with restricted files through the dialog, which is what closes this phase
   - ZIP packs open from the file dialog. Dropping one on the window does nothing, because a `.zip` can also be
     a resource pack
-- [ ] Phase 8: parity. Worlds, servers, files, screenshots and skins are built. Left:
+- [ ] Phase 8: parity. Worlds, servers, files, screenshots, skins and plugins of servers are built. Left:
   - Opening a world or a server directly was not tested with the game: it waits for the same approval as phase 2
   - The worlds of the tests are made by us. Check one of 26.x, whose `level.dat` moved some values
   - Restore a backup, recent worlds and servers in the home page
@@ -35,5 +34,7 @@ The UI never shows anything listed here.
   - Changing the skin or the cape was only tested with an invented service: the real one waits for the same
     approval as phase 2
   - The default skins of the game are not offered, and the skins of other players cannot be looked up
-  - Plugins, shared settings, shortcuts, mclo.gs and Discord
+  - Plugins were tested with an invented folder, not with a server that is running. Those of CurseForge do not say
+    which software they are for, so they are taken as Bukkit ones
+  - Shared settings, shortcuts, mclo.gs and Discord
 - [ ] Phase 9: release

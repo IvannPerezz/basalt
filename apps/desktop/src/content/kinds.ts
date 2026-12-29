@@ -1,13 +1,14 @@
 import { Blocks, Database, Image, Sun } from '@lucide/vue'
 
 import type { ContentVersion, InstanceView, ProjectKind } from '../ipc/bindings'
+import { isSoftware, SOFTWARE } from '../servers/software'
 
 /** What an instance can have. Modpacks and plugins of servers are not here. */
 export const KINDS = ['mod', 'resourcepack', 'datapack', 'shader'] as const satisfies readonly ProjectKind[]
 export type Kind = (typeof KINDS)[number]
 
-/** What can be looked for. A modpack is not inside an instance: it is one. */
-export const SHELVES = ['mod', 'modpack', 'resourcepack', 'datapack', 'shader'] as const satisfies readonly ProjectKind[]
+/** What can be looked for. A modpack is not inside an instance: it is one. Plugins are for servers. */
+export const SHELVES = ['mod', 'modpack', 'resourcepack', 'datapack', 'shader', 'plugin'] as const satisfies readonly ProjectKind[]
 export type Shelf = (typeof SHELVES)[number]
 export const isShelf = (kind: unknown): kind is Shelf => SHELVES.some((one) => one === kind)
 
@@ -22,11 +23,13 @@ export const loadersOf: Record<Shelf, readonly string[]> = {
   resourcepack: [],
   datapack: [],
   shader: ['iris', 'optifine'],
+  plugin: SOFTWARE,
 }
 /** Searches answer with loaders among the categories. */
 export const isLoader = (name: string) =>
-  /^(?:minecraft|datapack|modloader|rift|java-agent|ornithe|nilloader)$|fabric|forge|babric|quilt|liteloader/.test(name) ||
-  SHADERS.includes(name)
+  /^(?:minecraft|datapack|modloader|rift|java-agent|ornithe|nilloader|geyser)$|fabric|forge|babric|quilt|liteloader/.test(name) ||
+  SHADERS.includes(name) ||
+  isSoftware(name)
 const SHADERS = ['iris', 'optifine', 'canvas', 'vanilla']
 
 type Target = Pick<InstanceView, 'game' | 'loader'>
@@ -38,12 +41,13 @@ export function modLoaders({ game, loader }: Target): string[] {
   return loader ? [loader.kind] : []
 }
 
-/** What a version is, by its loaders. */
+/** What a version is in an instance, by its loaders. Nothing if it is a plugin. */
 export function kindOf(loaders: readonly string[], known: readonly ProjectKind[]): Kind | undefined {
   if (loaders.some((loader) => loadersOf.mod.includes(loader))) return 'mod'
   if (loaders.includes('minecraft')) return 'resourcepack'
   if (loaders.includes('datapack')) return 'datapack'
   if (loaders.some((loader) => SHADERS.includes(loader))) return 'shader'
+  if (loaders.some(isSoftware)) return undefined
   return known.includes('mod') ? 'mod' : undefined
 }
 

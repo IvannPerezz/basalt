@@ -34,6 +34,7 @@ pub enum ErrorCode {
     SecretStorage,
     Busy,
     Conflict,
+    FileInUse,
     Changed,
     NotText,
     NoWorld,
@@ -119,6 +120,9 @@ pub enum AppError {
     /// A file or a mod is already there.
     #[error("it is already there: {0}")]
     Conflict(String),
+    /// Another program does not let it change, such as a server that is running.
+    #[error("another program is using {0}")]
+    FileInUse(String),
     /// Someone else changed a file that is being edited.
     #[error("it changed meanwhile: {0}")]
     Changed(String),
@@ -179,6 +183,7 @@ impl AppError {
             },
             Self::Busy(_) => ErrorCode::Busy,
             Self::Conflict(_) => ErrorCode::Conflict,
+            Self::FileInUse(_) => ErrorCode::FileInUse,
             Self::Changed(_) => ErrorCode::Changed,
             Self::NotText(_) => ErrorCode::NotText,
             Self::NoWorld => ErrorCode::NoWorld,

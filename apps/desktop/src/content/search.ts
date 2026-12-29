@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 
-import type { InstanceView, SearchQuery, Sort } from '../ipc/bindings'
+import type { InstanceView, PluginServer, SearchQuery, Sort } from '../ipc/bindings'
+import { pluginLoaders } from '../servers/software'
 import { modLoaders, type Shelf } from './kinds'
 import type { Choice } from './sources'
 
@@ -32,7 +33,7 @@ export const filters = reactive<Filters>({
 })
 
 /**
- * The version and the loader of an instance replace the ones of the filters. What only Modrinth
+ * The version and the loader of an instance or a server replace the ones of the filters. What only Modrinth
  * understands is left out when others are asked too, because its screen does not show it.
  */
 export function toQuery(
@@ -40,18 +41,21 @@ export function toQuery(
   { text, sort, page, game, loaders, categories, clientOnly, openSource }: Filters,
   instance?: Pick<InstanceView, 'game' | 'loader'>,
   source: Choice = 'modrinth',
+  server?: Pick<PluginServer, 'game' | 'software'>,
 ): SearchQuery {
   const modrinth = source === 'modrinth'
   const own = modrinth || game ? loaders : []
-  const chosen = instance && kind === 'mod' ? modLoaders(instance) : own
+  const preset = instance && kind === 'mod' ? modLoaders(instance) : server && pluginLoaders(server)
+  const target = instance ?? server
+  const version = target ? target.game : game
   return {
     text: text.trim(),
     kind,
     sort,
     offset: page * PAGE,
     limit: PAGE,
-    games: instance ? [instance.game] : game ? [game] : [],
-    loaders: chosen,
+    games: version ? [version] : [],
+    loaders: preset ?? own,
     categories: source === 'both' ? [] : categories,
     client_only: modrinth && clientOnly && kind === 'mod',
     open_source: modrinth && openSource,

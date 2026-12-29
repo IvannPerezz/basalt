@@ -12,12 +12,15 @@ mod pack;
 #[cfg(test)]
 mod pack_tests;
 mod plan;
+mod plugins;
+#[cfg(test)]
+mod plugins_tests;
 #[cfg(test)]
 mod tests;
 
 use std::{
     collections::{HashMap, HashSet},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::Mutex,
 };
 
@@ -47,6 +50,8 @@ pub use plan::{
     Chosen, ContentRequest, GameChange, InstallPlan, OptionalItem, PlanItem, PlanProblem,
     ProjectRef, Stopped, Update,
 };
+pub(crate) use plugins::Known;
+pub use plugins::{PluginServer, ServerForm, ServerGuess, Software};
 
 /// Changes that can be undone. The files of older ones are deleted.
 const KEPT_CHANGES: usize = 10;
@@ -570,26 +575,7 @@ impl Launcher {
             .map(|(entry, _)| entry)
             .filter(|entry| !entry.looked_up && entry.sha1.is_some())
             .collect();
-        let mut files = Vec::new();
-        for entry in &unknown {
-            // One that just disappeared will be noticed the next time.
-            if let (Some(sha1), Some((path, _))) = (&entry.sha1, files::locate(&game, &entry.path)?)
-            {
-                files.push((sha1.clone(), path));
-            }
-        }
-        if !files.is_empty() {
-            let never = CancellationToken::new();
-            let (found, unsure) = self.identify(files, &never).await?;
-            let names = self.names(found.values(), &never).await?;
-            for entry in &mut unknown {
-                let version = entry.sha1.as_ref().and_then(|hash| found.get(hash));
-                // Those that nobody knows are asked about again if a source did not answer.
-                entry.looked_up = version.is_some() || !unsure;
-                if let Some(version) = version {
-                    entry.link = Some(self.link(version, names.get(&version.project)));
-                }
-            }
+        if self.look_up(&game, &mut unknown).await? {
             let _moving = self.moving.lock().await;
             // Something may have changed while waiting for the answer.
             let now: HashMap<String, Entry> = self
@@ -602,6 +588,33 @@ impl Launcher {
             self.store.save_content(id, &[], &unknown)?;
         }
         self.content(id).await
+    }
+
+    /// Asks the sources about some files. Returns whether there was something to ask.
+    async fn look_up(&self, game: &Path, unknown: &mut [Entry]) -> Result<bool, AppError> {
+        let mut files = Vec::new();
+        for entry in &*unknown {
+            // One that just disappeared will be noticed the next time.
+            if let (Some(sha1), Some((path, _))) = (&entry.sha1, files::locate(game, &entry.path)?)
+            {
+                files.push((sha1.clone(), path));
+            }
+        }
+        if files.is_empty() {
+            return Ok(false);
+        }
+        let never = CancellationToken::new();
+        let (found, unsure) = self.identify(files, &never).await?;
+        let names = self.names(found.values(), &never).await?;
+        for entry in unknown {
+            let version = entry.sha1.as_ref().and_then(|hash| found.get(hash));
+            // Those that nobody knows are asked about again if a source did not answer.
+            entry.looked_up = version.is_some() || !unsure;
+            if let Some(version) = version {
+                entry.link = Some(self.link(version, names.get(&version.project)));
+            }
+        }
+        Ok(true)
     }
 
     /// Projects of some versions, by identifier.

@@ -9,12 +9,13 @@ import { commands, type GameVersion } from '../ipc/bindings'
 import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiChip from '../ui/UiChip.vue'
+import { softwareNames } from '../servers/software'
 import { categories, loadCategories, useCategoryName } from './categories'
 import { loadersOf, type Shelf } from './kinds'
 import { filters } from './search'
 import { source } from './sources'
 
-/** With an instance, its version and loader are used instead of asking for them. */
+/** With an instance or a server, its version and loader are used instead of asking for them. */
 const { kind, preset } = defineProps<{ kind: Shelf; preset: boolean }>()
 const { t } = useI18n()
 const nameOf = useCategoryName()
@@ -39,7 +40,7 @@ const loaders = computed(() => {
 const gameChoices = computed<Choice[]>(() =>
   games.value.filter((one) => everything.value || one.kind === 'release').map(({ id }) => ({ value: id })),
 )
-const names: Record<string, string> = { ...loaderNames, iris: 'Iris', optifine: 'OptiFine' }
+const names: Record<string, string> = { ...loaderNames, ...softwareNames, iris: 'Iris', optifine: 'OptiFine' }
 const groups = computed(() => {
   const all = mine.value.filter((one) => one.kind === kind)
   return [...new Set(all.map((one) => one.group))].map((group) => ({
@@ -75,8 +76,8 @@ function toggle(list: 'loaders' | 'categories', name: string, on: boolean): void
         </div>
       </VersionPicker>
     </section>
-    <section v-if="loaders.length && !(preset && kind === 'mod')">
-      <h2 class="mb-2 text-xs text-soft">{{ t('create.loader') }}</h2>
+    <section v-if="loaders.length && !(preset && (kind === 'mod' || kind === 'plugin'))">
+      <h2 class="mb-2 text-xs text-soft">{{ t(kind === 'plugin' ? 'plugins.software' : 'create.loader') }}</h2>
       <div class="flex flex-wrap gap-1.5">
         <UiChip
           v-for="loader in loaders"

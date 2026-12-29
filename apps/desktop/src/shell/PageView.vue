@@ -26,7 +26,7 @@ watch(
   <main ref="page" class="min-w-0 overflow-x-hidden overflow-y-auto pt-11">
     <div class="h-full">
       <RouterView v-slot="{ Component }">
-        <component :is="Component" :key="$route.name === 'instance' || $route.name === 'project' ? $route.path : $route.name" />
+        <component :is="Component" :key="['instance', 'project', 'server'].includes(String($route.name)) ? $route.path : $route.name" />
       </RouterView>
     </div>
   </main>

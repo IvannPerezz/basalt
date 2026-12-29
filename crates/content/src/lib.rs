@@ -14,7 +14,7 @@ use basalt_core::error::AppError;
 use tokio_util::sync::CancellationToken;
 
 pub use curseforge::{CurseForge, CurseForgeTransport, Direct, fingerprint};
-pub use jar::{ModInfo, read_mod};
+pub use jar::{ModInfo, read_mod, read_plugin};
 pub use model::{
     Category, Channel, Dependency, DependencyKind, File, Hit, License, Link, LinkKind, LocalFile,
     Picture, Project, ProjectKind, SearchPage, SearchQuery, Sort, Source, Version, VersionFilter,

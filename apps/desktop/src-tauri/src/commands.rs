@@ -17,8 +17,9 @@ use basalt_launcher::{
     Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices, ExportRequest,
     FileEntry, GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher,
     LoaderVersionId, LogFile, LogKind, ManualFile, NewInstance, NewLook, OtherInstances, PackPlan,
-    PackSource, PlayTarget, ProjectRef, SavedSkin, Screenshot, Server, ServerPlace, ServerStatus,
-    Settings, SkinFile, StorageUse, TextFile, Update, Worlds, total_memory_mb,
+    PackSource, PlayTarget, PluginServer, ProjectRef, SavedSkin, Screenshot, Server, ServerForm,
+    ServerGuess, ServerPlace, ServerStatus, Settings, SkinFile, StorageUse, TextFile, Update,
+    Worlds, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -621,6 +622,7 @@ pub enum Choice {
     Content,
     Folder,
     Skin,
+    Plugin,
 }
 
 async fn ask(open: impl FnOnce(Box<dyn FnOnce(Vec<FilePath>) + Send>)) -> Result<Vec<PathBuf>> {
@@ -646,6 +648,10 @@ pub async fn choose(window: WebviewWindow, choice: Choice) -> Result<Vec<PathBuf
             let dialog = dialog.add_filter("Mods, packs", &["jar", "zip"]);
             ask(|answer| dialog.pick_files(move |paths| answer(paths.unwrap_or_default()))).await
         }
+        Choice::Plugin => {
+            let dialog = dialog.add_filter("Plugins", &["jar"]);
+            ask(|answer| dialog.pick_files(move |paths| answer(paths.unwrap_or_default()))).await
+        }
         Choice::Skin => {
             let dialog = dialog.add_filter("Skin", &["png"]);
             ask(|answer| dialog.pick_file(move |path| answer(path.into_iter().collect()))).await
@@ -667,6 +673,10 @@ pub enum Place {
         path: String,
     },
     Instance {
+        id: String,
+    },
+    /// Folder of a server.
+    Server {
         id: String,
     },
     Repository,
@@ -691,6 +701,7 @@ pub async fn open_place(
         Place::Data => open_outside(core.get()?.data_dirs().root()),
         Place::Instance { id } => open_outside(core.get()?.folder(&id)?),
         Place::Folder { id, path } => open_outside(core.get()?.folder_of(&id, path).await?),
+        Place::Server { id } => open_outside(core.get()?.plugin_server_folder(&id)?),
         Place::Repository => open_outside(identity::REPOSITORY),
         Place::Page { url } => {
             // Written by strangers: never open anything but a page.
@@ -734,6 +745,107 @@ pub async fn account_face(core: State<'_, Core>, id: Uuid) -> Result<String> {
 pub async fn refresh_account(core: State<'_, Core>, id: Uuid) -> Result<Account> {
     let cancel = CancellationToken::new();
     Ok(core.get()?.accounts().refresh_profile(id, &cancel).await?)
+}
+
+/// Servers of the user, for their plugins.
+#[tauri::command]
+pub async fn plugin_servers(core: State<'_, Core>) -> Result<Vec<PluginServer>> {
+    Ok(core.get()?.plugin_servers()?)
+}
+
+/// What a folder seems to have.
+#[tauri::command]
+pub async fn guess_server(core: State<'_, Core>, folder: PathBuf) -> Result<ServerGuess> {
+    Ok(core.get()?.guess_server(folder).await?)
+}
+
+/// Registers a server, or changes one.
+#[tauri::command]
+pub async fn save_plugin_server(
+    core: State<'_, Core>,
+    id: Option<String>,
+    form: ServerForm,
+) -> Result<PluginServer> {
+    Ok(core.get()?.save_plugin_server(id.as_deref(), form)?)
+}
+
+/// Its folder stays as it is.
+#[tauri::command]
+pub async fn forget_plugin_server(core: State<'_, Core>, id: String) -> Result<()> {
+    Ok(core.get()?.forget_plugin_server(&id)?)
+}
+
+#[tauri::command]
+pub async fn plan_plugins(
+    core: State<'_, Core>,
+    id: String,
+    requests: Vec<ContentRequest>,
+) -> Result<InstallPlan> {
+    Ok(core.get()?.plan_plugins(&id, requests).await?)
+}
+
+#[tauri::command]
+pub async fn plugin_updates(core: State<'_, Core>, id: String) -> Result<Vec<Update>> {
+    Ok(core.get()?.plugin_updates(&id).await?)
+}
+
+/// Reads the folder of plugins of a server.
+#[tauri::command]
+pub async fn plugins(core: State<'_, Core>, id: String) -> Result<ContentList> {
+    Ok(core.get()?.plugins(&id).await?)
+}
+
+/// Finds out which projects they are.
+#[tauri::command]
+pub async fn identify_plugins(core: State<'_, Core>, id: String) -> Result<ContentList> {
+    Ok(core.get()?.identify_plugins(&id).await?)
+}
+
+/// Installs exactly these versions.
+#[tauri::command]
+pub async fn install_plugins(
+    core: State<'_, Core>,
+    id: String,
+    chosen: Vec<Chosen>,
+) -> Result<ContentList> {
+    Ok(core.get()?.install_plugins(&id, chosen).await?)
+}
+
+/// Adds files of the user.
+#[tauri::command]
+pub async fn import_plugins(
+    core: State<'_, Core>,
+    id: String,
+    files: Vec<PathBuf>,
+) -> Result<ContentList> {
+    Ok(core.get()?.import_plugins(&id, files).await?)
+}
+
+/// Enables or disables plugins.
+#[tauri::command]
+pub async fn enable_plugins(
+    core: State<'_, Core>,
+    id: String,
+    paths: Vec<String>,
+    enabled: bool,
+) -> Result<ContentList> {
+    Ok(core.get()?.enable_plugins(&id, &paths, enabled).await?)
+}
+
+/// Removes plugins. It can be undone.
+#[tauri::command]
+pub async fn remove_plugins(
+    core: State<'_, Core>,
+    id: String,
+    paths: Vec<String>,
+) -> Result<ContentList> {
+    Ok(core.get()?.remove_plugins(&id, &paths).await?)
+}
+
+/// Takes back the last change.
+#[tauri::command]
+pub async fn undo_plugins(core: State<'_, Core>, id: String) -> Result<ContentList> {
+    Ok(core.get()?.undo_plugins(&id).await?)
 }
 
 /// Skins that the user keeps.

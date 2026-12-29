@@ -7,7 +7,7 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
-use basalt_content::{ProjectKind, read_mod};
+use basalt_content::{ProjectKind, read_mod, read_plugin};
 use basalt_core::{
     error::AppError,
     paths::{DataDirs, safe_join},
@@ -83,7 +83,9 @@ fn list(game: &Path, folder: &str, kind: ProjectKind, found: &mut Vec<Found>) {
             let ending = Path::new(plain).extension().and_then(|e| e.to_str());
             let ending = ending.map(str::to_ascii_lowercase);
             let wanted = match kind {
-                ProjectKind::Mod => meta.is_file() && ending.as_deref() == Some("jar"),
+                ProjectKind::Mod | ProjectKind::Plugin => {
+                    meta.is_file() && ending.as_deref() == Some("jar")
+                }
                 ProjectKind::Shader => meta.is_dir() || ending.as_deref() == Some("zip"),
                 _ => {
                     ending.as_deref() == Some("zip") && meta.is_file()
@@ -143,9 +145,14 @@ pub(super) fn describe(
     loader: Option<&str>,
 ) -> Result<(), AppError> {
     entry.sha1 = Some(sha1_file(path)?);
-    if entry.kind == ProjectKind::Mod {
+    let read = match entry.kind {
+        ProjectKind::Mod => Some(read_mod(path, loader)),
+        ProjectKind::Plugin => Some(read_plugin(path, loader)),
+        _ => None,
+    };
+    if let Some(info) = read {
         // A damaged file is shown too, so it can be removed.
-        let info = read_mod(path, loader).ok().flatten().unwrap_or_default();
+        let info = info.ok().flatten().unwrap_or_default();
         entry.name = info.name;
         entry.version = info.version;
         entry.mod_id = Some(info.id).filter(|id| !id.is_empty());
@@ -175,6 +182,22 @@ pub(super) fn scan(game: &Path, known: Vec<Entry>, loader: Option<&str>) -> Resu
             list(game, &place, ProjectKind::DataPack, &mut found);
         }
     }
+    Ok(compare(game, found, known, loader))
+}
+
+/// Reads the plugins of a server, as [`scan`] does with an instance.
+pub(super) fn scan_plugins(
+    parent: &Path,
+    folder: &str,
+    known: Vec<Entry>,
+    software: &str,
+) -> Vec<(Entry, bool)> {
+    let mut found = Vec::new();
+    list(parent, folder, ProjectKind::Plugin, &mut found);
+    compare(parent, found, known, Some(software)).entries
+}
+
+fn compare(game: &Path, mut found: Vec<Found>, known: Vec<Entry>, loader: Option<&str>) -> Scan {
     // Only Windows lists folders in order.
     found.sort_by(|a, b| a.path.cmp(&b.path));
     let mut known: HashMap<String, Entry> = known
@@ -215,7 +238,7 @@ pub(super) fn scan(game: &Path, known: Vec<Entry>, loader: Option<&str>) -> Resu
         scan.entries.push((entry, file.enabled));
     }
     scan.gone = known.into_keys().collect();
-    Ok(scan)
+    scan
 }
 
 #[derive(Default)]
@@ -398,11 +421,15 @@ fn free_name(path: &Path) -> PathBuf {
     }
 }
 
+/// Deletes a folder. A download that was cancelled may still be closing its file, so it insists.
 pub(super) fn remove_folder(path: &Path) {
-    if let Err(error) = fs::remove_dir_all(path)
-        && error.kind() != io::ErrorKind::NotFound
-    {
-        tracing::warn!(%error, "previous files not deleted");
+    for left in (0..5).rev() {
+        match fs::remove_dir_all(path) {
+            Ok(()) => return,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+            Err(error) if left == 0 => tracing::warn!(%error, "previous files not deleted"),
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(40)),
+        }
     }
 }
 

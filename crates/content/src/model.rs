@@ -59,7 +59,8 @@ impl ProjectKind {
         kinds
     }
 
-    /// Loaders that can use this kind of content in an instance with the loader `loader`.
+    /// Loaders that can use this kind of content in an instance with the loader `loader`. For plugins
+    /// it is the software of the server.
     #[must_use]
     pub fn loaders(self, loader: Option<&str>, game: &str) -> Vec<String> {
         let names: &[&str] = match (self, loader) {
@@ -70,6 +71,13 @@ impl ProjectKind {
             (Self::Mod, Some("quilt")) => &["quilt", "fabric"],
             (Self::Mod, Some("neoforge")) if game == "1.20.1" => &["neoforge", "forge"],
             (Self::Mod, Some(loader)) => return vec![loader.into()],
+            // Paper runs what was made for Spigot, and Spigot what was made for Bukkit. Folia only runs
+            // what says that it is ready for it.
+            (Self::Plugin, Some("purpur")) => &["purpur", "paper", "spigot", "bukkit"],
+            (Self::Plugin, Some("paper")) => &["paper", "spigot", "bukkit"],
+            (Self::Plugin, Some("spigot")) => &["spigot", "bukkit"],
+            (Self::Plugin, Some("waterfall")) => &["waterfall", "bungeecord"],
+            (Self::Plugin, Some(software)) => return vec![software.into()],
             (Self::Mod | Self::Modpack | Self::Plugin, _) => &[],
         };
         names.iter().map(|&name| name.into()).collect()

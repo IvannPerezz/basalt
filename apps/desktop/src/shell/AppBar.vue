@@ -8,6 +8,7 @@ import AccountButton from '../accounts/AccountButton.vue'
 import InstanceIcon from '../instance/InstanceIcon.vue'
 import { useApp } from '../stores/app'
 import { useInstances } from '../stores/instances'
+import { useServers } from '../stores/servers'
 import DownloadIndicator from '../ui/DownloadIndicator.vue'
 import ProgressBar from '../ui/ProgressBar.vue'
 import TitleBar from '../ui/TitleBar.vue'
@@ -19,6 +20,7 @@ import { pageTitle } from './title'
 const { t } = useI18n()
 const app = useApp()
 const instances = useInstances()
+const servers = useServers()
 const route = useRoute()
 const router = useRouter()
 
@@ -35,12 +37,16 @@ const crumbs = computed(() => {
     const name = instances.byId(String(route.params.id))?.name ?? ''
     return [{ text: t('nav.library'), to: { name: 'library' } }, { text: name }]
   }
+  if (route.name === 'server') {
+    const name = servers.byId(String(route.params.id))?.name ?? ''
+    return [{ text: t('nav.servers'), to: { name: 'servers' } }, { text: name }]
+  }
   if (route.name === 'settings') return [{ text: t('nav.settings') }]
   if (route.name === 'discover') return [{ text: t('nav.discover') }]
   if (route.name === 'project') {
     return [{ text: t('nav.discover'), to: { name: 'discover' } }, { text: pageTitle.value }]
   }
-  if (route.name === 'screenshots' || route.name === 'skins') return [{ text: t(`nav.${route.name}`) }]
+  if (route.name === 'screenshots' || route.name === 'skins' || route.name === 'servers') return [{ text: t(`nav.${route.name}`) }]
   return [{ text: t(route.name === 'library' ? 'nav.library' : 'nav.home') }]
 })
 

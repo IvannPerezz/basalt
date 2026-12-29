@@ -111,6 +111,30 @@ export const commands = {
 	accountFace: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("account_face", { id }, options),
 	/** Reads the name and skin of an account again. */
 	refreshAccount: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Account>("refresh_account", { id }, options),
+	/** Servers of the user, for their plugins. */
+	pluginServers: (options?: InvokeOptions) => __TAURI_INVOKE<PluginServer[]>("plugin_servers", undefined, options),
+	/** What a folder seems to have. */
+	guessServer: (folder: string, options?: InvokeOptions) => __TAURI_INVOKE<ServerGuess>("guess_server", { folder }, options),
+	/** Registers a server, or changes one. */
+	savePluginServer: (id: string | null, form: ServerForm, options?: InvokeOptions) => __TAURI_INVOKE<PluginServer>("save_plugin_server", { id, form }, options),
+	/** Its folder stays as it is. */
+	forgetPluginServer: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("forget_plugin_server", { id }, options),
+	/** Reads the folder of plugins of a server. */
+	plugins: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("plugins", { id }, options),
+	/** Finds out which projects they are. */
+	identifyPlugins: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("identify_plugins", { id }, options),
+	planPlugins: (id: string, requests: ContentRequest[], options?: InvokeOptions) => __TAURI_INVOKE<InstallPlan>("plan_plugins", { id, requests }, options),
+	/** Installs exactly these versions. */
+	installPlugins: (id: string, chosen: Chosen[], options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("install_plugins", { id, chosen }, options),
+	/** Adds files of the user. */
+	importPlugins: (id: string, files: string[], options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("import_plugins", { id, files }, options),
+	/** Enables or disables plugins. */
+	enablePlugins: (id: string, paths: string[], enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("enable_plugins", { id, paths, enabled }, options),
+	/** Removes plugins. It can be undone. */
+	removePlugins: (id: string, paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("remove_plugins", { id, paths }, options),
+	pluginUpdates: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Update[]>("plugin_updates", { id }, options),
+	/** Takes back the last change. */
+	undoPlugins: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("undo_plugins", { id }, options),
 	useAccount: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("use_account", { id }, options),
 	/** Skins that the user keeps. */
 	skins: (options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("skins", undefined, options),
@@ -227,7 +251,7 @@ export type ChangeKind = "install" | "update" | "remove" | "import" |
 "pack";
 
 /**  What the user can choose with the dialog of the system. */
-export type Choice = "pack" | "content" | "folder" | "skin";
+export type Choice = "pack" | "content" | "folder" | "skin" | "plugin";
 
 /**  An exact version of a plan that was accepted. */
 export type Chosen = {
@@ -394,7 +418,7 @@ export type DeviceCode = {
 };
 
 /**  Stable identifier the frontend uses to pick a translated message. */
-export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "changed" | "not_text" | "no_world" | "already_running" | "no_account" | "key_refused" | "no_key" | "hook_failed" | "cancelled" | "internal";
+export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "file_in_use" | "changed" | "not_text" | "no_world" | "already_running" | "no_account" | "key_refused" | "no_key" | "hook_failed" | "cancelled" | "internal";
 
 export type ExportChoices = {
 	entries: ExportEntry[],
@@ -743,7 +767,9 @@ export type Picture = {
 /**  The only places the UI can open outside the app. */
 export type Place = { type: "data" } | 
 /**  A folder of an instance. An empty path is the game folder. */
-{ type: "folder"; id: string; path: string } | { type: "instance"; id: string } | { type: "repository" } | { type: "device_sign_in" } | 
+{ type: "folder"; id: string; path: string } | { type: "instance"; id: string } | 
+/**  Folder of a server. */
+{ type: "server"; id: string } | { type: "repository" } | { type: "device_sign_in" } | 
 /**  A page that a project links to. */
 { type: "page"; url: string };
 
@@ -769,6 +795,15 @@ export type PlanProblem = { kind: "no_version"; project: string; needed_by?: str
 
 /**  What the game opens when it starts. */
 export type PlayTarget = { type: "world"; folder: string } | { type: "server"; address: string };
+
+export type PluginServer = {
+	id: string,
+	name: string,
+	folder: string,
+	plugins: string,
+	software: Software,
+	game?: string | null,
+};
 
 export type ProjectKind = "mod" | "resourcepack" | "datapack" | "shader" | "modpack" | 
 /**  For servers. It does nothing in the game. */
@@ -837,6 +872,25 @@ export type Server = {
 	icon?: string | null,
 };
 
+/**  What the user says about a server. */
+export type ServerForm = {
+	name: string,
+	folder: string,
+	/**  Where its plugins go. */
+	plugins: string,
+	software: Software,
+	/**  Nothing for a proxy. */
+	game?: string | null,
+};
+
+/**  What a folder seems to be. */
+export type ServerGuess = {
+	name: string,
+	plugins: string,
+	software?: Software | null,
+	game?: string | null,
+};
+
 /**  Which server of the list. */
 export type ServerPlace = {
 	index: number,
@@ -880,6 +934,9 @@ export type SkinFile = {
 };
 
 export type SkinVariant = "classic" | "CLASSIC" | "slim" | "SLIM";
+
+/**  What a server runs. */
+export type Software = "paper" | "purpur" | "folia" | "spigot" | "bukkit" | "sponge" | "velocity" | "waterfall" | "bungeecord";
 
 export type Sort = "relevance" | "downloads" | "follows" | "newest" | "updated";
 

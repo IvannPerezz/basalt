@@ -21,6 +21,13 @@ export interface ToOpen {
   instance?: string
 }
 
+export interface ToServer {
+  project: ProjectRef
+  /** The newest one if it is not said. */
+  version?: string
+  server?: string | undefined
+}
+
 /** Dialogs that can be opened from anywhere. */
 export const dialogs = reactive({
   create: false,
@@ -31,6 +38,9 @@ export const dialogs = reactive({
   group: { open: false, id: '' },
   game: { open: false, id: '' },
   install: { open: false, project: { id: '', title: '' }, kinds: [] } as ToInstall & { open: boolean },
+  plugin: { open: false, project: { id: '', title: '' } } as ToServer & { open: boolean },
+  /** Without an identifier it registers a new one. */
+  server: { open: false, id: '' } as { open: boolean; id: string; done?: (id: string) => void },
   pack: { open: false } as ToOpen & { open: boolean },
   export: { open: false, id: '' },
   manual: { open: false, versions: [] as string[], done: (() => undefined) as (worked: boolean) => void },
@@ -51,6 +61,12 @@ export function openGame(id: string): void {
 }
 export function openInstall(what: ToInstall): void {
   dialogs.install = { ...what, open: true }
+}
+export function openPlugin(what: ToServer): void {
+  dialogs.plugin = { ...what, open: true }
+}
+export function openServer(id: string, done?: (id: string) => void): void {
+  dialogs.server = { open: true, id, ...(done && { done }) }
 }
 export function openPack(what: ToOpen): void {
   dialogs.pack = { ...what, open: true }

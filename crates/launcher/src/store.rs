@@ -74,6 +74,14 @@ const MIGRATIONS: &[&str] = &[
         texture BLOB NOT NULL
     ) STRICT;
 ",
+    "
+    -- Folders of servers, for their plugins. 'last' is the change that can be undone.
+    CREATE TABLE plugin_servers (
+        id TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        last TEXT
+    ) STRICT;
+",
 ];
 
 const COLUMNS: &str = "id, name, icon, category, game, loader, loader_version, options, installed,
@@ -348,6 +356,60 @@ impl Store {
         let all = db.transaction().map_err(database)?;
         replace_content(&all, id, gone, entries)?;
         all.commit().map_err(database)
+    }
+
+    /// Servers and their last change, as they were saved.
+    pub fn plugin_servers<S, L>(&self) -> Result<Vec<(S, Option<L>)>, AppError>
+    where
+        S: serde::de::DeserializeOwned,
+        L: serde::de::DeserializeOwned,
+    {
+        let db = self.db();
+        let mut query = db
+            .prepare("SELECT value, last FROM plugin_servers")
+            .map_err(database)?;
+        let rows = query.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+        });
+        let rows: Vec<_> = rows.and_then(Iterator::collect).map_err(database)?;
+        rows.into_iter()
+            .map(|(value, last)| {
+                let server = serde_json::from_str(&value)
+                    .map_err(|e| AppError::InvalidData(format!("saved server: {e}")))?;
+                Ok((
+                    server,
+                    last.and_then(|text| serde_json::from_str(&text).ok()),
+                ))
+            })
+            .collect()
+    }
+
+    pub fn save_plugin_server(
+        &self,
+        id: &str,
+        value: &impl serde::Serialize,
+    ) -> Result<(), AppError> {
+        self.write(
+            "INSERT INTO plugin_servers (id, value) VALUES (?1, ?2)
+             ON CONFLICT (id) DO UPDATE SET value = excluded.value",
+            params![id, json(value)?],
+        )
+    }
+
+    pub fn set_plugin_change(
+        &self,
+        id: &str,
+        last: Option<&impl serde::Serialize>,
+    ) -> Result<(), AppError> {
+        let last = last.map(json).transpose()?;
+        self.write(
+            "UPDATE plugin_servers SET last = ?2 WHERE id = ?1",
+            params![id, last],
+        )
+    }
+
+    pub fn remove_plugin_server(&self, id: &str) -> Result<(), AppError> {
+        self.write("DELETE FROM plugin_servers WHERE id = ?1", [id])
     }
 
     /// The newest is first.

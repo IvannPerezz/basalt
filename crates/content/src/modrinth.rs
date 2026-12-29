@@ -425,8 +425,8 @@ impl Modrinth {
         let mut categories = Vec::new();
         for one in list {
             let kinds: &[ProjectKind] = match one.project_type.as_str() {
-                // Data packs use the categories of the mods.
-                "mod" => &[ProjectKind::Mod, ProjectKind::DataPack],
+                // Data packs and plugins use the categories of the mods.
+                "mod" => &[ProjectKind::Mod, ProjectKind::DataPack, ProjectKind::Plugin],
                 "resourcepack" => &[ProjectKind::ResourcePack],
                 "shader" => &[ProjectKind::Shader],
                 "modpack" => &[ProjectKind::Modpack],

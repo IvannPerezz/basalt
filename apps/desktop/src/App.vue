@@ -13,6 +13,8 @@ import GroupDialog from './instance/GroupDialog.vue'
 import OptionsDialog from './instance/OptionsDialog.vue'
 import RemoveDialog from './instance/RemoveDialog.vue'
 import { listenToOpenings } from './shell/openings'
+import PluginDialog from './servers/PluginDialog.vue'
+import ServerDialog from './servers/ServerDialog.vue'
 import AppBar from './shell/AppBar.vue'
 import PageView from './shell/PageView.vue'
 import SideBar from './shell/SideBar.vue'
@@ -44,6 +46,8 @@ onMounted(() => {
     <RemoveDialog />
     <GameDialog />
     <InstallDialog />
+    <PluginDialog />
+    <ServerDialog />
     <PackDialog />
     <ExportDialog />
     <ManualDialog />

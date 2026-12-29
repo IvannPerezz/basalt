@@ -4,6 +4,7 @@ import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 import type { Account, CurseForgeKey, InstanceView, Line, Screenshot, Server, Settings, World } from '../ipc/bindings'
 
 import { contentAnswers } from './exampleContent'
+import { serverAnswers } from './exampleServers'
 import { skinAnswers } from './exampleSkins'
 
 /** Not the skin of anybody. */
@@ -257,6 +258,7 @@ export function startExamples(): void {
     use_account: () => undefined,
     open_place: () => undefined,
     ...contentAnswers,
+    ...serverAnswers(),
     ...skinAnswers(),
     remove_account: ({ id }) => void (accounts = accounts.filter((account) => account.id !== id)),
   }

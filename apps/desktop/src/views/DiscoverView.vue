@@ -23,9 +23,11 @@ import { errorCode, errorText } from '../errors'
 import { describe } from '../instance/loaders'
 import { commands, type Hit } from '../ipc/bindings'
 import { remembered } from '../remembered'
-import { openInstall, openPack } from '../shell/dialogs'
+import { describeServer } from '../servers/software'
+import { openInstall, openPack, openPlugin } from '../shell/dialogs'
 import { useContent } from '../stores/content'
 import { useInstances } from '../stores/instances'
+import { useServers } from '../stores/servers'
 import SkeletonBox from '../ui/SkeletonBox.vue'
 import StateMessage from '../ui/StateMessage.vue'
 import UiButton from '../ui/UiButton.vue'
@@ -39,23 +41,35 @@ const route = useRoute()
 const router = useRouter()
 const instances = useInstances()
 const content = useContent()
+const servers = useServers()
 
 const kind = computed<Shelf>(() => (isShelf(props.kind) ? props.kind : 'mod'))
 const kinds = computed(() => SHELVES.map((value) => ({ value, label: t(`kind.${value}`) })))
 /** Each modpack has its own instance. */
 const instance = computed(() =>
-  kind.value === 'modpack' ? undefined : instances.byId(String(route.query.instance ?? '')),
+  kind.value === 'modpack' || kind.value === 'plugin' ? undefined : instances.byId(String(route.query.instance ?? '')),
 )
+const server = computed(() =>
+  kind.value === 'plugin' ? servers.byId(String(route.query.server ?? '')) : undefined,
+)
+watch(kind, (now) => now === 'plugin' && !servers.loaded && void servers.load(), { immediate: true })
 const layout = remembered('discover-layout', ['rows', 'tiles'])
 const layouts = computed(() => [
   { value: 'rows' as const, label: t('library.layout.rows'), icon: Rows3 },
   { value: 'tiles' as const, label: t('library.layout.tiles'), icon: LayoutGrid },
 ])
 const sorts = computed(() => SORTS.map((value) => ({ value, label: t(`discover.sort.${value}`) })))
-const targets = computed(() => [
+const targets = computed(() =>
+  kind.value === 'plugin'
+    ? [
+        { value: '', label: t('plugins.any') },
+        ...servers.list.map((one) => ({ value: one.id, label: `${one.name} · ${describeServer(one)}` })),
+      ]
+    : [
   { value: '', label: t('discover.any_instance') },
   ...instances.recent.map((one) => ({ value: one.id, label: `${one.name} · ${describe(one)}` })),
-])
+      ],
+)
 const names = { modrinth: 'Modrinth', curseforge: 'CurseForge' }
 const sources = computed(() =>
   SOURCES.map((value) => ({ value, label: value === 'both' ? t('discover.both') : names[value] })),
@@ -70,21 +84,24 @@ function show(value: Shelf): void {
   Object.assign(filters, { page: 0, categories: [], loaders: [] })
   void router.replace({ name: 'discover', params: { kind: value }, query: route.query })
 }
+/** Plugins go in a server, and the rest in an instance. */
+const about = (id: string | undefined) => (id ? { [kind.value === 'plugin' ? 'server' : 'instance']: id } : {})
 function target(id: string): void {
   filters.page = 0
-  void router.replace({ name: 'discover', params: { kind: kind.value }, query: id ? { instance: id } : {} })
+  void router.replace({ name: 'discover', params: { kind: kind.value }, query: about(id) })
 }
 
 /** Without a loader there are no mods to look for. */
 const vanilla = computed(() => kind.value === 'mod' && Boolean(instance.value && !instance.value.loader))
-const query = computed(() => toQuery(kind.value, filters, instance.value, source.value))
+const query = computed(() => toQuery(kind.value, filters, instance.value, source.value, server.value))
+const preset = computed(() => Boolean(instance.value ?? server.value))
 const active = computed(
   () =>
     query.value.categories.length +
-    (instance.value && kind.value === 'mod' ? 0 : query.value.loaders.length) +
+    (server.value || (instance.value && kind.value === 'mod') ? 0 : query.value.loaders.length) +
     Number(query.value.client_only) +
     Number(query.value.open_source) +
-    Number(Boolean(filters.game && !instance.value)),
+    Number(Boolean(filters.game && !preset.value)),
 )
 const key = computed(() => JSON.stringify([source.value, query.value]))
 const failure = ref<unknown>()
@@ -130,6 +147,19 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => server.value?.id,
+  (id) => {
+    if (id && !servers.plugins.has(id)) servers.read(id).catch(console.warn)
+  },
+  { immediate: true },
+)
+const installed = (hit: Hit) =>
+  Boolean(
+    (instance.value && content.installed(instance.value.id, hit.id)) ||
+      (server.value && servers.installed(server.value.id, hit.id)),
+  )
+
 const pages = computed(() => Math.max(1, Math.ceil((page.value?.total ?? 0) / PAGE)))
 function turn(step: number): void {
   filters.page += step
@@ -138,11 +168,12 @@ function turn(step: number): void {
 const place = ({ id, source }: Hit) => ({
   name: 'project',
   params: { source, id },
-  query: instance.value ? { instance: instance.value.id } : {},
+  query: about((instance.value ?? server.value)?.id),
 })
 function install({ id, title, icon_url = null }: Hit): void {
   const project = { id, title, icon_url }
   if (kind.value === 'modpack') openPack({ project })
+  else if (kind.value === 'plugin') openPlugin({ project, server: server.value?.id })
   else openInstall({ project, kinds: [kind.value], instance: instance.value?.id })
 }
 function clear(): void {
@@ -164,7 +195,7 @@ function clear(): void {
       <UiTabs :model-value="kind" :options="kinds" :label="t('content.kind')" @update:model-value="show" />
       <UiSelect
         v-if="kind !== 'modpack'"
-        :model-value="instance?.id ?? ''"
+        :model-value="(instance ?? server)?.id ?? ''"
         :options="targets"
         :label="t('discover.for')"
         :prefix="`${t('discover.for')}: `"
@@ -189,7 +220,7 @@ function clear(): void {
             <ListFilter /> {{ t('discover.filters') }}<template v-if="active"> · {{ active }}</template>
           </UiButton>
         </template>
-        <template #panel><DiscoverFilters :kind :preset="Boolean(instance)" /></template>
+        <template #panel><DiscoverFilters :kind :preset /></template>
       </UiPopover>
       <UiTabs
         v-if="hasCurseForge"
@@ -236,7 +267,7 @@ function clear(): void {
           :layout
           :from="source === 'both' ? names[hit.source] : undefined"
           :to="place(hit)"
-          :installed="Boolean(instance && content.installed(instance.id, hit.id))"
+          :installed="installed(hit)"
           @install="install(hit)"
         />
       </div>

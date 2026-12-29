@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-undo-plugins"
+description = "Enables the undo_plugins command without any pre-configured scope."
+commands.allow = ["undo_plugins"]
+
+[[permission]]
+identifier = "deny-undo-plugins"
+description = "Denies the undo_plugins command without any pre-configured scope."
+commands.deny = ["undo_plugins"]

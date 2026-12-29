@@ -12,6 +12,7 @@ use crate::{
 /// The instance that will receive the content.
 #[derive(Debug, Clone)]
 pub struct Target {
+    /// Empty if it does not matter, as in a proxy.
     pub game: String,
     pub loader: Option<String>,
     /// Least finished versions that are chosen without asking.
@@ -22,7 +23,10 @@ impl Target {
     #[must_use]
     pub fn filter(&self, kind: ProjectKind) -> VersionFilter {
         VersionFilter {
-            games: vec![self.game.clone()],
+            games: Some(self.game.clone())
+                .filter(|game| !game.is_empty())
+                .into_iter()
+                .collect(),
             loaders: kind.loaders(self.loader.as_deref(), &self.game),
         }
     }
@@ -296,7 +300,7 @@ impl<P: ContentProvider> Resolver<'_, P> {
             };
             // A resource pack can need a mod, but not the other way round.
             let kind = match kind {
-                ProjectKind::Mod => ProjectKind::Mod,
+                ProjectKind::Mod | ProjectKind::Plugin => kind,
                 other => self.kind(&project, other).await?,
             };
             if required {
@@ -306,7 +310,8 @@ impl<P: ContentProvider> Resolver<'_, P> {
                     version: dependency.version.clone(),
                     needed_by: Some(version.project.clone()),
                 });
-            } else {
+            } else if kind != ProjectKind::Plugin || self.kind(&project, kind).await? == kind {
+                // Plugins also name the mods that they go well with, and a server cannot use them.
                 self.plan.optional.push(Optional {
                     project,
                     kind,

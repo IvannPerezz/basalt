@@ -30,7 +30,7 @@ const names: [ProjectKind, string, string][] = [
 ]
 const icon = (i: number) =>
   `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path fill="hsl(${(i * 67) % 360} 45% 38%)" d="M0 0h8v8H0z"/><path fill="hsl(${(i * 67 + 40) % 360} 70% 70%)" d="M2 ${1 + (i % 3)}h4v2H2zM3 5h2v2H3z"/></svg>`
-const hits: (Hit & { kind: ProjectKind })[] = Array.from({ length: 60 }, (_, i) => {
+export const hits: (Hit & { kind: ProjectKind })[] = Array.from({ length: 60 }, (_, i) => {
   const [kind, title, description] = names[i % names.length] ?? ['mod', '', '']
   return {
     source: 'modrinth' as const,
@@ -46,6 +46,28 @@ const hits: (Hit & { kind: ProjectKind })[] = Array.from({ length: 60 }, (_, i) 
     categories: ['decoration', 'optimization', 'utility'].slice(i % 3),
   }
 })
+/** Invented plugins of servers. */
+export const plugins: (Hit & { kind: ProjectKind })[] = (
+  [
+    ['Parcelas', 'Cada jugador protege su terreno.'],
+    ['Copias', 'Guarda una copia del mundo cada noche.'],
+    ['Mercadillo', 'Tiendas de jugadores, sin comandos.'],
+    ['Buzón', 'Mensajes para quien no está conectado.'],
+    ['Teleférico', 'Viajes rápidos entre estaciones.'],
+  ] as const
+).map(([title, description], i) => ({
+  source: 'modrinth',
+  kind: 'plugin',
+  id: `s${i}`,
+  title,
+  author: 'Alguien',
+  description,
+  icon_url: icon(i + 20),
+  downloads: Math.round(4e6 / (i + 1) ** 1.6),
+  follows: Math.round(9e3 / (i + 1)),
+  updated: new Date(Date.now() - (i + 1) * 5 * DAY).toISOString(),
+  categories: ['utility', 'paper'],
+}))
 const versions = (project: string): ContentVersion[] =>
   Array.from({ length: 40 }, (_, i) => ({
     id: `${project}-${40 - i}`,
@@ -54,7 +76,7 @@ const versions = (project: string): ContentVersion[] =>
     number: `1.${40 - i}.0`,
     channel: i % 9 === 0 ? 'beta' : 'release',
     games: i < 12 ? ['26.4.1'] : ['1.21.11', '1.21.10'],
-    loaders: i % 3 === 2 ? ['neoforge'] : ['fabric', 'quilt'],
+    loaders: project.startsWith('s') ? ['bukkit', 'paper'] : i % 3 === 2 ? ['neoforge'] : ['fabric', 'quilt'],
     published: new Date(Date.now() - (i + 1) * 9 * DAY).toISOString(),
     downloads: 90_000 - i * 1000,
     files: [],
@@ -69,7 +91,7 @@ const others = hits
   .filter((_, i) => i % 3 !== 1)
   .map((hit) => ({ ...hit, source: 'curseforge' as const, id: `curseforge:${hit.id.slice(1)}`, categories: ['Storage'] }))
 const project = (id: string): ContentProject => {
-  const hit = [...hits, ...others].find((one) => one.id === id) ?? hits[0]
+  const hit = [...hits, ...others, ...plugins].find((one) => one.id === id) ?? hits[0]
   if (!hit) throw new Error(id)
   return {
     ...hit,
@@ -77,9 +99,10 @@ const project = (id: string): ContentProject => {
     authors: [hit.author],
     published: hit.updated,
     license: { name: 'MIT License' },
-    kinds: [hit.kind],
+    // One of them is both things.
+    kinds: hit.id === 's2' ? ['mod', 'plugin'] : [hit.kind],
     games: ['26.4.1', '1.21.11'],
-    loaders: ['fabric', 'quilt'],
+    loaders: hit.kind === 'plugin' ? ['bukkit', 'paper'] : ['fabric', 'quilt'],
     gallery: [1, 2, 3].map((i) => ({ url: icon(i), full_url: icon(i), title: `Imagen ${i}` })),
     links: [
       { kind: 'page', url: 'https://example.com' },
@@ -132,7 +155,7 @@ const reference = (id: string) => {
   const { title, icon_url = null } = project(id)
   return { id, title, icon_url }
 }
-function plan(ids: string[]): InstallPlan {
+export function plan(ids: string[]): InstallPlan {
   const first = reference(ids[0] ?? 'p0')
   return {
     items: [
@@ -145,7 +168,7 @@ function plan(ids: string[]): InstallPlan {
         size: 1.2e6,
         manual: id.startsWith('curseforge:'),
       })),
-      ...(ids.includes('p1')
+      ...(ids.includes('p1') || ids[0]?.startsWith('s')
         ? []
         : [
             {
@@ -160,7 +183,7 @@ function plan(ids: string[]): InstallPlan {
             },
           ]),
     ],
-    optional: ids.includes('p4') ? [] : [{ project: reference('p4'), kind: 'mod', wanted_by: first.title }],
+    optional: ids.includes('p4') || ids[0]?.startsWith('s') ? [] : [{ project: reference('p4'), kind: 'mod', wanted_by: first.title }],
     problems: ids.includes('p5') ? [{ kind: 'conflict', project: first.title, with: 'Piedra Viva' }] : [],
   }
 }
@@ -198,7 +221,7 @@ export const contentAnswers: Record<string, (values: Values) => unknown> = {
   search_content: ({ source, query }) => {
     const { kind, text, offset, limit } = query as SearchQuery
     const mixed = hits.flatMap((hit) => [hit, ...others.filter((one) => one.title === hit.title)])
-    const all = source === 'modrinth' ? hits : source === 'curseforge' ? others : mixed
+    const all = kind === 'plugin' ? plugins : source === 'modrinth' ? hits : source === 'curseforge' ? others : mixed
     const found = all.filter((hit) => hit.kind === kind && hit.title.toLowerCase().includes(text.toLowerCase()))
     return { hits: found.slice(offset, offset + limit), total: found.length }
   },

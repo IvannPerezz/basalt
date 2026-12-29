@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bug, Code, Download, ExternalLink, Globe, HandCoins, Heart, MessageCircle, PackageCheck, PackageX } from '@lucide/vue'
+import { Bug, Code, Download, ExternalLink, Globe, HandCoins, Heart, MessageCircle, PackageCheck, PackageX, Server } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -20,10 +20,12 @@ import {
   type Picture,
   type ProjectRef,
 } from '../ipc/bindings'
-import { openInstall, openPack } from '../shell/dialogs'
+import { isSoftware, runs } from '../servers/software'
+import { openInstall, openPack, openPlugin } from '../shell/dialogs'
 import { pageTitle } from '../shell/title'
 import { useContent } from '../stores/content'
 import { useInstances } from '../stores/instances'
+import { useServers } from '../stores/servers'
 import SkeletonBox from '../ui/SkeletonBox.vue'
 import StateMessage from '../ui/StateMessage.vue'
 import TabPanel from '../ui/TabPanel.vue'
@@ -39,6 +41,7 @@ const { compact, since } = useFormat()
 const nameOf = useCategoryName()
 const instances = useInstances()
 const content = useContent()
+const servers = useServers()
 
 const project = ref<ContentProject>()
 const versions = ref<ContentVersion[]>()
@@ -47,6 +50,24 @@ const instance = computed(() => instances.byId(String(route.query.instance ?? ''
 const kinds = computed(() => (project.value?.kinds ?? []).filter(isKind))
 const installed = computed(
   () => instance.value && project.value && content.installed(instance.value.id, project.value.id),
+)
+
+/** Where its plugins go, if it was opened from a server. */
+const isPlugin = computed(() => project.value?.kinds.includes('plugin') ?? false)
+const server = computed(() => servers.byId(String(route.query.server ?? '')))
+const inServer = computed(
+  () => server.value && project.value && servers.installed(server.value.id, project.value.id),
+)
+if (route.query.server && !servers.loaded) void servers.load()
+watch(
+  () => server.value?.id,
+  (now) => {
+    if (now && !servers.plugins.has(now)) servers.read(now).catch(console.warn)
+  },
+  { immediate: true },
+)
+const here = computed(() =>
+  server.value ? { server: server.value.id } : instance.value ? { instance: instance.value.id } : {},
 )
 
 const isPack = computed(() => project.value?.kinds.includes('modpack') ?? false)
@@ -93,6 +114,8 @@ watch(
 const chosen = computed(() => {
   const target = instance.value
   const list = versions.value ?? []
+  const own = server.value
+  if (own) return list.find((one) => runs(one, own)) ?? list[0]
   return (target && list.find((one) => works(one, kindOf(one.loaders, kinds.value), target))) ?? list[0]
 })
 const known = ref(new Map<string, ProjectRef>())
@@ -132,6 +155,22 @@ const zoomed = ref(false)
 function zoom(one: Picture): void {
   picture.value = one
   zoomed.value = true
+}
+
+function installPlugin(version?: ContentVersion): void {
+  if (!project.value) return
+  const { id: project_id, title, icon_url = null } = project.value
+  openPlugin({
+    project: { id: project_id, title, icon_url },
+    server: server.value?.id,
+    ...(version && { version: version.id }),
+  })
+}
+function installVersion(version: ContentVersion): void {
+  // Some files are a mod and a plugin at once.
+  const plugin = isPlugin.value && version.loaders.some(isSoftware)
+  if (plugin && (server.value || !kindOf(version.loaders, kinds.value))) installPlugin(version)
+  else install(version)
 }
 
 function install(version?: ContentVersion): void {
@@ -182,13 +221,22 @@ function install(version?: ContentVersion): void {
           </ul>
         </div>
         <div class="grid justify-items-end gap-1.5">
-          <UiButton v-if="kinds.length" variant="primary" :disabled="Boolean(installed)" @click="install()">
+          <UiButton v-if="kinds.length && !server" variant="primary" :disabled="Boolean(installed)" @click="install()">
             <Download /> {{ t(installed ? 'content.installed' : 'play.install') }}
           </UiButton>
           <UiButton v-else-if="isPack" variant="primary" @click="install()">
             <Download /> {{ t(linked ? 'content.update' : 'play.install') }}
           </UiButton>
-          <p v-else class="max-w-52 text-right text-soft">{{ t('project.not_here') }}</p>
+          <p v-else-if="!isPlugin" class="max-w-52 text-right text-soft">{{ t('project.not_here') }}</p>
+          <UiButton
+            v-if="isPlugin"
+            :variant="kinds.length && !server ? 'plain' : 'primary'"
+            :disabled="Boolean(inServer)"
+            @click="installPlugin()"
+          >
+            <Server /> {{ t(inServer ? 'content.installed' : 'plugins.install') }}
+          </UiButton>
+          <p v-if="server" class="text-xs text-soft">{{ server.name }}</p>
           <p v-if="instance && (kinds.length || linked)" class="text-xs text-soft">{{ instance.name }}</p>
         </div>
       </header>
@@ -232,8 +280,9 @@ function install(version?: ContentVersion): void {
           :versions
           :kinds="project.kinds"
           :instance="isPack ? undefined : instance"
-          :current="linked ? linked.pack?.version : installed?.version_id"
-          @install="install"
+          :server
+          :current="linked ? linked.pack?.version : (inServer ?? installed)?.version_id"
+          @install="installVersion"
         />
         <div v-else class="grid gap-5">
           <p v-if="chosen" class="text-soft">{{ t('project.of_version', { version: chosen.number }) }}</p>
@@ -250,7 +299,7 @@ function install(version?: ContentVersion): void {
                 <RouterLink
                   class="need"
                   draggable="false"
-                  :to="{ name: 'project', params: { source, id: one.id }, query: instance ? { instance: instance.id } : {} }"
+                  :to="{ name: 'project', params: { source, id: one.id }, query: here }"
                 >
                   <ProjectIcon :url="one.icon_url" :size="36" /> <span class="truncate">{{ one.title }}</span>
                 </RouterLink>

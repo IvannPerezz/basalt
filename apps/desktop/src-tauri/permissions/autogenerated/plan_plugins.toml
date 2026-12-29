@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plan-plugins"
+description = "Enables the plan_plugins command without any pre-configured scope."
+commands.allow = ["plan_plugins"]
+
+[[permission]]
+identifier = "deny-plan-plugins"
+description = "Denies the plan_plugins command without any pre-configured scope."
+commands.deny = ["plan_plugins"]

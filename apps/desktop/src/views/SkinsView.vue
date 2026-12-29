@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { errorText, report } from '../errors'
 import { commands, type Look, type SavedSkin, type SkinVariant } from '../ipc/bindings'
 import { FlipGroup, vPress } from '../motion'
+import DropCover from '../shell/DropCover.vue'
 import { useDrops } from '../shell/drops'
 import CapePicture from '../skins/CapePicture.vue'
 import SkinDialog, { type SkinDraft } from '../skins/SkinDialog.vue'
@@ -262,7 +263,7 @@ const looseActions = computed<MenuItem[]>(() => [
       </section>
     </div>
 
-    <div v-if="over" class="drop"><ImageDown :size="34" /> {{ t('skins.drop') }}</div>
+    <DropCover v-if="over" :icon="ImageDown" :text="t('skins.drop')" />
     <SkinDialog v-model:open="editing" :draft @saved="kept" />
     <UiModal v-model:open="asking" :title="t('worlds.remove_title', { name: removing?.name ?? '' })">
       <p>{{ t('skins.remove_help') }}</p>
@@ -358,22 +359,6 @@ const looseActions = computed<MenuItem[]>(() => [
   color: var(--good-text);
   font-size: 12px;
   font-weight: 600;
-  pointer-events: none;
-}
-.drop {
-  position: absolute;
-  z-index: 5;
-  inset: 12px;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 10px;
-  border: 2px dashed var(--accent-text);
-  border-radius: var(--r-card);
-  background: color-mix(in srgb, var(--surface-1) 82%, transparent);
-  color: var(--text-strong);
-  font-size: 16px;
-  font-weight: 700;
   pointer-events: none;
 }
 </style>

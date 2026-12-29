@@ -177,6 +177,78 @@ fn old_forge(zip: &mut ZipArchive<File>) -> Option<ModInfo> {
     })
 }
 
+#[derive(Deserialize)]
+struct Velocity {
+    id: String,
+    name: Option<String>,
+    version: Option<String>,
+}
+#[derive(Deserialize)]
+struct Sponge {
+    #[serde(default)]
+    plugins: Vec<Velocity>,
+}
+
+/// A value of the first level of a YAML file. Nothing else of it matters here.
+fn yaml_value(text: &str, key: &str) -> Option<String> {
+    let value = text
+        .lines()
+        .find_map(|line| line.strip_prefix(key)?.trim_start().strip_prefix(':'))?
+        .trim();
+    let quoted = |quote: char| {
+        let rest = value.strip_prefix(quote)?;
+        rest.split(quote).next()
+    };
+    let plain = || value.split(" #").next().unwrap_or(value).trim();
+    let value = quoted('"').or_else(|| quoted('\'')).unwrap_or_else(plain);
+    Some(value.to_owned()).filter(|value| !value.is_empty())
+}
+
+/// Reads the description of a plugin of a server. `software` is what the server runs: some files
+/// work with several.
+///
+/// # Errors
+/// The file cannot be read, or it is not a JAR.
+pub fn read_plugin(path: &Path, software: Option<&str>) -> Result<Option<ModInfo>, AppError> {
+    let mut zip = ZipArchive::new(File::open(path)?)
+        .map_err(|e| AppError::InvalidData(format!("not a JAR: {e}")))?;
+    let mut files = [
+        ("paper-plugin.yml", "paper"),
+        ("plugin.yml", "bukkit"),
+        ("bungee.yml", "bungeecord"),
+        ("velocity-plugin.json", "velocity"),
+        ("META-INF/sponge_plugins.json", "sponge"),
+    ];
+    let family = match software {
+        Some("waterfall") => Some("bungeecord"),
+        other => other,
+    };
+    files.sort_by_key(|(_, loader)| Some(*loader) != family);
+    let info = files.into_iter().find_map(|(name, loader)| {
+        let text = text(&mut zip, name)?;
+        let found = match loader {
+            "velocity" => json::<Velocity>(&text)?,
+            "sponge" => json::<Sponge>(&text)?.plugins.into_iter().next()?,
+            _ => {
+                let text = text.trim_start_matches('\u{feff}');
+                let name = yaml_value(text, "name")?;
+                Velocity {
+                    id: name.clone(),
+                    name: Some(name),
+                    version: yaml_value(text, "version"),
+                }
+            }
+        };
+        Some(ModInfo {
+            id: found.id.to_lowercase(),
+            name: found.name,
+            version: found.version.filter(|version| !version.contains("${")),
+            loader,
+        })
+    });
+    Ok(info)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -258,5 +330,33 @@ mod tests {
             read_mod(&path, None),
             Err(AppError::InvalidData(_))
         ));
+    }
+
+    #[test]
+    fn plugins_say_their_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.jar");
+        let mut zip = ZipWriter::new(File::create(&path).unwrap());
+        for (name, content) in [
+            (
+                "plugin.yml",
+                "# a comment\nmain: a.B\nname: 'Casas' # mine\nversion: 1.2 # last\ncommands:\n  name: no\n",
+            ),
+            (
+                "velocity-plugin.json",
+                r#"{"id":"casas-proxy","name":"Casas Proxy","version":"${version}"}"#,
+            ),
+        ] {
+            zip.start_file(name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(content.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+        let on = |software| read_plugin(&path, Some(software)).unwrap().unwrap();
+        let paper = on("purpur");
+        assert_eq!(paper.id, "casas");
+        assert_eq!(paper.name.as_deref(), Some("Casas"));
+        assert_eq!(paper.version.as_deref(), Some("1.2"));
+        let proxy = on("velocity");
+        assert_eq!((&*proxy.id, proxy.version), ("casas-proxy", None));
     }
 }

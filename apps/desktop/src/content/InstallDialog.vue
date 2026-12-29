@@ -9,14 +9,13 @@ import { dialogs } from '../shell/dialogs'
 import { useContent } from '../stores/content'
 import { useInstances } from '../stores/instances'
 import SkeletonBox from '../ui/SkeletonBox.vue'
-import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiModal from '../ui/UiModal.vue'
 import UiSelect from '../ui/UiSelect.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import type { Kind } from './kinds'
+import OptionalItems from './OptionalItems.vue'
 import PlanList from './PlanList.vue'
-import ProjectIcon from './ProjectIcon.vue'
 
 /** Says everything that will be installed, before doing it. */
 const { t } = useI18n()
@@ -107,8 +106,8 @@ function chooseWorld(name: string): void {
   world.value = name
   void review(false)
 }
-function choose(project: string, on: boolean): void {
-  extras.value = on ? [...extras.value, project] : extras.value.filter((one) => one !== project)
+function choose(projects: string[]): void {
+  extras.value = projects
   void review(false)
 }
 
@@ -150,18 +149,7 @@ function install(): void {
         </p>
         <div v-else-if="plan" :aria-busy="loading" class="grid gap-4 transition-opacity" :class="{ 'opacity-60': loading }">
           <PlanList :plan />
-          <section v-if="optional.length">
-            <h3 class="mb-1 text-sm">{{ t('plan.optional') }}</h3>
-            <label v-for="one in optional" :key="one.project.id" class="flex items-center gap-3 py-1.5">
-              <ProjectIcon :url="one.project.icon_url" :size="30" />
-              <span class="min-w-0 flex-1 truncate font-semibold text-strong">{{ one.project.title }}</span>
-              <ToggleSwitch
-                :model-value="extras.includes(one.project.id)"
-                :label="one.project.title"
-                @update:model-value="choose(one.project.id, $event)"
-              />
-            </label>
-          </section>
+          <OptionalItems :model-value="extras" :items="optional" @update:model-value="choose" />
         </div>
         <div v-else-if="loading" class="grid gap-3">
           <SkeletonBox v-for="i in 2" :key="i" class="h-10" />

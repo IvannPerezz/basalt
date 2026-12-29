@@ -48,7 +48,8 @@ use tokio_util::sync::CancellationToken;
 pub use content::{
     ChangeKind, Chosen, ContentChange, ContentItem, ContentList, ContentRequest, ExportChoices,
     ExportEntry, ExportRequest, GameChange, InstallPlan, OptionalItem, PackAction, PackItem,
-    PackLink, PackPlan, PackSource, PlanItem, PlanProblem, ProjectRef, Stopped, Update,
+    PackLink, PackPlan, PackSource, PlanItem, PlanProblem, PluginServer, ProjectRef, ServerForm,
+    ServerGuess, Software, Stopped, Update,
 };
 pub use curseforge::CurseForgeKey;
 pub use files::{FileEntry, Screenshot, TextFile};
@@ -148,6 +149,8 @@ pub struct Launcher {
     /// What is known about the files of CurseForge. Its terms do not allow to save it.
     details: Mutex<HashMap<String, content::LinkTo>>,
     waiting: Mutex<manual::Waiting>,
+    /// Plugins of each server, while the app is open.
+    plugins: Mutex<HashMap<String, Vec<content::Known>>>,
     downloads_folder: Option<PathBuf>,
     /// The last search. A new one replaces it.
     searching: Mutex<CancellationToken>,
@@ -243,6 +246,7 @@ impl Launcher {
             modrinth: modrinth(net.clone()),
             details: Mutex::default(),
             waiting: Mutex::default(),
+            plugins: Mutex::default(),
             // Tests must not look at the files of whoever runs them.
             downloads_folder: if https_only {
                 dirs::download_dir()

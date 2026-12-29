@@ -49,14 +49,26 @@ impl Shelf {
     /// `sodium-2` for the game `game`, that needs `needs`.
     fn add(&self, url: &str, id: &str, game: &str, needs: &[&str]) {
         let (project, number) = id.split_once('-').unwrap();
-        let bytes = jar(project, number);
+        self.stock(url, id, game, "fabric", needs, jar(project, number));
+    }
+
+    pub fn stock(
+        &self,
+        url: &str,
+        id: &str,
+        game: &str,
+        loader: &str,
+        needs: &[&str],
+        bytes: Vec<u8>,
+    ) {
+        let (project, number) = id.split_once('-').unwrap();
         let sha512: String = Sha512::digest(&bytes)
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
         let version = json!({
             "id": id, "project_id": project, "name": id, "version_number": number,
-            "version_type": "release", "game_versions": [game], "loaders": ["fabric"],
+            "version_type": "release", "game_versions": [game], "loaders": [loader],
             "date_published": format!("2026-01-0{number}T00:00:00Z"), "downloads": 1,
             "files": [{
                 "hashes": { "sha1": sha1(&bytes), "sha512": sha512 },

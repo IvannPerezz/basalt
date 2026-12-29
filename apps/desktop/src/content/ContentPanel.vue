@@ -2,7 +2,6 @@
 import {
   Ellipsis,
   ExternalLink,
-  FileDown,
   FilePlus,
   FolderOpen,
   ListRestart,
@@ -22,7 +21,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { errorCode, errorText, report } from '../errors'
-import { commands, type ContentItem, type InstanceView } from '../ipc/bindings'
+import { commands, type ContentItem, type ContentRequest, type InstallPlan, type InstanceView } from '../ipc/bindings'
 import { remembered } from '../remembered'
 import { useContent } from '../stores/content'
 import SkeletonBox from '../ui/SkeletonBox.vue'
@@ -36,10 +35,11 @@ import UiTabs from '../ui/UiTabs.vue'
 import VirtualList from '../ui/VirtualList.vue'
 import { sourceOf } from './sources'
 import { KINDS, type Kind } from './kinds'
+import DropCover from '../shell/DropCover.vue'
 import { useDrops } from '../shell/drops'
 import { isPack } from '../shell/openings'
-import { arrange, ORDERS, pick } from './list'
-import ProjectIcon from './ProjectIcon.vue'
+import FileRow from './FileRow.vue'
+import { arrange, ORDERS, pick, undoText } from './list'
 import UpdatesDialog from './UpdatesDialog.vue'
 
 const { instance } = defineProps<{ instance: InstanceView }>()
@@ -168,13 +168,12 @@ function actions(item: ContentItem): MenuItem[] {
   ]
 }
 
-const undoable = computed(() => {
-  const change = list.value?.last
-  if (!change) return ''
-  const [first, ...rest] = change.titles
-  const names = first ? (rest.length ? t('content.and_more', { name: first, count: rest.length }) : first) : ''
-  return t(`content.change.${change.kind}`, { names })
-})
+const undoable = computed(() => undoText(list.value?.last, t))
+
+const check = () => commands.checkUpdates(instance.id)
+const plan = (requests: ContentRequest[], world: string | null) => commands.planContent(instance.id, requests, world)
+const install = (found: InstallPlan, world: string | null, text: string) =>
+  content.install(instance.id, found, world, text)
 
 /** Files dropped on the window. Data packs also need a world. */
 const dropped = ref<string[]>([])
@@ -290,22 +289,14 @@ const over = useDrops((paths) => {
         :aria-label="t(`kind.${kind}`)"
         @keydown="keys"
       >
-        <div
+        <FileRow
           :key="item.path"
-          class="file"
-          :class="{ off: !item.enabled, on: selected.has(item.path) }"
+          :item
+          :chosen="selected.has(item.path)"
           role="option"
           :aria-selected="selected.has(item.path)"
           @click="click($event, item)"
         >
-          <ProjectIcon :url="item.icon_url" :size="38" class="fade" />
-          <div class="fade min-w-0 flex-1">
-            <p class="truncate font-semibold text-strong">{{ item.title }}</p>
-            <p class="truncate text-xs text-soft">
-              <template v-if="item.world">{{ item.world }} · </template>
-              <template v-if="item.version">{{ item.version }} · </template>{{ item.file }}
-            </p>
-          </div>
           <span v-if="item.from_pack" :title="t('pack.from_pack')"><Package :size="15" class="text-soft" :aria-label="t('pack.from_pack')" /></span>
           <span v-if="item.locked" :title="t('content.locked')"><Lock :size="15" :aria-label="t('content.locked')" /></span>
           <span class="flex items-center gap-1.5" @click.stop>
@@ -321,12 +312,12 @@ const over = useDrops((paths) => {
               </UiButton>
             </UiMenu>
           </span>
-        </div>
+        </FileRow>
       </VirtualList>
     </div>
-    <div v-if="over" class="drop"><FileDown :size="34" /> {{ t('content.drop') }}</div>
+    <DropCover v-if="over" :text="t('content.drop')" />
 
-    <UpdatesDialog v-model:open="updating" :instance />
+    <UpdatesDialog v-model:open="updating" :game="instance.game" :check :plan :install />
     <UiModal v-model:open="trusting" :title="t('content.trust')">
       <p class="font-semibold text-strong wrap-anywhere">{{ names }}</p>
       <p class="mt-2">{{ t('content.trust_help') }}</p>
@@ -359,37 +350,5 @@ const over = useDrops((paths) => {
 }
 .files :deep([role='listbox']:focus-visible) {
   outline-offset: -3px;
-}
-.file {
-  display: flex;
-  height: 58px;
-  align-items: center;
-  gap: 12px;
-  padding: 0 14px;
-}
-.file:hover {
-  background: var(--plain);
-}
-.file.on {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-}
-.file.off .fade {
-  opacity: 0.5;
-}
-.drop {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 10px;
-  border: 2px dashed var(--accent-text);
-  border-radius: var(--r-card);
-  background: color-mix(in srgb, var(--surface-1) 82%, transparent);
-  color: var(--text-strong);
-  font-size: 16px;
-  font-weight: 700;
-  pointer-events: none;
 }
 </style>

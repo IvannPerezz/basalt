@@ -1,4 +1,6 @@
-import type { ContentItem } from '../ipc/bindings'
+import type { ComposerTranslation } from 'vue-i18n'
+
+import type { ContentChange, ContentItem } from '../ipc/bindings'
 
 export const ORDERS = ['name', 'recent', 'size'] as const
 export type Order = (typeof ORDERS)[number]
@@ -40,4 +42,12 @@ export function pick(
   const next = new Set(before)
   if (!next.delete(path)) next.add(path)
   return next
+}
+
+/** What undoing the last change would take back. */
+export function undoText(change: ContentChange | null | undefined, t: ComposerTranslation): string {
+  if (!change) return ''
+  const [first, ...rest] = change.titles
+  const names = first ? (rest.length ? t('content.and_more', { name: first, count: rest.length }) : first) : ''
+  return t(`content.change.${change.kind}`, { names })
 }
