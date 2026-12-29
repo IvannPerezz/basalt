@@ -14,7 +14,7 @@ Minecraft: Java Edition launcher in Rust, Tauri 2 and Vue 3. Code, comments and 
 | Frontend checks | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
 | Regenerate IPC types | `UPDATE_BINDINGS=1 cargo test -p basalt-desktop` |
 | Core without UI | `cargo run -p basalt-cli -- --help` |
-| Real install check, no account | `cargo run --release -p basalt-cli -- --data-dir <temp> check 26.4.1` |
+| Real install check, no account | `cargo run --release -p basalt-cli -- --data-dir <temp> check 26.4.1` (add `--loader forge`) |
 
 Always start Tauri through `npm run tauri`: `scripts/tauri.mjs` injects the identity.
 
@@ -38,6 +38,8 @@ about 10 events per second.
 - `crates/net`: every download goes through `Client::download_all`, which verifies and renames.
 - `crates/minecraft`: `Installer::install` → `Installed::prepare` → `LaunchCommand::build` →
   `GameProcess::start`.
+- `crates/loaders`: `Catalog` lists games and versions of each loader; `LoaderInstaller::install` writes
+  `versions/<loader>-<game>-<version>/` and then uses `Installer` like any other version.
 - `crates/auth`: `AuthClient` talks to the services; `AccountManager` stores accounts and is what the
   rest of the app uses. `AccountManager::session` is the only way to get a token to play.
 - `core::paths::safe_join` is the only way to join a path that comes from outside.
@@ -60,7 +62,17 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is t
 - npm workspaces, not pnpm: nothing extra to install.
 - Own accent color. Modrinth's green is part of its identity; only its neutral greys are reused.
 - Never order or parse game versions as semver; use the Mojang manifest.
-- Quilt and NeoForge lists arrive unsorted and must be ordered by us.
+- Quilt and NeoForge lists arrive unsorted and must be ordered by us. Fabric and Quilt answer with an
+  error for a game they do not support, so ask for the list of games first.
+- Forge before 1.5.2 has no installers, nor do the first builds for 1.6.1, and 1.5.2 needs a modified
+  game JAR: those are listed as unavailable with the reason.
+- Forge processors run with the Java of the game. Files they generate, or that come inside the
+  installer, are recorded with their hash in `generated.json`: if one is missing or damaged the
+  installer runs again, because they cannot be downloaded.
+- In JVM arguments `${version_name}` is the name of the game JAR: Forge uses it to leave that JAR out
+  of the module path.
+- `check` passes a window size that is not a number, so the loader and the game load completely
+  before refusing it. The process is stopped at that message, because NeoForge shows it in a dialog.
 - Modrinth search: read `all_project_types`; `project_type` says `mod` for many plugins.
 - CurseForge: the key goes only to allowlisted CurseForge hosts, `mediafilez.forgecdn.net` is not a
   way around it, and API responses are never written to disk.
