@@ -5,7 +5,7 @@ use basalt_core::error::AppError;
 /// Encodes `text` the way the Java launcher reads argument files and command lines.
 ///
 /// On Windows it uses the legacy code page of the system, not UTF-8, so a user folder such as
-/// `C:\Users\Iván` breaks if written as UTF-8.
+/// `C:\Users\José` breaks if written as UTF-8.
 ///
 /// # Errors
 /// Fails if a character does not exist in that code page: Java could not open the path.
