@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Box, Plus, Search, SearchX } from '@lucide/vue'
+import { Box, Columns2, LayoutGrid, Plus, Rows3, Search, SearchX } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import InstanceCard from '../instance/InstanceCard.vue'
 import { loaderNames, type LoaderChoice } from '../instance/loaders'
 import { FlipGroup } from '../motion'
+import { remembered } from '../remembered'
 import { openCreate } from '../shell/dialogs'
 import LoadGate from '../shell/LoadGate.vue'
 import { useInstances } from '../stores/instances'
@@ -13,23 +14,26 @@ import StateMessage from '../ui/StateMessage.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiChip from '../ui/UiChip.vue'
 import UiSelect from '../ui/UiSelect.vue'
-import { arrange, type Order } from './library'
+import UiTabs from '../ui/UiTabs.vue'
+import { arrange, layouts } from './library'
 
 const { t } = useI18n()
 const instances = useInstances()
 
-const KEY = 'library-order'
 const orders = ['recent', 'name', 'created', 'played'] as const
-const saved = orders.find((order) => order === localStorage.getItem(KEY))
-const chosenOrder = ref<Order>(saved ?? 'recent')
-const order = computed({
-  get: () => chosenOrder.value,
-  set: (value) => {
-    chosenOrder.value = value
-    localStorage.setItem(KEY, value)
-  },
-})
+const order = remembered('library-order', orders)
 const orderOptions = computed(() => orders.map((value) => ({ value, label: t(`library.order.${value}`) })))
+
+const layout = remembered('library-layout', layouts)
+const layoutIcons = { columns: Columns2, rows: Rows3, tiles: LayoutGrid }
+const layoutOptions = computed(() =>
+  layouts.map((value) => ({ value, label: t(`library.layout.${value}`), icon: layoutIcons[value] })),
+)
+const grids = {
+  columns: 'grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3',
+  rows: 'grid-cols-1 gap-1.5',
+  tiles: 'grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3',
+}
 
 const search = ref('')
 const loaders = ref<LoaderChoice[]>([])
@@ -71,6 +75,7 @@ const shelves = computed(() =>
             <input v-model="search" type="search" :placeholder="t('library.search')" :aria-label="t('library.search')">
           </label>
           <UiSelect v-model="order" :options="orderOptions" :label="t('library.order.label')" />
+          <UiTabs v-model="layout" :options="layoutOptions" :label="t('library.layout.label')" role="radiogroup" />
         </div>
         <FlipGroup v-if="present.length > 1" class="flex flex-wrap gap-2">
           <UiChip
@@ -94,8 +99,8 @@ const shelves = computed(() =>
             {{ shelf.name || t('library.no_group') }}
             <span class="ml-1 text-soft tabular-nums">{{ shelf.items.length }}</span>
           </h2>
-          <FlipGroup class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
-            <InstanceCard v-for="instance in shelf.items" :key="instance.id" :instance />
+          <FlipGroup class="grid" :class="grids[layout]">
+            <InstanceCard v-for="instance in shelf.items" :key="instance.id" :instance :layout />
           </FlipGroup>
         </section>
       </template>

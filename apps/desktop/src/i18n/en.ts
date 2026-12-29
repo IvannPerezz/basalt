@@ -81,6 +81,12 @@ export const en = {
     nothing: 'No matches',
     nothing_help: 'Try other words or remove a filter.',
     no_group: 'No group',
+    layout: {
+      label: 'View',
+      columns: 'Columns',
+      rows: 'Rows',
+      tiles: 'Tiles',
+    },
     order: {
       label: 'Sort by',
       recent: 'Last played',

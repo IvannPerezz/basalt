@@ -10,11 +10,13 @@ import { motionOf } from '../motion'
 import { flyToDownloads } from '../shell/downloads'
 import { playState, useInstances } from '../stores/instances'
 import UiButton from '../ui/UiButton.vue'
+import type { Layout } from '../views/library'
 import InstanceIcon from './InstanceIcon.vue'
 import InstanceMenu from './InstanceMenu.vue'
 import { describe } from './loaders'
 
-const { instance } = defineProps<{ instance: InstanceView }>()
+const { instance, layout = 'columns' } = defineProps<{ instance: InstanceView; layout?: Layout }>()
+const iconSizes = { columns: 52, rows: 36, tiles: 88 }
 const { t } = useI18n()
 const { ago } = useFormat()
 const instances = useInstances()
@@ -51,9 +53,9 @@ const lift = (up: boolean) => {
   <InstanceMenu v-slot="{ toggle, openAt, attrs }" :instance>
     <!-- The list moves the outer box and the pointer the inner one. -->
     <article @contextmenu="openAt">
-      <div ref="card" class="card" @pointerenter="lift(true)" @pointerleave="lift(false)">
-        <InstanceIcon :instance :size="52" />
-        <div class="min-w-0 flex-1">
+      <div ref="card" class="card" :class="layout" @pointerenter="lift(true)" @pointerleave="lift(false)">
+        <InstanceIcon :instance :size="iconSizes[layout]" />
+        <div class="about">
           <h3 class="truncate text-base">
             <RouterLink class="go" :to="{ name: 'instance', params: { id: instance.id } }" draggable="false">
               {{ instance.name }}
@@ -100,6 +102,32 @@ const lift = (up: boolean) => {
   padding: 14px;
   background: var(--surface-3);
   transition: background-color 0.15s;
+}
+.about {
+  flex: 1;
+  min-width: 0;
+}
+/* Every row has its data in the same place. */
+.rows {
+  padding-block: 7px;
+}
+.rows .about {
+  display: grid;
+  grid-template-columns: 2fr 1.4fr 1fr;
+  align-items: center;
+  gap: 16px;
+}
+.rows .about > * {
+  min-width: 0;
+}
+.tiles {
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 18px;
+  text-align: center;
+}
+.tiles .about {
+  width: 100%;
 }
 .card:hover {
   background: var(--surface-4);

@@ -11,6 +11,10 @@ const orders: Record<Order, (a: InstanceView, b: InstanceView) => number> = {
   played: (a, b) => b.played_seconds - a.played_seconds,
 }
 
+/** How the instances are placed. The first one is the default. */
+export const layouts = ['columns', 'rows', 'tiles'] as const
+export type Layout = (typeof layouts)[number]
+
 export interface Shelf {
   /** Empty for the instances without a group. */
   name: string

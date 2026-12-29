@@ -1,11 +1,12 @@
 <script setup lang="ts" generic="T extends string">
-import { nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch, type Component } from 'vue'
 
 import { motionOf } from '../motion'
 
 /** Tabs or a segmented control: one pill slides to the chosen option. */
 const { options, role = 'tablist' } = defineProps<{
-  options: readonly { value: T; label: string }[]
+  /** With an icon, the label is only read aloud and shown as a tooltip. */
+  options: readonly { value: T; label: string; icon?: Component }[]
   label: string
   role?: 'tablist' | 'radiogroup'
 }>()
@@ -63,10 +64,13 @@ async function move(event: KeyboardEvent): Promise<void> {
       :aria-selected="role === 'tablist' ? option.value === model : undefined"
       :aria-checked="role === 'radiogroup' ? option.value === model : undefined"
       :tabindex="option.value === model ? 0 : -1"
+      :aria-label="option.icon ? option.label : undefined"
+      :title="option.icon ? option.label : undefined"
       :class="{ on: option.value === model }"
       @click="model = option.value"
     >
-      {{ option.label }}
+      <component :is="option.icon" v-if="option.icon" :size="17" />
+      <template v-else>{{ option.label }}</template>
     </button>
   </div>
 </template>

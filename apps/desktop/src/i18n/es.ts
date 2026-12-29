@@ -80,6 +80,12 @@ export const es: Messages = {
     nothing: 'No hay resultados',
     nothing_help: 'Prueba con otras palabras o quita algún filtro.',
     no_group: 'Sin grupo',
+    layout: {
+      label: 'Vista',
+      columns: 'Columnas',
+      rows: 'Filas',
+      tiles: 'Mosaico',
+    },
     order: {
       label: 'Ordenar por',
       recent: 'Última partida',
