@@ -2,6 +2,8 @@
 import { onMounted } from 'vue'
 
 import SignInDialog from './accounts/SignInDialog.vue'
+import ManualDialog from './content/ManualDialog.vue'
+import { loadKey } from './content/sources'
 import ExportDialog from './content/ExportDialog.vue'
 import InstallDialog from './content/InstallDialog.vue'
 import PackDialog from './content/PackDialog.vue'
@@ -24,6 +26,7 @@ onMounted(() => {
   void useInstances().start()
   void useAccounts().load()
   void useApp().load()
+  void loadKey()
   void listenToOpenings()
 })
 </script>
@@ -45,6 +48,7 @@ onMounted(() => {
     <InstallDialog />
     <PackDialog />
     <ExportDialog />
+    <ManualDialog />
     <SignInDialog />
     <ToastList />
   </template>

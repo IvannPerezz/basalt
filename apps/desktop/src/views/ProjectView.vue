@@ -200,7 +200,7 @@ function install(version?: ContentVersion): void {
             <dt class="text-xs font-bold text-soft">{{ t('project.authors') }}</dt>
             <dd class="text-strong">{{ project.authors.slice(0, 6).join(', ') }}</dd>
           </div>
-          <div>
+          <div v-if="project.license.name">
             <dt class="text-xs font-bold text-soft">{{ t('project.license') }}</dt>
             <dd class="text-strong">{{ project.license.name }}</dd>
           </div>

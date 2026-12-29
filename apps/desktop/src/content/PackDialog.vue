@@ -10,7 +10,7 @@ import { iconFromUrl } from '../instance/icon'
 import IconPicker from '../instance/IconPicker.vue'
 import { loaderNames } from '../instance/loaders'
 import { commands, type PackPlan, type PackSource } from '../ipc/bindings'
-import { dialogs } from '../shell/dialogs'
+import { dialogs, downloadByHand } from '../shell/dialogs'
 import { useContent } from '../stores/content'
 import { useInstances } from '../stores/instances'
 import ProgressBar from '../ui/ProgressBar.vue'
@@ -21,6 +21,7 @@ import UiModal from '../ui/UiModal.vue'
 import PackItems from './PackItems.vue'
 import ProjectIcon from './ProjectIcon.vue'
 import { filters } from './search'
+import { sourceOf } from './sources'
 
 /** Says what a modpack brings before anything is installed, in a new instance or in its own. */
 const { t } = useI18n()
@@ -42,6 +43,7 @@ const off = ref<string[]>([])
 const progress = computed(() => instances.taskProgress(task.value))
 const stage = computed(() => (failure.value ? 'failure' : plan.value ? 'plan' : 'loading'))
 const optional = computed(() => plan.value?.items.filter((item) => item.optional) ?? [])
+const manual = computed(() => plan.value?.items.filter((item) => item.manual).length ?? 0)
 const inside = computed(() => plan.value?.items.filter((item) => item.inside && item.kind === 'mod') ?? [])
 const loader = computed(() => plan.value?.loader)
 const facts = computed(() => {
@@ -83,9 +85,23 @@ async function read(): Promise<void> {
   icon.value = null
   task.value = crypto.randomUUID()
   try {
-    const source: PackSource = file
-      ? { type: 'file', value: file }
-      : { type: 'version', value: version ?? (await newest(project?.id ?? '')) }
+    let source: PackSource
+    if (file) {
+      source = { type: 'file', value: file }
+    } else {
+      const id = version ?? (await newest(project?.id ?? ''))
+      if (mine !== request) return
+      if (sourceOf(id) === 'curseforge') {
+        // The pack itself may have to be downloaded from its page.
+        const { files } = await commands.projectVersion(id)
+        if (mine !== request) return
+        if (files.some((one) => !one.url) && !(await downloadByHand([id]))) {
+          dialogs.pack.open = false
+          return
+        }
+      }
+      source = { type: 'version', value: id }
+    }
     if (mine !== request) return
     const answer = await commands.planPack(source, instance.value?.id ?? null, task.value)
     if (mine !== request) return
@@ -114,6 +130,8 @@ function choose(path: string, on: boolean): void {
 async function accept(): Promise<void> {
   const it = plan.value
   if (!it) return
+  const byHand = it.items.flatMap((item) => item.manual ?? [])
+  if (!(await downloadByHand(byHand)) || plan.value !== it) return
   const own = instance.value
   if (!own) {
     const made = commands.createPack(it.id, name.value.trim() || it.link.title, icon.value, off.value)
@@ -168,6 +186,7 @@ async function accept(): Promise<void> {
         <PackItems v-if="plan.items.length" :items="plan.items" />
         <p v-if="plan.others" class="text-soft">{{ t('pack.others', { count: plan.others }) }}</p>
         <p v-if="!plan.items.length && !plan.others">{{ t('pack.nothing') }}</p>
+        <p v-if="manual" class="text-soft">{{ t('manual.some', { count: manual }) }}</p>
         <div v-if="inside.length" class="warn">
           <TriangleAlert :size="16" class="mt-0.5 flex-none" />
           <p>{{ t('pack.inside', { count: inside.length }) }}</p>

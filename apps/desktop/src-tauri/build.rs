@@ -28,6 +28,8 @@ const COMMANDS: &[&str] = &[
     "clear_cache",
     "search_content",
     "content_categories",
+    "wait_for_files",
+    "look_for_files",
     "project",
     "project_names",
     "project_versions",

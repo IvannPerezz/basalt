@@ -3,6 +3,8 @@
 //! Files change only through a [`Change`]: new files are downloaded and checked in a folder of the
 //! launcher first, and what they replace is kept there, so it can be undone.
 
+#[cfg(test)]
+mod curseforge_tests;
 mod export;
 mod files;
 mod pack;
@@ -19,15 +21,15 @@ use std::{
 };
 
 use basalt_content::{
-    Category, Channel, ContentProvider, Project, ProjectKind, SearchPage, SearchQuery, Source,
-    Version, VersionFilter,
+    Category, Channel, ContentProvider, LocalFile, Project, ProjectKind, SearchPage, SearchQuery,
+    Source, Sources, Version, VersionFilter,
 };
 use basalt_core::{
     error::AppError,
     task::{TaskId, TaskReporter},
 };
 use basalt_net::{Download, Hash, Verify};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeStruct};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -89,29 +91,76 @@ impl Entry {
     }
 
     fn title(&self) -> String {
-        let link = self.link.as_ref().map(|link| link.title.clone());
-        link.or_else(|| self.name.clone())
-            .unwrap_or_else(|| self.file().into())
+        let link = self.link.as_ref().filter(|link| !link.is_blank());
+        link.map_or_else(|| self.own_title(), |link| link.title.clone())
+    }
+
+    /// What the file itself says.
+    fn own_title(&self) -> String {
+        self.name.clone().unwrap_or_else(|| self.file().into())
+    }
+
+    /// The title that can be saved.
+    fn saved_title(&self) -> String {
+        match &self.link {
+            Some(link) if link.source == Source::CurseForge => self.own_title(),
+            _ => self.title(),
+        }
+    }
+
+    fn number(&self) -> Option<String> {
+        let link = self.link.as_ref().filter(|link| !link.is_blank());
+        link.map(|link| link.number.clone())
+            .or_else(|| self.version.clone())
     }
 }
 
 /// Where a file comes from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct LinkTo {
     pub source: Source,
     pub project: String,
     pub version: String,
+    /// This and what follows is empty until it is asked for, if it cannot be saved.
+    #[serde(default)]
     pub number: String,
+    #[serde(default)]
     pub channel: Channel,
+    #[serde(default)]
     pub published: String,
+    #[serde(default)]
     pub title: String,
+    #[serde(default)]
     pub icon_url: Option<String>,
 }
 
+/// This is how it is saved. The terms of `CurseForge` only let us keep the identifiers.
+impl Serialize for LinkTo {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let all = self.source == Source::Modrinth;
+        let mut link = serializer.serialize_struct("LinkTo", if all { 8 } else { 3 })?;
+        link.serialize_field("source", &self.source)?;
+        link.serialize_field("project", &self.project)?;
+        link.serialize_field("version", &self.version)?;
+        if all {
+            link.serialize_field("number", &self.number)?;
+            link.serialize_field("channel", &self.channel)?;
+            link.serialize_field("published", &self.published)?;
+            link.serialize_field("title", &self.title)?;
+            link.serialize_field("icon_url", &self.icon_url)?;
+        }
+        link.end()
+    }
+}
+
 impl LinkTo {
+    fn is_blank(&self) -> bool {
+        self.title.is_empty()
+    }
+
     fn new(version: &Version, project: Option<&Project>) -> Self {
         Self {
-            source: Source::Modrinth,
+            source: Source::of(&version.project),
             project: version.project.clone(),
             version: version.id.clone(),
             number: version.number.clone(),
@@ -208,11 +257,7 @@ fn item((entry, enabled): (Entry, bool), pack: Option<&PackState>) -> ContentIte
         title: entry.title(),
         kind: entry.kind,
         world: files::world_of(&entry.path).map(Into::into),
-        version: entry
-            .link
-            .as_ref()
-            .map(|link| link.number.clone())
-            .or(entry.version),
+        version: entry.number(),
         enabled,
         locked: entry.locked,
         size: entry.size,
@@ -252,6 +297,15 @@ impl Work {
     }
 }
 
+/// A file of a source.
+struct Wanted {
+    /// Without one, the user had to download it.
+    url: Option<String>,
+    path: PathBuf,
+    size: u64,
+    hash: Option<Hash>,
+}
+
 /// A new file that waits in the folder of the change.
 struct Arrival {
     place: String,
@@ -274,25 +328,44 @@ impl Launcher {
         fresh
     }
 
-    /// Finds projects. Cancels the previous search.
+    pub(crate) fn sources(&self) -> Sources<'_> {
+        Sources {
+            modrinth: &self.modrinth,
+            curseforge: lock(&self.curseforge).site.clone(),
+        }
+    }
+
+    /// Finds projects in a source, or in all of them. Cancels the previous search.
     ///
     /// # Errors
-    /// Network errors or cancellation.
-    pub async fn search(&self, query: &SearchQuery) -> Result<SearchPage, AppError> {
-        self.modrinth.search(query, &self.new_search()).await
+    /// Network errors, cancellation, or [`AppError::NoKey`].
+    pub async fn search(
+        &self,
+        source: Option<Source>,
+        query: &SearchQuery,
+    ) -> Result<SearchPage, AppError> {
+        let (sources, cancel) = (self.sources(), self.new_search());
+        match source {
+            Some(source) => sources.search_in(source, query, &cancel).await,
+            None => sources.search_all(query, &cancel).await,
+        }
     }
 
     /// # Errors
-    /// Network errors when nothing is stored.
-    pub async fn categories(&self) -> Result<Vec<Category>, AppError> {
+    /// Network errors when nothing is stored, or [`AppError::NoKey`].
+    pub async fn categories(&self, source: Source) -> Result<Vec<Category>, AppError> {
         let never = CancellationToken::new();
-        self.modrinth.categories(&self.dirs, &never).await
+        match (source, self.sources().curseforge) {
+            (Source::Modrinth, _) => self.modrinth.categories(&self.dirs, &never).await,
+            (Source::CurseForge, Some(site)) => site.categories(&never).await,
+            (Source::CurseForge, None) => Err(AppError::NoKey("CurseForge".into())),
+        }
     }
 
     /// # Errors
     /// Network errors or an unknown project.
     pub async fn project(&self, id: &str) -> Result<Project, AppError> {
-        self.modrinth.project(id, &CancellationToken::new()).await
+        self.sources().project(id, &CancellationToken::new()).await
     }
 
     /// Name and icon of some projects, in any order.
@@ -301,7 +374,7 @@ impl Launcher {
     /// Network errors.
     pub async fn project_names(&self, ids: &[String]) -> Result<Vec<ProjectRef>, AppError> {
         let never = CancellationToken::new();
-        let found = self.modrinth.projects(ids, &never).await?;
+        let found = self.sources().projects(ids, &never).await?;
         let found = found.into_iter().map(|project| ProjectRef {
             id: project.id,
             title: project.title,
@@ -316,7 +389,7 @@ impl Launcher {
     /// Network errors or an unknown project.
     pub async fn project_versions(&self, id: &str) -> Result<Vec<Version>, AppError> {
         let (all, never) = (VersionFilter::default(), CancellationToken::new());
-        self.modrinth.versions(id, &all, &never).await
+        self.sources().versions(id, &all, &never).await
     }
 
     /// A version with its changes.
@@ -324,7 +397,7 @@ impl Launcher {
     /// # Errors
     /// Network errors or an unknown version.
     pub async fn project_version(&self, id: &str) -> Result<Version, AppError> {
-        self.modrinth.version(id, &CancellationToken::new()).await
+        self.sources().version(id, &CancellationToken::new()).await
     }
 
     /// Names of the worlds of an instance.
@@ -346,7 +419,107 @@ impl Launcher {
         if !scan.gone.is_empty() || !scan.changed.is_empty() {
             self.store.save_content(id, &scan.gone, &scan.changed)?;
         }
-        Ok(scan.entries)
+        let mut entries = scan.entries;
+        let details = lock(&self.details);
+        for link in entries
+            .iter_mut()
+            .filter_map(|(entry, _)| entry.link.as_mut())
+        {
+            if link.is_blank()
+                && let Some(known) = details.get(&link.version)
+            {
+                *link = known.clone();
+            }
+        }
+        drop(details);
+        Ok(entries)
+    }
+
+    fn link(&self, version: &Version, project: Option<&Project>) -> LinkTo {
+        let link = LinkTo::new(version, project);
+        if link.source == Source::CurseForge {
+            lock(&self.details).insert(link.version.clone(), link.clone());
+        }
+        link
+    }
+
+    /// Asks again for what could not be saved about the content of an instance.
+    async fn complete_links(&self, entries: &mut [(Entry, bool)]) -> Result<(), AppError> {
+        let sources = self.sources();
+        let blank = |link: &&mut LinkTo| link.is_blank();
+        let links = || entries.iter().filter_map(|(entry, _)| entry.link.as_ref());
+        let ids: Vec<String> = links()
+            .filter(|link| link.is_blank())
+            .map(|link| link.version.clone())
+            .collect();
+        if ids.is_empty() || sources.curseforge.is_none() {
+            return Ok(());
+        }
+        let never = CancellationToken::new();
+        let versions = sources.versions_by_id(&ids, &never).await?;
+        let names = self.names(versions.iter(), &never).await?;
+        let found: HashMap<&str, LinkTo> = versions
+            .iter()
+            .map(|one| (one.id.as_str(), self.link(one, names.get(&one.project))))
+            .collect();
+        for link in entries
+            .iter_mut()
+            .filter_map(|(e, _)| e.link.as_mut())
+            .filter(blank)
+        {
+            if let Some(known) = found.get(link.version.as_str()) {
+                *link = known.clone();
+            }
+        }
+        Ok(())
+    }
+
+    /// Finds which versions some files are. The second value says if a source did not answer.
+    async fn identify(
+        &self,
+        files: Vec<(String, PathBuf)>,
+        cancel: &CancellationToken,
+    ) -> Result<(HashMap<String, Version>, bool), AppError> {
+        let sources = self.sources();
+        let local: Vec<LocalFile> = files
+            .iter()
+            .map(|(sha1, _)| LocalFile {
+                sha1: sha1.clone(),
+                ..LocalFile::default()
+            })
+            .collect();
+        let mut found = sources.modrinth.identify(&local, cancel).await?;
+        let Some(site) = sources.curseforge else {
+            return Ok((found, false));
+        };
+        let rest: Vec<_> = files
+            .into_iter()
+            .filter(|(sha1, _)| !found.contains_key(sha1))
+            .collect();
+        let rest: Vec<LocalFile> = blocking(move || {
+            let read = rest.into_iter().filter_map(|(sha1, path)| {
+                Some(LocalFile {
+                    sha1,
+                    fingerprint: Some(basalt_content::fingerprint(&path).ok()?),
+                    project: None,
+                })
+            });
+            Ok(read.collect())
+        })
+        .await?;
+        if rest.is_empty() {
+            return Ok((found, false));
+        }
+        match site.identify(&rest, cancel).await {
+            Ok(more) => {
+                found.extend(more);
+                Ok((found, false))
+            }
+            Err(error) => {
+                tracing::warn!(%error, "CurseForge did not say what some files are");
+                Ok((found, true))
+            }
+        }
     }
 
     async fn entries(&self, instance: &Instance) -> Result<Vec<(Entry, bool)>, AppError> {
@@ -362,10 +535,12 @@ impl Launcher {
         let entries = self.entries(&self.store.get(id)?).await?;
         let last = self.store.changes(id)?.into_iter().next();
         let pack = self.store.pack(id)?;
+        let site = self.sources().curseforge.is_some();
+        let blank = |entry: &Entry| site && entry.link.as_ref().is_some_and(LinkTo::is_blank);
         Ok(ContentList {
             unknown: entries
                 .iter()
-                .any(|(entry, _)| !entry.looked_up && entry.sha1.is_some()),
+                .any(|(entry, _)| (!entry.looked_up && entry.sha1.is_some()) || blank(entry)),
             items: entries
                 .into_iter()
                 .map(|one| item(one, pack.as_ref()))
@@ -384,20 +559,34 @@ impl Launcher {
     /// Network errors, unknown instance, I/O or database errors.
     pub async fn identify_content(&self, id: &str) -> Result<ContentList, AppError> {
         let instance = self.store.get(id)?;
-        let entries = self.entries(&instance).await?.into_iter();
+        let mut entries = self.entries(&instance).await?;
+        if let Err(error) = self.complete_links(&mut entries).await {
+            tracing::warn!(%error, "some content is shown with the names of its files");
+        }
+        let game = self.dirs.instance(id)?;
         let mut unknown: Vec<Entry> = entries
+            .into_iter()
             .map(|(entry, _)| entry)
             .filter(|entry| !entry.looked_up && entry.sha1.is_some())
             .collect();
-        let hashes: Vec<String> = unknown.iter().filter_map(|e| e.sha1.clone()).collect();
-        if !hashes.is_empty() {
+        let mut files = Vec::new();
+        for entry in &unknown {
+            // One that just disappeared will be noticed the next time.
+            if let (Some(sha1), Some((path, _))) = (&entry.sha1, files::locate(&game, &entry.path)?)
+            {
+                files.push((sha1.clone(), path));
+            }
+        }
+        if !files.is_empty() {
             let never = CancellationToken::new();
-            let found = self.modrinth.identify(&hashes, &never).await?;
+            let (found, unsure) = self.identify(files, &never).await?;
             let names = self.names(found.values(), &never).await?;
             for entry in &mut unknown {
-                entry.looked_up = true;
-                if let Some(version) = entry.sha1.as_ref().and_then(|hash| found.get(hash)) {
-                    entry.link = Some(LinkTo::new(version, names.get(&version.project)));
+                let version = entry.sha1.as_ref().and_then(|hash| found.get(hash));
+                // Those that nobody knows are asked about again if a source did not answer.
+                entry.looked_up = version.is_some() || !unsure;
+                if let Some(version) = version {
+                    entry.link = Some(self.link(version, names.get(&version.project)));
                 }
             }
             let _moving = self.moving.lock().await;
@@ -415,14 +604,14 @@ impl Launcher {
     }
 
     /// Projects of some versions, by identifier.
-    async fn names(
+    pub(crate) async fn names(
         &self,
         versions: impl Iterator<Item = &Version> + Send,
         cancel: &CancellationToken,
     ) -> Result<HashMap<String, Project>, AppError> {
         let ids: HashSet<String> = versions.map(|version| version.project.clone()).collect();
         let ids: Vec<String> = ids.into_iter().collect();
-        let projects = self.modrinth.projects(&ids, cancel).await?;
+        let projects = self.sources().projects(&ids, cancel).await?;
         Ok(projects.into_iter().map(|p| (p.id.clone(), p)).collect())
     }
 
@@ -541,7 +730,7 @@ impl Launcher {
     ) -> Result<Vec<(ProjectKind, Version, bool)>, AppError> {
         let ids: Vec<String> = chosen.iter().map(|one| one.version.clone()).collect();
         let never = CancellationToken::new();
-        let found = self.modrinth.versions_by_id(&ids, &never).await?;
+        let found = self.sources().versions_by_id(&ids, &never).await?;
         let mut found: HashMap<String, Version> =
             found.into_iter().map(|v| (v.id.clone(), v)).collect();
         chosen
@@ -615,6 +804,41 @@ impl Launcher {
         self.content(id).await
     }
 
+    /// Downloads files, and takes the ones that the user downloaded.
+    async fn fetch(
+        &self,
+        files: Vec<Wanted>,
+        stop: &CancellationToken,
+        progress: &(dyn Fn(u64, u64) + Sync),
+    ) -> Result<(), AppError> {
+        let (mut downloads, mut taken) = (Vec::new(), Vec::new());
+        for file in files {
+            let name = file.path.to_string_lossy();
+            match file.url {
+                None => taken.push((self.taken(file.hash.as_ref(), &name)?, file.path)),
+                Some(url) => downloads.push(Download {
+                    url,
+                    path: file.path,
+                    size: Some(file.size),
+                    hash: file.hash,
+                }),
+            }
+        }
+        // It only adds the key to the requests for CurseForge.
+        let site = self.sources().curseforge;
+        let net = site.as_ref().map_or(&self.net, |site| site.downloads());
+        net.download_all(downloads, Verify::Hash, stop, progress)
+            .await?;
+        blocking(move || {
+            for (from, to) in taken {
+                std::fs::create_dir_all(to.parent().unwrap_or(&to))?;
+                std::fs::rename(from, to)?;
+            }
+            Ok(())
+        })
+        .await
+    }
+
     async fn apply(
         &self,
         instance: &Instance,
@@ -643,14 +867,14 @@ impl Launcher {
             let file = version.file().ok_or_else(missing)?;
             let path = in_folder(*kind, work.world.as_deref(), &file.name)?;
             let mut entry = Entry::new(path, *kind, file.size, 0);
-            entry.link = Some(LinkTo::new(version, names.get(&version.project)));
+            entry.link = Some(self.link(version, names.get(&version.project)));
             entry.looked_up = true;
             let place = format!("new/{index}");
-            downloads.push(Download {
+            downloads.push(Wanted {
                 url: file.url.clone(),
                 path: basalt_core::paths::safe_join(&roots.kept, &place)?,
-                size: Some(file.size),
-                hash: Some(Hash::Sha512(file.sha512.clone())),
+                size: file.size,
+                hash: file.hash(),
             });
             arrivals.push(Arrival {
                 place,
@@ -658,9 +882,7 @@ impl Launcher {
                 needed: *needed,
             });
         }
-        self.net
-            .download_all(downloads, Verify::Hash, stop, progress)
-            .await?;
+        self.fetch(downloads, stop, progress).await?;
 
         let kept = roots.kept.clone();
         let (imports, world) = (work.imports.clone(), work.world.clone());
@@ -812,11 +1034,22 @@ fn arrange(
         let entry = present.iter().find(|(entry, _)| entry.path == *path);
         let (entry, _) = entry.ok_or_else(|| AppError::NotFound(path.clone()))?;
         leaving.insert(&entry.path);
-        change.titles.push(entry.title());
+        change.titles.push(entry.saved_title());
     }
     // A new version takes the place of the old one, and stays disabled if it was.
     let (mut coming, mut enable) = (Vec::new(), Vec::new());
     for one in arrivals {
+        let source = |entry: &Entry| entry.link.as_ref().map(|link| link.source);
+        let other = present.iter().any(|(entry, enabled)| {
+            *enabled
+                && entry.mod_id.is_some()
+                && entry.mod_id == one.entry.mod_id
+                && source(entry) != source(&one.entry)
+        });
+        // The mod that others need is already there, from another source.
+        if one.needed && other {
+            continue;
+        }
         let project = one.entry.link.as_ref().map(|link| &link.project);
         let old: Vec<_> = present
             .iter()
@@ -829,7 +1062,7 @@ fn arrange(
         if let Some((entry, enabled)) = old.iter().find(|(e, _)| e.sha1 == one.entry.sha1) {
             // It is already there: asking for it again means wanting it enabled.
             if !enabled {
-                change.titles.push(entry.title());
+                change.titles.push(entry.saved_title());
                 enable.push(entry.path.as_str());
             }
             continue;
@@ -838,7 +1071,7 @@ fn arrange(
             change.kind = ChangeKind::Update;
         }
         leaving.extend(old.iter().map(|(entry, _)| entry.path.as_str()));
-        change.titles.push(one.entry.title());
+        change.titles.push(one.entry.saved_title());
         let enabled = one.needed || old.is_empty() || old.iter().any(|(_, enabled)| *enabled);
         coming.push((one, enabled));
     }

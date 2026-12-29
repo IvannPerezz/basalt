@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-wait-for-files"
+description = "Enables the wait_for_files command without any pre-configured scope."
+commands.allow = ["wait_for_files"]
+
+[[permission]]
+identifier = "deny-wait-for-files"
+description = "Denies the wait_for_files command without any pre-configured scope."
+commands.deny = ["wait_for_files"]

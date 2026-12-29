@@ -6,6 +6,7 @@ mod curseforge;
 mod foreign;
 mod instance;
 mod logs;
+mod manual;
 mod run;
 mod settings;
 mod storage;
@@ -48,6 +49,7 @@ pub use curseforge::CurseForgeKey;
 pub use foreign::{OtherInstance, OtherInstances, OtherLauncher};
 pub use instance::{Activity, InstanceEdit, InstanceView, LoaderVersionId, NewInstance};
 pub use logs::{Console, LogFile, LogKind};
+pub use manual::ManualFile;
 pub use settings::{GameOptions, Hooks, OnPlay, Resolution, Settings, Variable};
 pub use storage::{JavaRuntime, StorageUse};
 
@@ -134,6 +136,10 @@ pub struct Launcher {
     redactor: Redactor,
     modrinth: Modrinth,
     curseforge: Mutex<curseforge::Access>,
+    /// What is known about the files of CurseForge. Its terms do not allow to save it.
+    details: Mutex<HashMap<String, content::LinkTo>>,
+    waiting: Mutex<manual::Waiting>,
+    downloads_folder: Option<PathBuf>,
     /// The last search. A new one replaces it.
     searching: Mutex<CancellationToken>,
     /// The modpack that is being shown, and what stops reading it.
@@ -219,11 +225,21 @@ impl Launcher {
             }
             store.remove(&id)?;
         }
-        let _ = std::fs::remove_dir_all(dirs.cache().join("packs"));
+        for left in ["packs", "manual"] {
+            let _ = std::fs::remove_dir_all(dirs.cache().join(left));
+        }
         let accounts = AccountManager::open(AuthClient::new(net.clone()), dirs.clone(), keys)?;
         Ok(Arc::new(Self {
             curseforge: Mutex::new(curseforge::Access::open(&net, &accounts)),
             modrinth: modrinth(net.clone()),
+            details: Mutex::default(),
+            waiting: Mutex::default(),
+            // Tests must not look at the files of whoever runs them.
+            downloads_folder: if https_only {
+                dirs::download_dir()
+            } else {
+                Some(dirs.root().join("downloads"))
+            },
             searching: Mutex::default(),
             opened: Mutex::default(),
             opening: Mutex::default(),

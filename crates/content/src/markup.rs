@@ -2,43 +2,57 @@
 
 use std::{borrow::Cow, sync::LazyLock};
 
-use ammonia::{Builder, UrlRelative};
+use ammonia::{Builder, UrlRelative, UrlRelativeEvaluate};
 use pulldown_cmark::{Options, Parser, html};
 
-/// The only host the page may ask for pictures. The security policy of the window says the same.
-const PICTURES: &str = "https://cdn.modrinth.com/";
+/// The only hosts the page may ask for pictures, one of each source. The security policy of the
+/// window says the same.
+const PICTURES: &[&str] = &["https://cdn.modrinth.com/", "https://media.forgecdn.net/"];
 
-/// Links to other projects of the same site.
-fn own_link(url: &str) -> Option<Cow<'_, str>> {
-    (url.starts_with('/') && !url.starts_with("//"))
-        .then(|| Cow::Owned(format!("https://modrinth.com{url}")))
+/// Completes the links to other places of the same site.
+struct Site(&'static str);
+
+impl UrlRelativeEvaluate<'_> for Site {
+    fn evaluate<'a>(&self, url: &'a str) -> Option<Cow<'a, str>> {
+        let own = url.starts_with('/') && !url.starts_with("//");
+        own.then(|| Cow::Owned(format!("{}{url}", self.0)))
+    }
 }
 
-static CLEANER: LazyLock<Builder<'static>> = LazyLock::new(|| {
+static MODRINTH: LazyLock<Builder<'static>> = LazyLock::new(|| cleaner("https://modrinth.com"));
+static CURSEFORGE: LazyLock<Builder<'static>> =
+    LazyLock::new(|| cleaner("https://www.curseforge.com"));
+
+fn cleaner(site: &'static str) -> Builder<'static> {
     let mut cleaner = Builder::default();
     cleaner
         .url_schemes(["http", "https"].into())
-        .url_relative(UrlRelative::Custom(Box::new(own_link)))
+        .url_relative(UrlRelative::Custom(Box::new(Site(site))))
         .link_rel(Some("noopener noreferrer"))
         .attribute_filter(|element, attribute, value| {
             // Other hosts would learn who looks at each project. The text of the picture stays.
-            let hidden = element == "img" && attribute == "src" && !value.starts_with(PICTURES);
+            let hidden = element == "img" && attribute == "src" && !allowed_picture(value);
             (!hidden).then_some(Cow::Borrowed(value))
         });
     cleaner
-});
+}
 
 /// Turns Markdown into HTML without scripts, styles, frames or pictures of other sites.
 pub(crate) fn render(markdown: &str) -> String {
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
     let mut page = String::new();
     html::push_html(&mut page, Parser::new_ext(markdown, options));
-    CLEANER.clean(&page).to_string()
+    MODRINTH.clean(&page).to_string()
+}
+
+/// The same for `CurseForge`, which writes HTML.
+pub(crate) fn clean(page: &str) -> String {
+    CURSEFORGE.clean(page).to_string()
 }
 
 /// Whether a picture can be shown.
 pub(crate) fn allowed_picture(url: &str) -> bool {
-    url.starts_with(PICTURES)
+    PICTURES.iter().any(|host| url.starts_with(host))
 }
 
 #[cfg(test)]

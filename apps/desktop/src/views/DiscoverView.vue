@@ -9,7 +9,7 @@ const shownKey = ref('')
 </script>
 
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, LayoutGrid, ListFilter, Rows3, Search, SearchX, WifiOff } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, LayoutGrid, ListFilter, Rows3, Search, SearchX, TriangleAlert, WifiOff } from '@lucide/vue'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -18,6 +18,7 @@ import DiscoverFilters from '../content/DiscoverFilters.vue'
 import HitCard from '../content/HitCard.vue'
 import { isShelf, SHELVES, type Shelf } from '../content/kinds'
 import { filters, PAGE, SORTS, toQuery } from '../content/search'
+import { hasCurseForge, source, SOURCES } from '../content/sources'
 import { errorCode, errorText } from '../errors'
 import { describe } from '../instance/loaders'
 import { commands, type Hit } from '../ipc/bindings'
@@ -56,14 +57,15 @@ const targets = computed(() => [
   { value: '', label: t('discover.any_instance') },
   ...instances.recent.map((one) => ({ value: one.id, label: `${one.name} · ${describe(one)}` })),
 ])
-const active = computed(
-  () =>
-    filters.categories.length +
-    filters.loaders.length +
-    Number(filters.clientOnly) +
-    Number(filters.openSource) +
-    Number(Boolean(filters.game && !instance.value)),
+const names = { modrinth: 'Modrinth', curseforge: 'CurseForge' }
+const sources = computed(() =>
+  SOURCES.map((value) => ({ value, label: value === 'both' ? t('discover.both') : names[value] })),
 )
+/** Categories have other names in each source. */
+function from(value: (typeof SOURCES)[number]): void {
+  Object.assign(filters, { page: 0, categories: [] })
+  source.value = value
+}
 
 function show(value: Shelf): void {
   Object.assign(filters, { page: 0, categories: [], loaders: [] })
@@ -76,8 +78,16 @@ function target(id: string): void {
 
 /** Without a loader there are no mods to look for. */
 const vanilla = computed(() => kind.value === 'mod' && Boolean(instance.value && !instance.value.loader))
-const query = computed(() => toQuery(kind.value, filters, instance.value))
-const key = computed(() => JSON.stringify(query.value))
+const query = computed(() => toQuery(kind.value, filters, instance.value, source.value))
+const active = computed(
+  () =>
+    query.value.categories.length +
+    (instance.value && kind.value === 'mod' ? 0 : query.value.loaders.length) +
+    Number(query.value.client_only) +
+    Number(query.value.open_source) +
+    Number(Boolean(filters.game && !instance.value)),
+)
+const key = computed(() => JSON.stringify([source.value, query.value]))
 const failure = ref<unknown>()
 const loading = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -87,7 +97,7 @@ async function search(): Promise<void> {
   loading.value = true
   failure.value = undefined
   try {
-    const answer = await commands.searchContent(query.value)
+    const answer = await commands.searchContent(source.value === 'both' ? null : source.value, query.value)
     if (mine !== key.value) return
     page.value = answer
     shownKey.value = mine
@@ -187,6 +197,14 @@ function clear(): void {
           </UiPopover>
         </template>
       </SidePanel>
+      <UiTabs
+        v-if="hasCurseForge"
+        :model-value="source"
+        :options="sources"
+        :label="t('discover.source')"
+        role="radiogroup"
+        @update:model-value="from"
+      />
       <UiSelect
         :model-value="filters.sort"
         :options="sorts"
@@ -212,12 +230,17 @@ function clear(): void {
       <UiButton @click="clear">{{ t('discover.clear') }}</UiButton>
     </StateMessage>
     <template v-else>
+      <p v-if="page.failed" role="alert" class="flex items-center gap-3 text-(--warn-text)">
+        <TriangleAlert :size="16" class="flex-none" /> {{ t('discover.one_failed', { name: names[page.failed] }) }}
+        <UiButton @click="search">{{ t('state.retry') }}</UiButton>
+      </p>
       <div class="results" :class="[layout, { stale: loading }]" :aria-busy="loading">
         <HitCard
           v-for="hit in page.hits"
           :key="hit.id"
           :hit
           :layout
+          :from="source === 'both' ? names[hit.source] : undefined"
           :to="place(hit)"
           :installed="Boolean(instance && content.installed(instance.id, hit.id))"
           @install="install(hit)"

@@ -11,6 +11,7 @@ import { useInstances } from '../stores/instances'
 import UiButton from '../ui/UiButton.vue'
 import UiMenu, { type MenuItem } from '../ui/UiMenu.vue'
 import UiModal from '../ui/UiModal.vue'
+import { sourceOf } from './sources'
 import ProjectIcon from './ProjectIcon.vue'
 
 /** Modpack of an instance. */
@@ -44,7 +45,7 @@ watch(
 function see(tab: string): void {
   void router.push({
     name: 'project',
-    params: { source: 'modrinth', id: project.value?.id ?? '' },
+    params: { source: sourceOf(project.value?.id ?? ''), id: project.value?.id ?? '' },
     query: { instance: instance.id, tab },
   })
 }

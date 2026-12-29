@@ -6,20 +6,22 @@ mod markup;
 mod model;
 mod modrinth;
 mod resolve;
+mod sources;
 
 use std::{collections::HashMap, future::Future};
 
 use basalt_core::error::AppError;
 use tokio_util::sync::CancellationToken;
 
-pub use curseforge::{CurseForge, CurseForgeTransport, Direct};
+pub use curseforge::{CurseForge, CurseForgeTransport, Direct, fingerprint};
 pub use jar::{ModInfo, read_mod};
 pub use model::{
-    Category, Channel, Dependency, DependencyKind, File, Hit, License, Link, LinkKind, Picture,
-    Project, ProjectKind, SearchPage, SearchQuery, Sort, Source, Version, VersionFilter,
+    Category, Channel, Dependency, DependencyKind, File, Hit, License, Link, LinkKind, LocalFile,
+    Picture, Project, ProjectKind, SearchPage, SearchQuery, Sort, Source, Version, VersionFilter,
 };
 pub use modrinth::Modrinth;
 pub use resolve::{Installed, Optional, Plan, Planned, Problem, Request, Target, pick, resolve};
+pub use sources::Sources;
 
 /// A place to find content. Every answer keeps the identifiers of its source.
 pub trait ContentProvider: Sync {
@@ -58,17 +60,17 @@ pub trait ContentProvider: Sync {
         cancel: &CancellationToken,
     ) -> impl Future<Output = Result<Vec<Version>, AppError>> + Send;
 
-    /// Finds which version each file belongs to, by its SHA-1.
+    /// Finds which version each file belongs to. The answer goes by SHA-1.
     fn identify(
         &self,
-        hashes: &[String],
+        files: &[LocalFile],
         cancel: &CancellationToken,
     ) -> impl Future<Output = Result<HashMap<String, Version>, AppError>> + Send;
 
     /// Newest version that passes the filter for each file, by the SHA-1 of the file.
     fn newest(
         &self,
-        hashes: &[String],
+        files: &[LocalFile],
         filter: &VersionFilter,
         channels: &[Channel],
         cancel: &CancellationToken,

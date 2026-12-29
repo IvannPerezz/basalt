@@ -4,6 +4,7 @@ import { reactive, watch } from 'vue'
 import { errorCode, report } from '../errors'
 import { i18n } from '../i18n'
 import { commands, type ContentList, type InstallPlan } from '../ipc/bindings'
+import { downloadByHand } from '../shell/dialogs'
 import { notify } from '../ui/toasts'
 import { useInstances } from './instances'
 
@@ -62,6 +63,8 @@ export const useContent = defineStore('content', () => {
 
   /** Installs what a plan said. */
   async function install(id: string, plan: InstallPlan, world: string | null, text: string): Promise<boolean> {
+    const byHand = plan.items.filter((item) => item.manual).map((item) => item.version)
+    if (!(await downloadByHand(byHand))) return false
     const chosen = plan.items.map(({ kind, version, needed_by }) => ({
       kind,
       version,

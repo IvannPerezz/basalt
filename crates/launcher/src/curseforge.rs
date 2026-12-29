@@ -100,6 +100,11 @@ impl Launcher {
         self.accounts.set_secret(NAME, key.as_ref())?;
         let from = access.from;
         *lock(&self.curseforge) = access;
+        lock(&self.details).clear();
+        if from != CurseForgeKey::Missing {
+            // It may know the files that nobody recognized.
+            self.store.forget_lookups()?;
+        }
         Ok(from)
     }
 }

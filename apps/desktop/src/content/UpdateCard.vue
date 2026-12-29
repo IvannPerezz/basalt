@@ -3,11 +3,12 @@ import { Check, ChevronDown, TriangleAlert } from '@lucide/vue'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { Update } from '../ipc/bindings'
+import { commands, type Update } from '../ipc/bindings'
 import { motionFeel, motionOf } from '../motion'
 import CollapseBox from '../ui/CollapseBox.vue'
 import ProjectIcon from './ProjectIcon.vue'
 import RichText from './RichText.vue'
+import { sourceOf } from './sources'
 import { summary, versionStep } from './versionText'
 
 /** The whole card is the checkbox. `order` is its place in the list, so they come in one by one. */
@@ -19,9 +20,14 @@ const card = useTemplateRef('card')
 const mark = useTemplateRef('mark')
 const reading = ref(false)
 const step = computed(() => versionStep(update.from, update.number, game))
-const about = computed(() => summary(update.changelog ?? ''))
+/** CurseForge only tells the changes of one version at a time. */
+const changelog = ref(update.changelog)
+const about = computed(() => summary(changelog.value ?? ''))
 
 onMounted(() => {
+  if (!changelog.value && sourceOf(update.version) === 'curseforge') {
+    commands.projectVersion(update.version).then((one) => (changelog.value = one.changelog), console.warn)
+  }
   if (mark.value) motionOf(mark.value).set({ scale: chosen.value ? 1 : 0, opacity: chosen.value ? 1 : 0 })
   if (!card.value) return
   const motion = motionOf(card.value)
@@ -70,7 +76,7 @@ function press(down: boolean): void {
         <p v-if="about" class="about" :class="{ faded: reading }">{{ about }}</p>
       </div>
       <button
-        v-if="update.changelog"
+        v-if="changelog"
         type="button"
         class="more"
         :aria-expanded="reading"
@@ -85,7 +91,7 @@ function press(down: boolean): void {
       <TriangleAlert :size="16" class="mt-0.5 flex-none" /> {{ t('content.held', { name: update.held_by }) }}
     </p>
     <CollapseBox :open="reading">
-      <RichText class="changes" :html="update.changelog ?? ''" />
+      <RichText class="changes" :html="changelog ?? ''" />
     </CollapseBox>
   </li>
 </template>

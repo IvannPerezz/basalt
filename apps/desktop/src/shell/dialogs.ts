@@ -33,6 +33,7 @@ export const dialogs = reactive({
   install: { open: false, project: { id: '', title: '' }, kinds: [] } as ToInstall & { open: boolean },
   pack: { open: false } as ToOpen & { open: boolean },
   export: { open: false, id: '' },
+  manual: { open: false, versions: [] as string[], done: (() => undefined) as (worked: boolean) => void },
 })
 
 export function openCreate(event?: Event): void {
@@ -56,6 +57,11 @@ export function openPack(what: ToOpen): void {
 }
 export function openExport(id: string): void {
   dialogs.export = { open: true, id }
+}
+/** Asks for files that only the user can download. Resolves to whether they are all here. */
+export function downloadByHand(versions: string[]): Promise<boolean> {
+  if (!versions.length) return Promise.resolve(true)
+  return new Promise((done) => (dialogs.manual = { open: true, versions, done }))
 }
 export function openRemove(id: string): void {
   dialogs.remove = { open: true, id }

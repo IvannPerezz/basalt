@@ -503,14 +503,14 @@ mod tests {
         }
         async fn identify(
             &self,
-            _: &[String],
+            _: &[crate::LocalFile],
             _: &CancellationToken,
         ) -> Result<HashMap<String, Version>, AppError> {
             unreachable!()
         }
         async fn newest(
             &self,
-            _: &[String],
+            _: &[crate::LocalFile],
             _: &VersionFilter,
             _: &[Channel],
             _: &CancellationToken,

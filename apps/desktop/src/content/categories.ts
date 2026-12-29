@@ -1,24 +1,21 @@
-import { ref } from 'vue'
+import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { commands, type Category } from '../ipc/bindings'
+import { commands, type Category, type Source } from '../ipc/bindings'
 
 /** Asked for once. Without connection there are no categories, and the rest still works. */
-export const categories = ref<Category[]>([])
-let asked = false
+export const categories = reactive<Record<Source, Category[]>>({ modrinth: [], curseforge: [] })
 
-export async function loadCategories(): Promise<void> {
-  if (asked) return
-  asked = true
+export async function loadCategories(source: Source): Promise<void> {
+  if (categories[source].length) return
   try {
-    categories.value = await commands.contentCategories()
+    categories[source] = await commands.contentCategories(source)
   } catch (error) {
-    asked = false
     console.warn(error)
   }
 }
 
-/** Modrinth only has names in English. New ones, and sizes such as "512x+", are shown as they are. */
+/** The sources only have names in English. New ones, and sizes such as "512x+", are shown as they are. */
 export function useCategoryName(): (name: string) => string {
   const { tm } = useI18n()
   return (name) => {

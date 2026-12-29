@@ -4,13 +4,13 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { errorText, report } from '../errors'
-import { commands, type CurseForgeKey } from '../ipc/bindings'
+import { curseforgeKey as state, loadKey } from '../content/sources'
+import { commands } from '../ipc/bindings'
 import UiButton from '../ui/UiButton.vue'
 
 const APPLY = 'https://forms.monday.com/forms/dce5ccb7afda9a1c21dab1a1aa1d84eb?r=use1'
 
 const { t } = useI18n()
-const state = ref<CurseForgeKey>()
 /** What is being written. The saved key never comes back to the window. */
 const key = ref('')
 const failure = ref('')
@@ -31,19 +31,13 @@ async function change(value: string | null): Promise<void> {
   }
 }
 
-onMounted(async () => {
-  try {
-    state.value = await commands.curseforgeKey()
-  } catch (error) {
-    report(error)
-  }
-})
+onMounted(loadKey)
 </script>
 
 <template>
   <div class="grid gap-4">
     <p>{{ t('curseforge.explain') }}</p>
-    <div v-if="state && state !== 'missing'" class="flex items-center gap-3 rounded-card bg-surface-3 p-3 pl-4">
+    <div v-if="state !== 'missing'" class="flex items-center gap-3 rounded-card bg-surface-3 p-3 pl-4">
       <CircleCheck :size="18" class="flex-none text-(--good-text)" />
       <p class="flex-1 font-semibold text-strong">{{ t(`curseforge.${state}`) }}</p>
       <UiButton v-if="state === 'saved'" variant="quiet" :disabled="working" @click="change(null)">

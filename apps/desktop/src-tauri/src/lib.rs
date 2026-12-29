@@ -89,6 +89,8 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::clear_cache,
             commands::search_content,
             commands::content_categories,
+            commands::wait_for_files,
+            commands::look_for_files,
             commands::project,
             commands::project_names,
             commands::project_versions,

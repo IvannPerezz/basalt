@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import PlanList from '../content/PlanList.vue'
 import { errorText } from '../errors'
 import { commands, type GameChange, type LoaderVersionId } from '../ipc/bindings'
-import { dialogs } from '../shell/dialogs'
+import { dialogs, downloadByHand } from '../shell/dialogs'
 import { useContent } from '../stores/content'
 import { useInstances } from '../stores/instances'
 import CollapseBox from '../ui/CollapseBox.vue'
@@ -78,6 +78,8 @@ async function apply(): Promise<void> {
   if (!change.value || !instance.value) return
   const { plan, incompatible } = change.value
   const text = t('game.changed', { name: instance.value.name, version: `${loaderNames[loader.value]} ${game.value}` })
+  const byHand = plan.items.filter((item) => item.manual).map((item) => item.version)
+  if (!(await downloadByHand(byHand))) return
   working.value = true
   const worked = await content.change(
     id.value,

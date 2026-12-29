@@ -12,8 +12,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     Category, Channel, ContentProvider, Dependency, DependencyKind, File, Hit, License, Link,
-    LinkKind, Picture, Project, ProjectKind, SearchPage, SearchQuery, Sort, Source, Version,
-    VersionFilter,
+    LinkKind, LocalFile, Picture, Project, ProjectKind, SearchPage, SearchQuery, Sort, Source,
+    Version, VersionFilter,
     markup::{allowed_picture, render},
 };
 
@@ -289,10 +289,10 @@ impl From<ApiVersion> for Version {
                 .into_iter()
                 .map(|file| File {
                     name: file.filename,
-                    url: file.url,
+                    url: Some(file.url),
                     size: file.size,
-                    sha1: file.hashes.sha1,
-                    sha512: file.hashes.sha512,
+                    sha1: Some(file.hashes.sha1),
+                    sha512: Some(file.hashes.sha512),
                     primary: file.primary,
                 })
                 .collect(),
@@ -465,6 +465,7 @@ impl ContentProvider for Modrinth {
         let page: ApiPage = self.get("search", &values, cancel).await?;
         Ok(SearchPage {
             hits: page.hits.into_iter().map(Into::into).collect(),
+            failed: None,
             total: page.total_hits,
         })
     }
@@ -539,11 +540,12 @@ impl ContentProvider for Modrinth {
 
     async fn identify(
         &self,
-        hashes: &[String],
+        files: &[LocalFile],
         cancel: &CancellationToken,
     ) -> Result<HashMap<String, Version>, AppError> {
         let mut all = HashMap::new();
-        for part in hashes.chunks(PER_BODY) {
+        for part in files.chunks(PER_BODY) {
+            let part: Vec<&str> = part.iter().map(|file| file.sha1.as_str()).collect();
             let body = json!({ "hashes": part, "algorithm": "sha1" });
             let found: HashMap<String, ApiVersion> = self
                 .ask(cancel, "version_files", |http, url| {
@@ -557,13 +559,14 @@ impl ContentProvider for Modrinth {
 
     async fn newest(
         &self,
-        hashes: &[String],
+        files: &[LocalFile],
         filter: &VersionFilter,
         channels: &[Channel],
         cancel: &CancellationToken,
     ) -> Result<HashMap<String, Version>, AppError> {
         let mut all = HashMap::new();
-        for part in hashes.chunks(PER_BODY) {
+        for part in files.chunks(PER_BODY) {
+            let part: Vec<&str> = part.iter().map(|file| file.sha1.as_str()).collect();
             let body = json!({
                 "hashes": part,
                 "algorithm": "sha1",
@@ -685,7 +688,7 @@ mod tests {
             .unwrap();
         let newest = &versions[0];
         assert!(versions.iter().all(|v| v.published <= newest.published));
-        assert_eq!(newest.file().unwrap().sha512.len(), 128);
+        assert_eq!(newest.file().unwrap().sha512.as_ref().unwrap().len(), 128);
         assert!(versions.iter().any(|v| {
             v.dependencies
                 .iter()
@@ -728,7 +731,10 @@ mod tests {
         };
         let found = modrinth(&server)
             .newest(
-                &["aa".into(), "bb".into()],
+                &["aa", "bb"].map(|sha1| LocalFile {
+                    sha1: sha1.into(),
+                    ..LocalFile::default()
+                }),
                 &filter,
                 &Channel::Beta.and_better(),
                 &CancellationToken::new(),

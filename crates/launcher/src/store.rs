@@ -313,6 +313,15 @@ impl Store {
             .collect())
     }
 
+    /// Files that no source knew are asked about again.
+    pub fn forget_lookups(&self) -> Result<(), AppError> {
+        self.write(
+            "UPDATE content SET value = json_set(value, '$.looked_up', json('false'))
+             WHERE json_extract(value, '$.link') IS NULL",
+            [],
+        )
+    }
+
     /// Forgets some files of an instance and saves others.
     pub fn save_content(
         &self,

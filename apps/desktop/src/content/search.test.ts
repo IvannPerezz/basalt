@@ -12,6 +12,20 @@ describe('search', () => {
     expect(toQuery('mod', chosen)).toMatchObject({ text: 'sodium', offset: 40, games: ['1.8.9'], loaders: ['forge'] })
     expect(toQuery('mod', chosen, quilt)).toMatchObject({ games: ['26.4.1'], loaders: ['quilt', 'fabric'] })
   })
+
+  it('only asks for what each source understands', () => {
+    const chosen = { ...filters, loaders: ['forge'], categories: ['magic'], clientOnly: true, openSource: true }
+    expect(toQuery('mod', chosen, undefined, 'curseforge')).toMatchObject({
+      loaders: [],
+      categories: ['magic'],
+      client_only: false,
+      open_source: false,
+    })
+    expect(toQuery('mod', { ...chosen, game: '1.20.1' }, undefined, 'both')).toMatchObject({
+      loaders: ['forge'],
+      categories: [],
+    })
+  })
 })
 
 describe('kinds', () => {

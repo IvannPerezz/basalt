@@ -17,7 +17,7 @@ use reqwest::Url;
 use serde::Deserialize;
 use sha1::{Digest, Sha1};
 
-use crate::{DISABLED, INDEX};
+use crate::{DISABLED, INDEX, Listed, MANIFEST, curseforge};
 
 /// Places where the format allows files to be. Anything else could be changed by anyone.
 const HOSTS: &[&str] = &[
@@ -41,6 +41,8 @@ pub struct Pack {
     pub loader: Option<(Loader, String)>,
     /// Sorted by path, and each path only once.
     pub files: Vec<PackFile>,
+    /// Files that only `CurseForge` can tell what they are.
+    pub listed: Vec<Listed>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,9 +60,11 @@ pub struct PackFile {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Origin {
     Remote {
-        url: String,
-        sha512: String,
-        /// Project in Modrinth, when the address says it.
+        /// Without one it has to be downloaded from its page.
+        url: Option<String>,
+        /// The other hash is enough if the source does not give this one.
+        sha512: Option<String>,
+        /// Project in its source, when it is known.
         project: Option<String>,
     },
     /// Name of the entry in the pack.
@@ -108,7 +112,7 @@ enum Side {
     Unsupported,
 }
 
-fn invalid(why: impl std::fmt::Display) -> AppError {
+pub(crate) fn invalid(why: impl std::fmt::Display) -> AppError {
     AppError::InvalidData(format!("modpack: {why}"))
 }
 
@@ -119,7 +123,7 @@ pub fn is_allowed(url: &Url) -> bool {
 }
 
 /// The same path written in only one way, or an error if it leaves the game folder.
-fn clean(path: &str) -> Result<String, AppError> {
+pub(crate) fn clean(path: &str) -> Result<String, AppError> {
     let safe = safe_join(Path::new(""), path)?;
     let parts: Vec<&str> = safe
         .components()
@@ -169,9 +173,9 @@ fn remote(file: IndexFile, allowed: &dyn Fn(&Url) -> bool) -> Result<Option<Pack
         sha1: file.hashes.sha1.to_lowercase(),
         size: file.file_size,
         origin: Origin::Remote {
-            sha512: file.hashes.sha512.to_lowercase(),
+            sha512: Some(file.hashes.sha512.to_lowercase()),
             project: project(&url),
-            url: url.into(),
+            url: Some(url.into()),
         },
     }))
 }
@@ -199,25 +203,13 @@ fn versions(
     Ok((game, loader))
 }
 
-/// Reads and checks a whole pack, without writing anything.
-///
-/// `allowed` decides where files can come from. It is [`is_allowed`] except in tests.
-///
-/// # Errors
-/// Damaged packs, paths that leave the game folder, places that are not allowed or I/O errors.
-pub fn read(path: &Path, allowed: &dyn Fn(&Url) -> bool) -> Result<Pack, AppError> {
-    let mut index = None;
+/// What comes in some folders of the pack. If two have the same file, the last folder wins.
+fn overrides(path: &Path, roots: &[&str]) -> Result<HashMap<String, PackFile>, AppError> {
     // By path in lowercase, because Windows and macOS do not tell them apart.
     let mut inside: HashMap<String, (usize, PackFile)> = HashMap::new();
-    let wanted = |name: &str| name == INDEX || OVERRIDES.iter().any(|root| name.starts_with(root));
+    let wanted = |name: &str| roots.iter().any(|root| name.starts_with(root));
     read_zip(path, Limits::default(), wanted, |name, reader| {
-        if name == INDEX {
-            let mut bytes = Vec::new();
-            reader.take(MAX_INDEX).read_to_end(&mut bytes)?;
-            index = Some(serde_json::from_slice::<Index>(&bytes).map_err(invalid)?);
-            return Ok(());
-        }
-        let found = OVERRIDES
+        let found = roots
             .iter()
             .enumerate()
             .find_map(|(order, root)| Some((order, name.strip_prefix(root)?)));
@@ -255,7 +247,43 @@ pub fn read(path: &Path, allowed: &dyn Fn(&Url) -> bool) -> Result<Pack, AppErro
         }
         Ok(())
     })?;
-    let index = index.ok_or_else(|| invalid(format!("no {INDEX}")))?;
+    let files = inside.into_iter().map(|(key, (_, file))| (key, file));
+    Ok(files.collect())
+}
+
+fn sorted(files: HashMap<String, PackFile>) -> Vec<PackFile> {
+    let mut files: Vec<PackFile> = files.into_values().collect();
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    files
+}
+
+/// Reads and checks a whole pack, without writing anything.
+///
+/// `allowed` decides where files can come from. It is [`is_allowed`] except in tests.
+///
+/// # Errors
+/// Damaged packs, paths that leave the game folder, places that are not allowed or I/O errors.
+pub fn read(path: &Path, allowed: &dyn Fn(&Url) -> bool) -> Result<Pack, AppError> {
+    let (mut index, mut manifest) = (None, None);
+    let wanted = |name: &str| name == INDEX || name == MANIFEST;
+    read_zip(path, Limits::default(), wanted, |name, reader| {
+        let mut bytes = Vec::new();
+        reader.take(MAX_INDEX).read_to_end(&mut bytes)?;
+        let place = if name == INDEX {
+            &mut index
+        } else {
+            &mut manifest
+        };
+        *place = Some(bytes);
+        Ok(())
+    })?;
+    let Some(index) = index else {
+        let manifest = manifest.ok_or_else(|| invalid(format!("no {INDEX} or {MANIFEST}")))?;
+        let (mut pack, folder) = curseforge::parse(&manifest)?;
+        pack.files = sorted(overrides(path, &[&folder])?);
+        return Ok(pack);
+    };
+    let index: Index = serde_json::from_slice(&index).map_err(invalid)?;
     if index.format_version != 1 || index.game != "minecraft" {
         return Err(invalid("unknown format"));
     }
@@ -267,16 +295,15 @@ pub fn read(path: &Path, allowed: &dyn Fn(&Url) -> bool) -> Result<Pack, AppErro
         }
     }
     // What comes inside is copied after downloading the rest.
-    files.extend(inside.into_iter().map(|(key, (_, file))| (key, file)));
-    let mut files: Vec<PackFile> = files.into_values().collect();
-    files.sort_by(|a, b| a.path.cmp(&b.path));
+    files.extend(overrides(path, OVERRIDES)?);
     Ok(Pack {
         name: index.name,
         version: index.version_id,
         summary: index.summary.filter(|text| !text.trim().is_empty()),
         game,
         loader,
-        files,
+        files: sorted(files),
+        listed: Vec::new(),
     })
 }
 
@@ -390,6 +417,48 @@ mod tests {
         let zip = pack(&[], FABRIC, &[("overrides/../../evil", "x")]);
         let result = read(zip.path(), &is_allowed);
         assert!(matches!(result, Err(AppError::UnsafePath(_))));
+    }
+
+    #[test]
+    fn reads_packs_of_curseforge() {
+        let zip = |manifest: &str, inside: &[(&str, &str)]| {
+            let temp = tempfile::NamedTempFile::new().unwrap();
+            let mut zip = ZipWriter::new(temp.reopen().unwrap());
+            for (name, text) in [(MANIFEST, manifest)].iter().chain(inside) {
+                zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+                zip.write_all(text.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap();
+            temp
+        };
+        let manifest = |loader: &str, folder: &str| {
+            format!(
+                r#"{{"minecraft":{{"version":"1.20.1","modLoaders":[{{"id":"{loader}","primary":true}}]}},
+                "manifestType":"minecraftModpack","manifestVersion":1,"name":"P","version":"2",
+                "author":"A","files":[{{"projectID":1,"fileID":11,"required":true}},
+                {{"projectID":2,"fileID":20,"required":false}}],"overrides":"{folder}"}}"#
+            )
+        };
+        let inside = [
+            ("mine/config/a.txt", "x"),
+            ("overrides/b.txt", "y"),
+            ("modlist.html", ""),
+        ];
+        let file = zip(&manifest("forge-47.2.0", "mine"), &inside);
+        let pack = read(file.path(), &is_allowed).unwrap();
+        assert_eq!(pack.loader, Some((Loader::Forge, "47.2.0".into())));
+        assert_eq!((pack.game.as_str(), pack.version.as_str()), ("1.20.1", "2"));
+        assert_eq!(pack.files.len(), 1);
+        assert_eq!(pack.files[0].path, "config/a.txt");
+        let listed: Vec<_> = pack.listed.iter().map(|f| (f.file, f.required)).collect();
+        assert_eq!(listed, [(11, true), (20, false)]);
+
+        for (loader, folder) in [("forge-1", "../out"), ("forge-1", "C:/"), ("rift-1", "a")] {
+            let file = zip(&manifest(loader, folder), &[]);
+            assert!(read(file.path(), &is_allowed).is_err(), "{loader} {folder}");
+        }
+        let hostile = zip(&manifest("forge-1", "o"), &[("o/../../evil", "x")]);
+        assert!(read(hostile.path(), &is_allowed).is_err());
     }
 
     #[test]

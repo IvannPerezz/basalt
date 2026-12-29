@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use basalt_content::{
-    Channel, ContentProvider, Installed, Problem, Project, ProjectKind, Request, Target, Version,
-    resolve,
+    Channel, ContentProvider, Installed, LocalFile, Problem, Project, ProjectKind, Request, Target,
+    Version, resolve,
 };
 use basalt_core::error::AppError;
 use serde::{Deserialize, Serialize};
@@ -56,6 +56,8 @@ pub struct PlanItem {
     pub number: String,
     pub channel: Channel,
     pub size: u64,
+    /// The user has to download it from its page.
+    pub manual: bool,
     /// Name of the project that needs it.
     pub needed_by: Option<String>,
     /// Version that it replaces.
@@ -196,7 +198,7 @@ impl Launcher {
         {
             let ids = [IRIS.to_owned(), shader.clone()];
             let found = self
-                .modrinth
+                .sources()
                 .projects(&ids, &CancellationToken::new())
                 .await?;
             let names = found.into_iter().map(|p| (p.id.clone(), p)).collect();
@@ -244,7 +246,7 @@ impl Launcher {
                 version: one.version,
             })
             .collect();
-        let plan = resolve(&self.modrinth, target, requests, &installed, &never).await?;
+        let plan = resolve(&self.sources(), target, requests, &installed, &never).await?;
 
         let mut ids: HashSet<String> = HashSet::new();
         for one in &plan.items {
@@ -266,7 +268,7 @@ impl Launcher {
             }
         }
         let ids: Vec<String> = ids.into_iter().collect();
-        let found = self.modrinth.projects(&ids, &never).await?;
+        let found = self.sources().projects(&ids, &never).await?;
         let names: HashMap<String, Project> =
             found.into_iter().map(|p| (p.id.clone(), p)).collect();
         let title = |id: &str| reference(id, &names).title;
@@ -282,12 +284,13 @@ impl Launcher {
                     number: one.version.number.clone(),
                     channel: one.version.channel,
                     size: one.version.file().map_or(0, |file| file.size),
+                    manual: one.version.file().is_some_and(|file| file.url.is_none()),
                     needed_by: one.needed_by.as_deref().map(title),
                     replaces: entries.iter().find_map(|(entry, _)| {
                         let link = entry.link.as_ref()?;
                         let same = link.project == one.version.project
                             && same_place(entry, one.kind, world);
-                        same.then(|| link.number.clone())
+                        same.then(|| entry.number().unwrap_or_default())
                     }),
                 })
                 .collect(),
@@ -345,22 +348,26 @@ impl Launcher {
         entries: &[&Entry],
     ) -> Result<HashMap<String, Version>, AppError> {
         let never = CancellationToken::new();
-        let mut groups: HashMap<(ProjectKind, Channel), Vec<String>> = HashMap::new();
+        let mut groups: HashMap<(ProjectKind, Channel), Vec<LocalFile>> = HashMap::new();
         for (entry, link, hash) in entries.iter().filter_map(|entry| linked(entry)) {
             let channel = link.channel.max(target.channel);
             groups
                 .entry((entry.kind, channel))
                 .or_default()
-                .push(hash.clone());
+                .push(LocalFile {
+                    sha1: hash.clone(),
+                    fingerprint: None,
+                    project: Some(link.project.clone()),
+                });
         }
         let mut all = HashMap::new();
-        for ((kind, channel), hashes) in groups {
+        for ((kind, channel), files) in groups {
             let filter = target.filter(kind);
             // An empty filter would accept any loader.
             if !filter.loaders.is_empty() {
                 let channels = channel.and_better();
-                let found = self.modrinth.newest(&hashes, &filter, &channels, &never);
-                all.extend(found.await?);
+                let sources = self.sources();
+                all.extend(sources.newest(&files, &filter, &channels, &never).await?);
             }
         }
         Ok(all)
@@ -372,7 +379,8 @@ impl Launcher {
     /// Network errors, unknown instance, I/O or database errors.
     pub async fn check_updates(&self, id: &str) -> Result<Vec<Update>, AppError> {
         let instance = self.store.get(id)?;
-        let entries = self.entries(&instance).await?;
+        let mut entries = self.entries(&instance).await?;
+        self.complete_links(&mut entries).await?;
         let target = Target {
             game: instance.game.clone(),
             loader: loader_name(&instance).map(Into::into),
@@ -387,7 +395,7 @@ impl Launcher {
             .collect();
         let newest = self.newest_for(&target, &free).await?;
         let newer = |entry: &Entry| {
-            let (_, link, hash) = linked(entry)?;
+            let (_, link, hash) = linked(entry).filter(|(_, link, _)| !link.is_blank())?;
             newest
                 .get(hash)
                 .filter(|new| new.id != link.version && new.published > link.published)
@@ -400,7 +408,7 @@ impl Launcher {
             .collect();
         let staying = if free.iter().any(|entry| newer(entry).is_some()) {
             let never = CancellationToken::new();
-            self.modrinth.versions_by_id(&staying, &never).await?
+            self.sources().versions_by_id(&staying, &never).await?
         } else {
             Vec::new()
         };
@@ -461,7 +469,8 @@ impl Launcher {
     ) -> Result<GameChange, AppError> {
         self.check_versions(game, loader)?;
         let instance = self.store.get(id)?;
-        let entries = self.entries(&instance).await?;
+        let mut entries = self.entries(&instance).await?;
+        self.complete_links(&mut entries).await?;
         let target = Target {
             game: game.into(),
             loader: loader.map(|l| l.kind.id().into()),
@@ -475,7 +484,7 @@ impl Launcher {
             .filter_map(|entry| Some(entry.link.as_ref()?.version.clone()))
             .collect();
         let current: HashMap<String, Version> = self
-            .modrinth
+            .sources()
             .versions_by_id(&ids, &never)
             .await?
             .into_iter()
@@ -549,7 +558,7 @@ impl Launcher {
                 item.replaces = entries.iter().find_map(|(entry, _)| {
                     let link = entry.link.as_ref()?;
                     (link.project == item.project.id && entry.kind == item.kind)
-                        .then(|| link.number.clone())
+                        .then(|| entry.number().unwrap_or_default())
                 });
             }
             // Nothing new is offered while changing the game.

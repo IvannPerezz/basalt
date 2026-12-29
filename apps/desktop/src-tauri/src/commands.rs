@@ -6,7 +6,7 @@ use std::{
 };
 
 use basalt_auth::{Account, DeviceLogin, MicrosoftTokens};
-use basalt_content::{Category, Project, SearchPage, SearchQuery, Version};
+use basalt_content::{Category, Project, SearchPage, SearchQuery, Source, Version};
 use basalt_core::{
     error::{AppError, IpcError},
     identity,
@@ -16,8 +16,8 @@ use basalt_core::{
 use basalt_launcher::{
     Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices, ExportRequest,
     GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher, LoaderVersionId,
-    LogFile, LogKind, NewInstance, OtherInstances, PackPlan, PackSource, ProjectRef, Settings,
-    StorageUse, Update, total_memory_mb,
+    LogFile, LogKind, ManualFile, NewInstance, OtherInstances, PackPlan, PackSource, ProjectRef,
+    Settings, StorageUse, Update, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -209,15 +209,37 @@ pub async fn clear_cache(core: State<'_, Core>) -> Result<()> {
     Ok(core.get()?.clear_cache().await?)
 }
 
-/// Asking again cancels the previous search.
+/// In all the sources if none is chosen. Asking again cancels the previous search.
 #[tauri::command]
-pub async fn search_content(core: State<'_, Core>, query: SearchQuery) -> Result<SearchPage> {
-    Ok(core.get()?.search(&query).await?)
+pub async fn search_content(
+    core: State<'_, Core>,
+    source: Option<Source>,
+    query: SearchQuery,
+) -> Result<SearchPage> {
+    Ok(core.get()?.search(source, &query).await?)
 }
 
 #[tauri::command]
-pub async fn content_categories(core: State<'_, Core>) -> Result<Vec<Category>> {
-    Ok(core.get()?.categories().await?)
+pub async fn content_categories(core: State<'_, Core>, source: Source) -> Result<Vec<Category>> {
+    Ok(core.get()?.categories(source).await?)
+}
+
+/// Starts to wait for files that the user has to download from their page.
+#[tauri::command]
+pub async fn wait_for_files(
+    core: State<'_, Core>,
+    versions: Vec<String>,
+) -> Result<Vec<ManualFile>> {
+    Ok(core.get()?.wait_for_files(&versions).await?)
+}
+
+/// Looks for them in the downloads folder, and in the ones that the user chose.
+#[tauri::command]
+pub async fn look_for_files(
+    core: State<'_, Core>,
+    chosen: Vec<PathBuf>,
+) -> Result<Vec<ManualFile>> {
+    Ok(core.get()?.look_for_files(chosen).await?)
 }
 
 #[tauri::command]
@@ -498,7 +520,7 @@ pub async fn choose(window: WebviewWindow, choice: Choice) -> Result<Vec<PathBuf
     let dialog = window.dialog().file().set_parent(&window);
     match choice {
         Choice::Pack => {
-            let dialog = dialog.add_filter("Modpack", &["mrpack"]);
+            let dialog = dialog.add_filter("Modpack", &["mrpack", "zip"]);
             ask(|answer| dialog.pick_file(move |path| answer(path.into_iter().collect()))).await
         }
         Choice::Content => {

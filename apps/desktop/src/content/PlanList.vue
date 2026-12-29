@@ -42,6 +42,7 @@ function explain(problem: PlanProblem): string {
             <template v-if="item.needed_by"> · {{ t('plan.needed_by', { name: item.needed_by }) }}</template>
           </p>
         </div>
+        <span v-if="item.manual" class="channel">{{ t('manual.by_hand') }}</span>
         <span v-if="item.channel !== 'release'" class="channel">{{ t(`channel.${item.channel}`) }}</span>
         <span class="text-xs text-soft tabular-nums">{{ bytes(item.size) }}</span>
       </li>

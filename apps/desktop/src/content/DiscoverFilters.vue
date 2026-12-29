@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { loaderNames } from '../instance/loaders'
@@ -12,6 +12,7 @@ import UiChip from '../ui/UiChip.vue'
 import { categories, loadCategories, useCategoryName } from './categories'
 import { loadersOf, type Shelf } from './kinds'
 import { filters } from './search'
+import { source } from './sources'
 
 /** With an instance, its version and loader are used instead of asking for them. */
 const { kind, preset } = defineProps<{ kind: Shelf; preset: boolean }>()
@@ -21,22 +22,29 @@ const nameOf = useCategoryName()
 const games = ref<GameVersion[]>([])
 const everything = ref(false)
 onMounted(async () => {
-  void loadCategories()
   try {
     games.value = await commands.gameVersions()
   } catch (error) {
     console.warn(error)
   }
 })
+/** Each source has its own, so there are none for both. */
+const mine = computed(() => (source.value === 'both' ? [] : categories[source.value]))
+watch(source, (now) => void (now !== 'both' && loadCategories(now)), { immediate: true })
+/** CurseForge only looks for a loader together with a version. */
+const loaders = computed(() => {
+  if (source.value === 'modrinth') return loadersOf[kind]
+  return filters.game && (kind === 'mod' || kind === 'modpack') ? loadersOf[kind] : []
+})
 const gameChoices = computed<Choice[]>(() =>
   games.value.filter((one) => everything.value || one.kind === 'release').map(({ id }) => ({ value: id })),
 )
 const names: Record<string, string> = { ...loaderNames, iris: 'Iris', optifine: 'OptiFine' }
 const groups = computed(() => {
-  const mine = categories.value.filter((one) => one.kind === kind)
-  return [...new Set(mine.map((one) => one.group))].map((group) => ({
+  const all = mine.value.filter((one) => one.kind === kind)
+  return [...new Set(all.map((one) => one.group))].map((group) => ({
     name: group,
-    items: mine.filter((one) => one.group === group).map((one) => one.name),
+    items: all.filter((one) => one.group === group).map((one) => one.name),
   }))
 })
 
@@ -67,11 +75,11 @@ function toggle(list: 'loaders' | 'categories', name: string, on: boolean): void
         </div>
       </VersionPicker>
     </section>
-    <section v-if="loadersOf[kind].length && !(preset && kind === 'mod')">
+    <section v-if="loaders.length && !(preset && kind === 'mod')">
       <h2 class="mb-2 text-xs text-soft">{{ t('create.loader') }}</h2>
       <div class="flex flex-wrap gap-1.5">
         <UiChip
-          v-for="loader in loadersOf[kind]"
+          v-for="loader in loaders"
           :key="loader"
           :model-value="filters.loaders.includes(loader)"
           @update:model-value="toggle('loaders', loader, $event)"
@@ -80,7 +88,7 @@ function toggle(list: 'loaders' | 'categories', name: string, on: boolean): void
         </UiChip>
       </div>
     </section>
-    <section class="grid gap-2.5">
+    <section v-if="source === 'modrinth'" class="grid gap-2.5">
       <label v-if="kind === 'mod'" class="flex items-center justify-between gap-3">
         {{ t('discover.client_only') }}
         <ToggleSwitch

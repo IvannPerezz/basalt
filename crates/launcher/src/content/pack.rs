@@ -9,7 +9,9 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use basalt_content::{Channel, ContentProvider, Project, ProjectKind, Version, VersionFilter};
+use basalt_content::{
+    Channel, ContentProvider, LocalFile, Project, ProjectKind, Source, Version, VersionFilter,
+};
 use basalt_core::{
     archive::{Limits, extract_zip},
     error::AppError,
@@ -17,13 +19,13 @@ use basalt_core::{
     task::{TaskId, TaskReporter},
 };
 use basalt_loaders::Loader;
-use basalt_net::{Download, Hash, Verify, sha1_file};
+use basalt_net::{Hash, sha1_file};
 use basalt_packs::{Origin, Pack, PackFile};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::{Change, ChangeKind, Entry, Game, Move, Place, Roots, Work, files};
+use super::{Change, ChangeKind, Entry, Game, Move, Place, Roots, Wanted, Work, files};
 use crate::{
     InstanceView, Launcher, LoaderVersionId, NewInstance, blocking, instance::Instance, lock, now,
     run::Sink,
@@ -36,7 +38,7 @@ use crate::{
 pub enum PackSource {
     /// Version of a project.
     Version(String),
-    /// `.mrpack` file of the user.
+    /// `.mrpack` or CurseForge ZIP file of the user.
     File(PathBuf),
 }
 
@@ -99,6 +101,8 @@ pub struct PackItem {
     pub optional: bool,
     /// It comes inside the pack, so no source checked it.
     pub inside: bool,
+    /// Version that the user has to download from its page.
+    pub manual: Option<String>,
 }
 
 /// What a modpack would do, to show it before doing it.
@@ -126,7 +130,11 @@ pub(crate) struct Opened {
     pack: Pack,
     link: PackLink,
     loader: Option<LoaderVersionId>,
+    /// Projects and versions, by the SHA-1 of the file, if the pack had to ask for them.
+    known: Option<Known>,
 }
+
+type Known = (HashMap<String, Project>, HashMap<String, Version>);
 
 impl Drop for Opened {
     fn drop(&mut self) {
@@ -364,6 +372,7 @@ impl Launcher {
                 game: String::new(),
                 loader: None,
                 files: Vec::new(),
+                listed: Vec::new(),
             },
             link: PackLink {
                 title: String::new(),
@@ -375,26 +384,24 @@ impl Launcher {
                 icon_url: None,
             },
             loader: None,
+            known: None,
         };
         let version = match source {
             PackSource::Version(version) => {
-                let version = self.modrinth.version(&version, cancel).await?;
+                let version = self.sources().version(&version, cancel).await?;
                 let found = version.files.iter().find(|one| one.primary);
                 let found = found.or_else(|| version.file());
                 let found = found.ok_or_else(|| AppError::NotFound("file of the pack".into()))?;
-                let download = Download {
+                let wanted = Wanted {
                     url: found.url.clone(),
                     path: file.clone(),
-                    size: Some(found.size),
-                    hash: Some(Hash::Sha512(found.sha512.clone())),
+                    size: found.size,
+                    hash: found.hash(),
                 };
                 let sink = Sink(&*self.events);
                 let reporter = Mutex::new(TaskReporter::resume(task, &sink));
                 let progress = |done, total| lock(&reporter).progress(done, Some(total));
-                let result = self
-                    .net
-                    .download_all(vec![download], Verify::Hash, cancel, &progress)
-                    .await;
+                let result = self.fetch(vec![wanted], cancel, &progress).await;
                 let reporter = reporter
                     .into_inner()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -413,9 +420,9 @@ impl Launcher {
                 })
                 .await?;
                 // It is a guess that only helps to update it later.
-                let found = self.modrinth.identify(std::slice::from_ref(&hash), cancel);
+                let found = self.identify(vec![(hash.clone(), file.clone())], cancel);
                 match found.await {
-                    Ok(mut found) => found.remove(&hash),
+                    Ok((mut found, _)) => found.remove(&hash),
                     Err(error) => {
                         tracing::warn!(%error, "it is not known where the pack comes from");
                         None
@@ -425,20 +432,29 @@ impl Launcher {
         };
         let hosts = self.pack_hosts;
         opened.pack = blocking(move || basalt_packs::read(&file, &hosts)).await?;
+        if !opened.pack.listed.is_empty() {
+            opened.known = Some(self.find_listed(&mut opened.pack, cancel).await?);
+        }
         let pack = &opened.pack;
         opened.link.title.clone_from(&pack.name);
         opened.link.number.clone_from(&pack.version);
         if let Some(version) = version {
-            let names = self.names(std::iter::once(&version), cancel).await?;
-            if let Some(project) = names.get(&version.project) {
-                opened.link.title.clone_from(&project.title);
-                opened.link.icon_url.clone_from(&project.icon_url);
+            // Of CurseForge only the identifiers can be saved. The file already has a name.
+            if Source::of(&version.project) == Source::CurseForge {
+                opened.link.project = Some(version.project);
+                opened.link.version = Some(version.id);
+            } else {
+                let names = self.names(std::iter::once(&version), cancel).await?;
+                if let Some(project) = names.get(&version.project) {
+                    opened.link.title.clone_from(&project.title);
+                    opened.link.icon_url.clone_from(&project.icon_url);
+                }
+                opened.link.number = version.number;
+                opened.link.channel = version.channel;
+                opened.link.project = Some(version.project);
+                opened.link.version = Some(version.id);
+                opened.link.published = Some(version.published);
             }
-            opened.link.number = version.number;
-            opened.link.channel = version.channel;
-            opened.link.project = Some(version.project);
-            opened.link.version = Some(version.id);
-            opened.link.published = Some(version.published);
         }
         if let Some((kind, version)) = &pack.loader {
             opened.loader = Some(LoaderVersionId {
@@ -450,6 +466,66 @@ impl Launcher {
         }
         self.check_versions(&pack.game, opened.loader.as_ref())?;
         Ok(opened)
+    }
+
+    /// Finds out what the files of a pack of `CurseForge` are.
+    async fn find_listed(
+        &self,
+        pack: &mut Pack,
+        cancel: &CancellationToken,
+    ) -> Result<Known, AppError> {
+        let sources = self.sources();
+        if sources.curseforge.is_none() {
+            return Err(AppError::NoKey("CurseForge".into()));
+        }
+        let id = |number: u32| format!("curseforge:{number}");
+        let ids: Vec<String> = pack.listed.iter().map(|one| id(one.file)).collect();
+        let versions = sources.versions_by_id(&ids, cancel).await?;
+        let names = self.names(versions.iter(), cancel).await?;
+        let versions: HashMap<&str, &Version> =
+            versions.iter().map(|one| (one.id.as_str(), one)).collect();
+        let mut taken: HashSet<String> = pack
+            .files
+            .iter()
+            .map(|one| one.path.to_lowercase())
+            .collect();
+        let mut known = HashMap::new();
+        for one in &pack.listed {
+            let missing = || {
+                let project = names.get(&id(one.project));
+                let name = project.map_or_else(|| id(one.project), |p| p.title.clone());
+                AppError::NotFound(format!("file {} of {name}", one.file))
+            };
+            let version = versions.get(id(one.file).as_str()).ok_or_else(missing)?;
+            let file = version.file().ok_or_else(missing)?;
+            let kind = names.get(&version.project).and_then(|p| p.kinds.first());
+            let path = match kind.ok_or_else(missing)? {
+                // Packs with a mod that loads them in every world.
+                ProjectKind::DataPack => super::in_folder(ProjectKind::Mod, None, &file.name)?
+                    .replacen("mods", "datapacks", 1),
+                kind => super::in_folder(*kind, None, &file.name)?,
+            };
+            // Without a hash there is no way to know if it is the right file.
+            let sha1 = file.sha1.clone().ok_or_else(missing)?;
+            known.insert(sha1.clone(), (*version).clone());
+            // What comes inside the pack wins.
+            if taken.insert(path.to_lowercase()) {
+                pack.files.push(PackFile {
+                    path,
+                    enabled: one.required,
+                    optional: false,
+                    sha1,
+                    size: file.size,
+                    origin: Origin::Remote {
+                        url: file.url.clone(),
+                        sha512: file.sha512.clone(),
+                        project: Some(version.project.clone()),
+                    },
+                });
+            }
+        }
+        pack.files.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok((names, known))
     }
 
     pub(crate) fn packs_folder(&self) -> PathBuf {
@@ -534,10 +610,6 @@ impl Launcher {
             .iter()
             .map(|(entry, _)| (entry.path.as_str(), entry))
             .collect();
-        let number = |entry: &Entry| {
-            let link = entry.link.as_ref().map(|link| link.number.clone());
-            link.or_else(|| entry.version.clone())
-        };
         let (mut items, mut others, mut download) = (Vec::new(), 0, 0);
         for one in &difference.arriving {
             let file = &files[one.file];
@@ -565,11 +637,15 @@ impl Launcher {
                 } else {
                     PackAction::Add
                 },
-                from: old.and_then(|entry| number(entry)),
+                from: old.and_then(|entry| entry.number()),
                 to: version.map(|version| version.number.clone()),
                 // Whoever has it already chose.
                 optional: file.optional && one.replaces.is_empty(),
                 inside,
+                manual: match file.origin {
+                    Origin::Remote { url: None, .. } => version.map(|version| version.id.clone()),
+                    _ => None,
+                },
             });
         }
         for path in &difference.leaving {
@@ -584,10 +660,11 @@ impl Launcher {
                 icon_url: entry.and_then(|e| e.link.as_ref()?.icon_url.clone()),
                 kind,
                 action: PackAction::Remove,
-                from: entry.and_then(|entry| number(entry)),
+                from: entry.and_then(|entry| entry.number()),
                 to: None,
                 optional: false,
                 inside: false,
+                manual: None,
             });
         }
         items.sort_by_key(|item| item.title.to_lowercase());
@@ -611,16 +688,22 @@ impl Launcher {
         difference: &Difference,
         cancel: &CancellationToken,
     ) -> (HashMap<String, Project>, HashMap<String, Version>) {
+        if let Some(known) = &opened.known {
+            return known.clone();
+        }
         // By their hash: some old addresses have a number instead of an identifier.
-        let hashes: Vec<String> = difference
+        let files: Vec<LocalFile> = difference
             .arriving
             .iter()
             .map(|one| &opened.pack.files[one.file])
             .filter(|file| matches!(file.origin, Origin::Remote { .. }))
-            .map(|file| file.sha1.clone())
+            .map(|file| LocalFile {
+                sha1: file.sha1.clone(),
+                ..LocalFile::default()
+            })
             .collect();
         let found = async {
-            let versions = self.modrinth.identify(&hashes, cancel).await?;
+            let versions = self.modrinth.identify(&files, cancel).await?;
             let names = self.names(versions.values(), cancel).await?;
             Ok::<_, AppError>((names, versions))
         };
@@ -705,15 +788,24 @@ impl Launcher {
         let Some(link) = self.store.get(id)?.pack else {
             return Ok(None);
         };
-        let (Some(project), Some(published)) = (link.project, link.published) else {
+        let Some(project) = link.project else {
             return Ok(None);
         };
-        let channels = link
-            .channel
-            .max(self.store.settings()?.channel)
-            .and_better();
-        let (all, never) = (VersionFilter::default(), CancellationToken::new());
-        let versions = self.modrinth.versions(&project, &all, &never).await?;
+        let (sources, never) = (self.sources(), CancellationToken::new());
+        let (published, channel) = match (link.published, link.version) {
+            (Some(published), _) => (published, link.channel),
+            (None, Some(version)) if sources.curseforge.is_some() => {
+                let now = sources.versions_by_id(&[version], &never).await?;
+                let Some(now) = now.into_iter().next() else {
+                    return Ok(None);
+                };
+                (now.published, now.channel)
+            }
+            _ => return Ok(None),
+        };
+        let channels = channel.max(self.store.settings()?.channel).and_better();
+        let all = VersionFilter::default();
+        let versions = sources.versions(&project, &all, &never).await?;
         Ok(versions
             .into_iter()
             .filter(|one| channels.contains(&one.channel) && one.published > published)
@@ -746,11 +838,12 @@ impl Launcher {
             places.push(match &file.origin {
                 Origin::Remote { url, sha512, .. } => {
                     let place = format!("new/{index}");
-                    downloads.push(Download {
+                    let sha512 = sha512.clone().map(Hash::Sha512);
+                    downloads.push(Wanted {
                         url: url.clone(),
                         path: safe_join(&roots.kept, &place)?,
-                        size: Some(file.size),
-                        hash: Some(Hash::Sha512(sha512.clone())),
+                        size: file.size,
+                        hash: sha512.or_else(|| Some(Hash::Sha1(file.sha1.clone()))),
                     });
                     place
                 }
@@ -760,9 +853,7 @@ impl Launcher {
                 }
             });
         }
-        self.net
-            .download_all(downloads, Verify::Hash, stop, progress)
-            .await?;
+        self.fetch(downloads, stop, progress).await?;
         let (from, to) = (opened.file.clone(), roots.kept.join("in"));
         blocking(move || extract_zip(&from, &to, Limits::default(), |name| inside.contains(name)))
             .await?;

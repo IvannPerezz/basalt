@@ -1,5 +1,6 @@
 //! What every source has in common.
 
+use basalt_net::Hash;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -7,6 +8,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "lowercase")]
 pub enum Source {
     Modrinth,
+    CurseForge,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -129,11 +131,13 @@ pub struct SearchQuery {
     pub open_source: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct SearchPage {
     pub hits: Vec<Hit>,
     pub total: u32,
+    /// It did not answer, so only the results of the others are here.
+    pub failed: Option<Source>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -275,11 +279,31 @@ impl Version {
 #[serde(rename = "ContentFile")]
 pub struct File {
     pub name: String,
-    pub url: String,
+    /// `None` if the author wants it to be downloaded from its page.
+    pub url: Option<String>,
     pub size: u64,
-    pub sha1: String,
-    pub sha512: String,
+    pub sha1: Option<String>,
+    pub sha512: Option<String>,
     pub primary: bool,
+}
+
+impl File {
+    /// The best proof of its content that the source gives.
+    #[must_use]
+    pub fn hash(&self) -> Option<Hash> {
+        let sha512 = self.sha512.clone().map(Hash::Sha512);
+        sha512.or_else(|| self.sha1.clone().map(Hash::Sha1))
+    }
+}
+
+/// A file of the user, with what each source needs to recognize it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LocalFile {
+    pub sha1: String,
+    /// See [`crate::fingerprint`].
+    pub fingerprint: Option<u32>,
+    /// Project that it is already known to be.
+    pub project: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

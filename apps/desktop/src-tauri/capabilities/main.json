@@ -28,6 +28,8 @@
     "allow-clear-cache",
     "allow-search-content",
     "allow-content-categories",
+    "allow-wait-for-files",
+    "allow-look-for-files",
     "allow-project",
     "allow-project-names",
     "allow-project-versions",

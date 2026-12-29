@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 
 import type { InstanceView, SearchQuery, Sort } from '../ipc/bindings'
 import { modLoaders, type Shelf } from './kinds'
+import type { Choice } from './sources'
 
 export const PAGE = 20
 export const SORTS = ['relevance', 'downloads', 'follows', 'newest', 'updated'] as const satisfies readonly Sort[]
@@ -30,13 +31,19 @@ export const filters = reactive<Filters>({
   openSource: false,
 })
 
-/** The version and the loader of an instance replace the ones of the filters. */
+/**
+ * The version and the loader of an instance replace the ones of the filters. What only Modrinth
+ * understands is left out when others are asked too, because its screen does not show it.
+ */
 export function toQuery(
   kind: Shelf,
   { text, sort, page, game, loaders, categories, clientOnly, openSource }: Filters,
   instance?: Pick<InstanceView, 'game' | 'loader'>,
+  source: Choice = 'modrinth',
 ): SearchQuery {
-  const chosen = instance && kind === 'mod' ? modLoaders(instance) : loaders
+  const modrinth = source === 'modrinth'
+  const own = modrinth || game ? loaders : []
+  const chosen = instance && kind === 'mod' ? modLoaders(instance) : own
   return {
     text: text.trim(),
     kind,
@@ -45,8 +52,8 @@ export function toQuery(
     limit: PAGE,
     games: instance ? [instance.game] : game ? [game] : [],
     loaders: chosen,
-    categories,
-    client_only: clientOnly && kind === 'mod',
-    open_source: openSource,
+    categories: source === 'both' ? [] : categories,
+    client_only: modrinth && clientOnly && kind === 'mod',
+    open_source: modrinth && openSource,
   }
 }

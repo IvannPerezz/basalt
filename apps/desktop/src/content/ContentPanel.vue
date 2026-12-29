@@ -35,6 +35,7 @@ import UiModal from '../ui/UiModal.vue'
 import UiSelect from '../ui/UiSelect.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import VirtualList from '../ui/VirtualList.vue'
+import { sourceOf } from './sources'
 import { KINDS, type Kind } from './kinds'
 import { isPack } from '../shell/openings'
 import { arrange, ORDERS, pick } from './list'
@@ -136,7 +137,7 @@ const add = () => router.push({ name: 'discover', params: { kind: kind.value }, 
 const see = (item: ContentItem, tab: string) =>
   router.push({
     name: 'project',
-    params: { source: 'modrinth', id: item.project ?? '' },
+    params: { source: sourceOf(item.project ?? ''), id: item.project ?? '' },
     query: { ...query.value, tab },
   })
 const folder = () => commands.openPlace({ type: 'instance', id: instance.id }).catch(report)

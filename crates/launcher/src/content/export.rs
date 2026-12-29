@@ -87,12 +87,17 @@ fn remote(entry: &Entry, versions: &HashMap<String, Version>) -> Option<RemoteFi
     }
     let (link, sha1) = (entry.link.as_ref()?, entry.sha1.as_ref()?);
     let file = versions.get(&link.version)?;
-    let file = file.files.iter().find(|file| file.sha1 == *sha1)?;
+    let known = file
+        .files
+        .iter()
+        .find(|file| file.sha1.as_ref() == Some(sha1));
+    // The format needs both hashes, and does not allow the servers of CurseForge.
+    let (file, sha512) = known.and_then(|file| Some((file, file.sha512.clone()?)))?;
     Some(RemoteFile {
         path: entry.path.clone(),
-        url: file.url.clone(),
-        sha1: file.sha1.clone(),
-        sha512: file.sha512.clone(),
+        url: file.url.clone()?,
+        sha1: sha1.clone(),
+        sha512,
         size: file.size,
     })
 }
@@ -105,7 +110,7 @@ impl Launcher {
         let links = entries.iter().filter_map(|(entry, _)| entry.link.as_ref());
         let ids: Vec<String> = links.map(|link| link.version.clone()).collect();
         let never = CancellationToken::new();
-        let found = self.modrinth.versions_by_id(&ids, &never).await?;
+        let found = self.sources().versions_by_id(&ids, &never).await?;
         Ok(found.into_iter().map(|v| (v.id.clone(), v)).collect())
     }
 

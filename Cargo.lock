@@ -407,6 +407,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "toml",
+ "tracing",
  "wiremock",
  "zip",
 ]

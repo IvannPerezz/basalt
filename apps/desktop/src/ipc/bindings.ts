@@ -34,9 +34,13 @@ export const commands = {
 	storage: (options?: InvokeOptions) => __TAURI_INVOKE<StorageUse>("storage", undefined, options),
 	removeJava: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_java", { id }, options),
 	clearCache: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_cache", undefined, options),
-	/** Asking again cancels the previous search. */
-	searchContent: (query: SearchQuery, options?: InvokeOptions) => __TAURI_INVOKE<SearchPage>("search_content", { query }, options),
-	contentCategories: (options?: InvokeOptions) => __TAURI_INVOKE<Category[]>("content_categories", undefined, options),
+	/** In all the sources if none is chosen. Asking again cancels the previous search. */
+	searchContent: (source: Source | null, query: SearchQuery, options?: InvokeOptions) => __TAURI_INVOKE<SearchPage>("search_content", { source, query }, options),
+	contentCategories: (source: Source, options?: InvokeOptions) => __TAURI_INVOKE<Category[]>("content_categories", { source }, options),
+	/** Starts to wait for files that the user has to download from their page. */
+	waitForFiles: (versions: string[], options?: InvokeOptions) => __TAURI_INVOKE<ManualFile[]>("wait_for_files", { versions }, options),
+	/** Looks for them in the downloads folder, and in the ones that the user chose. */
+	lookForFiles: (chosen: string[], options?: InvokeOptions) => __TAURI_INVOKE<ManualFile[]>("look_for_files", { chosen }, options),
 	project: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentProject>("project", { id }, options),
 	projectNames: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<ProjectRef[]>("project_names", { ids }, options),
 	projectVersions: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentVersion[]>("project_versions", { id }, options),
@@ -221,10 +225,11 @@ export type ContentDependency = {
 
 export type ContentFile = {
 	name: string,
-	url: string,
+	/**  `None` if the author wants it to be downloaded from its page. */
+	url?: string | null,
 	size: number,
-	sha1: string,
-	sha512: string,
+	sha1?: string | null,
+	sha512?: string | null,
 	primary: boolean,
 };
 
@@ -547,6 +552,19 @@ export type LogFile = {
 
 export type LogKind = "log" | "crash_report";
 
+/**  A file that the user has to download. */
+export type ManualFile = {
+	/**  Version that it belongs to. */
+	version: string,
+	title: string,
+	file: string,
+	size: number,
+	/**  Where to download it. */
+	page?: string | null,
+	/**  It was found and it is the right one. */
+	ready: boolean,
+};
+
 /**  What the user fills in to create an instance. */
 export type NewInstance = {
 	name: string,
@@ -613,6 +631,8 @@ export type PackItem = {
 	optional: boolean,
 	/**  It comes inside the pack, so no source checked it. */
 	inside: boolean,
+	/**  Version that the user has to download from its page. */
+	manual?: string | null,
 };
 
 /**  Modpack of an instance. */
@@ -647,7 +667,7 @@ export type PackPlan = {
 export type PackSource = 
 /**  Version of a project. */
 { type: "version"; value: string } | 
-/**  `.mrpack` file of the user. */
+/**  `.mrpack` or CurseForge ZIP file of the user. */
 { type: "file"; value: string };
 
 export type Picture = {
@@ -670,6 +690,8 @@ export type PlanItem = {
 	number: string,
 	channel: VersionChannel,
 	size: number,
+	/**  The user has to download it from its page. */
+	manual: boolean,
 	/**  Name of the project that needs it. */
 	needed_by?: string | null,
 	/**  Version that it replaces. */
@@ -701,6 +723,8 @@ export type Resolution = {
 export type SearchPage = {
 	hits: Hit[],
 	total: number,
+	/**  It did not answer, so only the results of the others are here. */
+	failed?: Source | null,
 };
 
 export type SearchQuery = {
@@ -741,7 +765,7 @@ export type SkinVariant = "classic" | "CLASSIC" | "slim" | "SLIM";
 
 export type Sort = "relevance" | "downloads" | "follows" | "newest" | "updated";
 
-export type Source = "modrinth";
+export type Source = "modrinth" | "curseforge";
 
 export type Stopped = {
 	path: string,

@@ -11,10 +11,12 @@ import { useCategoryName } from './categories'
 import { isLoader } from './kinds'
 import ProjectIcon from './ProjectIcon.vue'
 
-const { hit, to, installed = false } = defineProps<{
+const { hit, to, installed = false, from = undefined } = defineProps<{
   hit: Hit
   to: RouteLocationRaw
   installed?: boolean
+  /** Name of its source, if there are several. */
+  from?: string | undefined
   layout: 'rows' | 'tiles'
 }>()
 const emit = defineEmits<{ install: [] }>()
@@ -41,6 +43,7 @@ const categories = computed(() => hit.categories.filter((name) => !isLoader(name
           <Heart :size="13" /> {{ compact(hit.follows) }}
         </li>
         <li>{{ since(hit.updated) }}</li>
+        <li v-if="from" class="category from">{{ from }}</li>
         <li v-for="one in categories" :key="one" class="category">{{ nameOf(one) }}</li>
       </ul>
     </div>
@@ -104,5 +107,8 @@ const categories = computed(() => hit.categories.filter((name) => !isLoader(name
   padding: 1px 8px;
   background: var(--plain);
   font-weight: 600;
+}
+.from {
+  color: var(--text-strong);
 }
 </style>

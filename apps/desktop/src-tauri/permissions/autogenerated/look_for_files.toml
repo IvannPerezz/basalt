@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-look-for-files"
+description = "Enables the look_for_files command without any pre-configured scope."
+commands.allow = ["look_for_files"]
+
+[[permission]]
+identifier = "deny-look-for-files"
+description = "Denies the look_for_files command without any pre-configured scope."
+commands.deny = ["look_for_files"]

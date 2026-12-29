@@ -5,6 +5,7 @@ import type {
   ContentVersion,
   Hit,
   InstallPlan,
+  ManualFile,
   PackPlan,
   ProjectKind,
   SearchQuery,
@@ -32,7 +33,7 @@ const icon = (i: number) =>
 const hits: (Hit & { kind: ProjectKind })[] = Array.from({ length: 60 }, (_, i) => {
   const [kind, title, description] = names[i % names.length] ?? ['mod', '', '']
   return {
-    source: 'modrinth',
+    source: 'modrinth' as const,
     kind,
     id: `p${i}`,
     title: i < names.length ? title : `${title} ${Math.floor(i / names.length) + 1}`,
@@ -63,8 +64,12 @@ const versions = (project: string): ContentVersion[] =>
       { kind: 'incompatible', project: 'p5' },
     ],
   }))
+/** Some of the same ones, as if they were in the other source. */
+const others = hits
+  .filter((_, i) => i % 3 !== 1)
+  .map((hit) => ({ ...hit, source: 'curseforge' as const, id: `curseforge:${hit.id.slice(1)}`, categories: ['Storage'] }))
 const project = (id: string): ContentProject => {
-  const hit = hits.find((one) => one.id === id) ?? hits[0]
+  const hit = [...hits, ...others].find((one) => one.id === id) ?? hits[0]
   if (!hit) throw new Error(id)
   return {
     ...hit,
@@ -138,6 +143,7 @@ function plan(ids: string[]): InstallPlan {
         number: '1.39.0',
         channel: 'release' as const,
         size: 1.2e6,
+        manual: id.startsWith('curseforge:'),
       })),
       ...(ids.includes('p1')
         ? []
@@ -149,6 +155,7 @@ function plan(ids: string[]): InstallPlan {
               number: '1.40.0',
               channel: 'beta' as const,
               size: 4e5,
+              manual: false,
               needed_by: first.title,
             },
           ]),
@@ -177,17 +184,36 @@ const packPlan = (update: boolean): PackPlan => ({
       to: update && i % 4 === 3 ? null : '1.39.0',
       optional: !update && i > 1 && i < 4,
       inside: i === 5,
+      manual: !update && i > 3 && i < 7 ? `curseforge:${hit.id.slice(1)}-39` : null,
     })),
   others: update ? 3 : 128,
   kept: update ? ['config/minimapa.json', 'options.txt'] : [],
   download: 8.4e7,
 })
 
+let waiting: ManualFile[] = []
+let looks = 0
+
 export const contentAnswers: Record<string, (values: Values) => unknown> = {
-  search_content: ({ query }) => {
+  search_content: ({ source, query }) => {
     const { kind, text, offset, limit } = query as SearchQuery
-    const found = hits.filter((hit) => hit.kind === kind && hit.title.toLowerCase().includes(text.toLowerCase()))
+    const mixed = hits.flatMap((hit) => [hit, ...others.filter((one) => one.title === hit.title)])
+    const all = source === 'modrinth' ? hits : source === 'curseforge' ? others : mixed
+    const found = all.filter((hit) => hit.kind === kind && hit.title.toLowerCase().includes(text.toLowerCase()))
     return { hits: found.slice(offset, offset + limit), total: found.length }
+  },
+  wait_for_files: ({ versions: ids }) => {
+    waiting = (ids as string[]).map((version, i) => {
+      const { title } = project(version.split('-')[0] ?? '')
+      return { version, title, file: `${title.toLowerCase().replaceAll(' ', '-')}.jar`, size: 1.2e6 * (i + 1), page: 'https://example.com', ready: false }
+    })
+    looks = 0
+    return waiting
+  },
+  look_for_files: () => {
+    looks++
+    waiting = waiting.map((one, i) => ({ ...one, ready: looks > 3 * (i + 1) }))
+    return waiting
   },
   content_categories: () => [
     ...['adventure', 'decoration', 'food', 'optimization', 'storage', 'utility', 'worldgen'].map((name) => ({
