@@ -28,7 +28,10 @@ Always start Tauri through `npm run tauri`: `scripts/tauri.mjs` injects the iden
 - `apps/desktop/src`: Vue. `ipc/bindings.ts` is generated; a test fails when it is stale.
 - `apps/desktop/src/motion`: the only place with springs. `motionOf(element)` moves an element and
   `usePresence` keeps it mounted while it leaves. `ui/` has the components and `gallery/` shows them
-  in development builds.
+  in development builds, at `#/gallery`.
+- `apps/desktop/src`: `shell/` is what surrounds every screen, `views/` the screens, `stores/` the state
+  (Pinia), and `instance/`, `accounts/` and `settings/` the pieces of each area. In a normal browser
+  `gallery/examples.ts` answers with invented data, only in development.
 - `fixtures/`: real API responses for tests.
 
 Adding a command: write it in `commands.rs`, list it in `collect_commands!` (`lib.rs`) and in
@@ -47,7 +50,10 @@ about 10 events per second.
   rest of the app uses. `AccountManager::session` is the only way to get a token to play.
 - `core::paths::safe_join` is the only way to join a path that comes from outside.
 
-Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is the game folder;
+- `crates/launcher`: what the desktop app and `basalt-cli instance` share. `Launcher` keeps instances and
+  settings in `launcher.db`, does one thing at a time with each instance and reports it with `Event`.
+
+Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` changes it for the app. `instances/<id>` is the game folder;
 `run/<id>` holds natives, the argument file and the game output; `accounts.db` holds the accounts; everything else is shared.
 
 ## Conventions
@@ -71,6 +77,8 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is t
 - Dialogs, menus and toasts are translucent in both designs (`.glass`). A menu inside a dialog is
   mounted next to its panel, not in it, or it would not see the page. Text on `.glass` must keep AA
   over a white picture, or a black one in light.
+- OLED is the default theme, not the plain dark one. Only what
+  differs from the defaults is saved.
 - The appearance is saved in `localStorage`, not SQLite: it must be known before the first paint.
 - Inter and Archivo come inside the app. The page never requests fonts.
 - A minimized WebView2 still says that the page is visible: use the window events to pause things.
@@ -105,4 +113,12 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is t
 - Offline play is allowed only after a connection failure and for a stored account. A revoked session
   or a lost game never falls back to offline.
 - The profile decides who can play, not the purchase list, which can be empty with Game Pass.
+- `launcher.lock` lets only one launcher use a data folder: two would write the same temporary files.
+- A game that was left open is found again by its process id and start time. How it ended is then
+  unknown, so it is never shown as a failure. It never hides the window either.
+- The console is read from the file by position, only while its page is visible. Nothing is streamed
+  through events, so a game that writes a lot cannot flood the window.
+- Tokens, session ids and the user folder are hidden when a log is shown or copied. Very old versions
+  write the token in their own `logs/latest.log`, which is left as it is.
+- The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - A skin texture is named after the SHA-256 of its file, so it is verified like any download.

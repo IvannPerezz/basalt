@@ -1,7 +1,7 @@
 # Basalt
 
 Work-in-progress desktop launcher for Minecraft: Java Edition, written in Rust, Tauri and Vue.
-There is nothing to play with yet: see [TODO.md](TODO.md).
+Not ready for daily use yet: see [TODO.md](TODO.md).
 
 NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
 Not affiliated with Modrinth or CurseForge either.
