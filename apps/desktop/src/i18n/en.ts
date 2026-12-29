@@ -81,6 +81,7 @@ export const en = {
     nothing: 'No matches',
     nothing_help: 'Try other words or remove a filter.',
     no_group: 'No group',
+    size: 'Size',
     layout: {
       label: 'View',
       columns: 'Columns',

@@ -15,7 +15,16 @@ import InstanceIcon from './InstanceIcon.vue'
 import InstanceMenu from './InstanceMenu.vue'
 import { describe } from './loaders'
 
-const { instance, layout = 'columns' } = defineProps<{ instance: InstanceView; layout?: Layout }>()
+const {
+  instance,
+  layout = 'columns',
+  size = 1,
+} = defineProps<{
+  instance: InstanceView
+  layout?: Layout
+  /** 1 is the normal one. */
+  size?: number
+}>()
 const iconSizes = { columns: 52, rows: 36, tiles: 88 }
 const { t } = useI18n()
 const { ago } = useFormat()
@@ -53,16 +62,16 @@ const lift = (up: boolean) => {
   <InstanceMenu v-slot="{ toggle, openAt, attrs }" :instance>
     <!-- The list moves the outer box and the pointer the inner one. -->
     <article @contextmenu="openAt">
-      <div ref="card" class="card" :class="layout" @pointerenter="lift(true)" @pointerleave="lift(false)">
-        <InstanceIcon :instance :size="iconSizes[layout]" />
+      <div ref="card" class="card" :class="layout" :style="{ '--size': size }" @pointerenter="lift(true)" @pointerleave="lift(false)">
+        <InstanceIcon :instance :size="Math.round(iconSizes[layout] * size)" />
         <div class="about">
-          <h3 class="truncate text-base">
+          <h3 class="name truncate">
             <RouterLink class="go" :to="{ name: 'instance', params: { id: instance.id } }" draggable="false">
               {{ instance.name }}
             </RouterLink>
           </h3>
-          <p class="truncate">{{ describe(instance) }}</p>
-          <p class="truncate text-xs text-soft tabular-nums">{{ status }}</p>
+          <p class="kind truncate">{{ describe(instance) }}</p>
+          <p class="status truncate text-soft tabular-nums">{{ status }}</p>
         </div>
         <div class="actions">
           <UiButton
@@ -97,19 +106,30 @@ const lift = (up: boolean) => {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: calc(14px * var(--size));
   border-radius: var(--r-card);
-  padding: 14px;
+  padding: calc(14px * var(--size));
   background: var(--surface-3);
   transition: background-color 0.15s;
 }
 .about {
+  /* The text changes less than the rest, so it is always legible. */
+  --text-size: calc(0.6 + 0.4 * var(--size));
   flex: 1;
   min-width: 0;
 }
+.name {
+  font-size: calc(14px * var(--text-size));
+}
+.kind {
+  font-size: calc(14px * var(--text-size));
+}
+.status {
+  font-size: max(10.5px, 11px * var(--text-size));
+}
 /* Every row has its data in the same place. */
 .rows {
-  padding-block: 7px;
+  padding: calc(7px * var(--size)) 14px;
 }
 .rows .about {
   display: grid;
@@ -123,7 +143,7 @@ const lift = (up: boolean) => {
 .tiles {
   flex-direction: column;
   gap: 10px;
-  padding-top: 18px;
+  padding-top: calc(18px * var(--size));
   text-align: center;
 }
 .tiles .about {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Box, Columns2, LayoutGrid, Plus, Rows3, Search, SearchX } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import InstanceCard from '../instance/InstanceCard.vue'
@@ -15,7 +15,7 @@ import UiButton from '../ui/UiButton.vue'
 import UiChip from '../ui/UiChip.vue'
 import UiSelect from '../ui/UiSelect.vue'
 import UiTabs from '../ui/UiTabs.vue'
-import { arrange, layouts } from './library'
+import { arrange, biggest, layouts, parseSizes, smallest } from './library'
 
 const { t } = useI18n()
 const instances = useInstances()
@@ -29,11 +29,20 @@ const layoutIcons = { columns: Columns2, rows: Rows3, tiles: LayoutGrid }
 const layoutOptions = computed(() =>
   layouts.map((value) => ({ value, label: t(`library.layout.${value}`), icon: layoutIcons[value] })),
 )
-const grids = {
-  columns: 'grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3',
-  rows: 'grid-cols-1 gap-1.5',
-  tiles: 'grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3',
-}
+/** Each layout has its own size. */
+const SIZES = 'library-sizes'
+const sizes = reactive(parseSizes(localStorage.getItem(SIZES)))
+watch(sizes, () => localStorage.setItem(SIZES, JSON.stringify(sizes)))
+const size = computed({ get: () => sizes[layout.value], set: (value) => (sizes[layout.value] = value) })
+
+/** The buttons of a card keep their size, so its width has a fixed part. */
+const widths = { columns: [180, 120], tiles: [0, 168] } as const
+const grid = computed(() => {
+  if (layout.value === 'rows') return { gap: '6px' }
+  const [fixed, variable] = widths[layout.value]
+  const width = Math.round(fixed + variable * size.value)
+  return { gap: '12px', gridTemplateColumns: `repeat(auto-fill, minmax(min(${width}px, 100%), 1fr))` }
+})
 
 const search = ref('')
 const loaders = ref<LoaderChoice[]>([])
@@ -76,6 +85,16 @@ const shelves = computed(() =>
           </label>
           <UiSelect v-model="order" :options="orderOptions" :label="t('library.order.label')" />
           <UiTabs v-model="layout" :options="layoutOptions" :label="t('library.layout.label')" role="radiogroup" />
+          <input
+            v-model.number="size"
+            type="range"
+            class="w-28"
+            :min="smallest"
+            :max="biggest"
+            step="0.05"
+            :aria-label="t('library.size')"
+            :title="t('library.size')"
+          >
         </div>
         <FlipGroup v-if="present.length > 1" class="flex flex-wrap gap-2">
           <UiChip
@@ -99,8 +118,8 @@ const shelves = computed(() =>
             {{ shelf.name || t('library.no_group') }}
             <span class="ml-1 text-soft tabular-nums">{{ shelf.items.length }}</span>
           </h2>
-          <FlipGroup class="grid" :class="grids[layout]">
-            <InstanceCard v-for="instance in shelf.items" :key="instance.id" :instance :layout />
+          <FlipGroup class="grid" :style="grid">
+            <InstanceCard v-for="instance in shelf.items" :key="instance.id" :instance :layout :size />
           </FlipGroup>
         </section>
       </template>

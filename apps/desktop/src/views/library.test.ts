@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 import type { InstanceView } from '../ipc/bindings'
-import { arrange } from './library'
+import { arrange, parseSizes } from './library'
 
 const make = (name: string, more: Partial<InstanceView> = {}): InstanceView => ({
   id: name,
@@ -36,4 +36,10 @@ test('the search ignores accents and looks at the loader and version too', () =>
   expect(names({ search: 'tecnico' })).toEqual([['', 'Técnico']])
   expect(names({ search: 'forge 26.4' })).toEqual([['', 'Técnico']])
   expect(names({ search: 'mundo', loaders: ['forge'] })).toEqual([])
+})
+
+test('a saved size stays within its limits', () => {
+  expect(parseSizes(null)).toEqual({ columns: 1, rows: 1, tiles: 1 })
+  expect(parseSizes('{"tiles":1.4,"rows":99,"columns":"2"}')).toEqual({ columns: 1, rows: 1.8, tiles: 1.4 })
+  expect(parseSizes('{')).toEqual(parseSizes(null))
 })

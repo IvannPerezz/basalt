@@ -80,6 +80,7 @@ export const es: Messages = {
     nothing: 'No hay resultados',
     nothing_help: 'Prueba con otras palabras o quita algún filtro.',
     no_group: 'Sin grupo',
+    size: 'Tamaño',
     layout: {
       label: 'Vista',
       columns: 'Columnas',

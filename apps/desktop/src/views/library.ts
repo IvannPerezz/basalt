@@ -15,6 +15,26 @@ const orders: Record<Order, (a: InstanceView, b: InstanceView) => number> = {
 export const layouts = ['columns', 'rows', 'tiles'] as const
 export type Layout = (typeof layouts)[number]
 
+/** Limits of the size of the instances. 1 is the normal one. */
+export const smallest = 0.7
+export const biggest = 1.8
+export type Sizes = Record<Layout, number>
+
+/** Reads the saved size of each layout. Anything missing or damaged is the normal size. */
+export function parseSizes(saved: string | null): Sizes {
+  let values: Partial<Record<string, unknown>> = {}
+  try {
+    values = Object(JSON.parse(saved ?? '{}')) as typeof values
+  } catch {
+    // Damaged: the normal sizes are enough.
+  }
+  const size = (layout: Layout) => {
+    const value = values[layout]
+    return typeof value === 'number' ? Math.min(Math.max(value, smallest), biggest) : 1
+  }
+  return { columns: size('columns'), rows: size('rows'), tiles: size('tiles') }
+}
+
 export interface Shelf {
   /** Empty for the instances without a group. */
   name: string
