@@ -113,6 +113,13 @@ export const es: Messages = {
       modified_game: 'Necesita un archivo del juego modificado, y esta aplicación no los crea',
     },
   },
+  group: {
+    add: 'Añadir a un grupo',
+    change: 'Cambiar de grupo',
+    new: 'Grupo nuevo…',
+    new_title: 'Grupo nuevo',
+    leave: 'Quitar del grupo',
+  },
   instance: {
     name: 'Nombre',
     group: 'Grupo',

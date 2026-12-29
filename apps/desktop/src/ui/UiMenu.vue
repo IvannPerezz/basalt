@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
+import { Check, ChevronLeft, ChevronRight } from '@lucide/vue'
+import { computed, nextTick, ref, watch, type Component } from 'vue'
 
 import { useFloating } from './floating'
 
@@ -10,7 +11,11 @@ export interface MenuItem {
   disabled?: boolean
   /** Draws a line above. */
   separated?: boolean
-  action: () => void
+  /** Marks the current choice. */
+  checked?: boolean
+  action?: () => void
+  /** Replaces the menu with these. */
+  items?: readonly MenuItem[]
 }
 
 /** Menu that grows from the button that opens it, or from the pointer. The slot is that button. */
@@ -23,12 +28,34 @@ defineSlots<{
   }) => unknown
 }>()
 
-const { id, open, panel, host, mounted, toggle, openAt, close } = useFloating()
+const { id, open, panel, host, mounted, toggle, openAt, replace, close } = useFloating()
 defineExpose({ openAt })
 
+/** The submenu that is open, by its label because the items can change meanwhile. */
+const inside = ref<string>()
+const parent = computed(() => items.find((item) => item.items && item.label === inside.value))
+const shown = computed(() => parent.value?.items ?? items)
+watch(open, (isOpen) => {
+  if (isOpen) inside.value = undefined
+})
+
+async function enter(label?: string): Promise<void> {
+  const from = inside.value
+  inside.value = label
+  await nextTick()
+  replace()
+  // Coming back, the focus returns to where it was.
+  const target = buttons().find((button) => button.dataset.label === from)
+  ;(target ?? buttons()[0])?.focus()
+}
+
 function choose(item: MenuItem): void {
+  if (item.items) {
+    void enter(item.label)
+    return
+  }
   close()
-  item.action()
+  item.action?.()
 }
 
 function buttons(): HTMLButtonElement[] {
@@ -45,6 +72,9 @@ function keys(event: KeyboardEvent): void {
   }
   const list = buttons()
   const now = list.indexOf(document.activeElement as HTMLButtonElement)
+  const into = shown.value.find((item) => item.items && item.label === list[now]?.dataset.label)
+  if (event.key === 'ArrowRight' && into) void enter(into.label)
+  else if (event.key === 'ArrowLeft' && parent.value) void enter()
   const next = { ArrowDown: now + 1, ArrowUp: now - 1, Home: 0, End: list.length - 1 }[event.key]
   if (next === undefined) return
   event.preventDefault()
@@ -71,18 +101,33 @@ function keys(event: KeyboardEvent): void {
         :inert="!open"
         @keydown="keys"
       >
-        <template v-for="item in items" :key="item.label">
+        <button
+          v-if="parent"
+          type="button"
+          role="menuitem"
+          class="back"
+          @click="enter()"
+          @pointermove="($event.currentTarget as HTMLElement).focus({ preventScroll: true })"
+        >
+          <ChevronLeft :size="16" /> {{ parent.label }}
+        </button>
+        <template v-for="item in shown" :key="item.label">
           <hr v-if="item.separated">
           <button
             type="button"
-            role="menuitem"
+            :role="item.checked === undefined ? 'menuitem' : 'menuitemradio'"
+            :aria-checked="item.checked"
+            :aria-haspopup="item.items ? 'menu' : undefined"
+            :data-label="item.label"
             :class="{ danger: item.danger }"
             :disabled="item.disabled"
             @click="choose(item)"
             @pointermove="($event.currentTarget as HTMLElement).focus({ preventScroll: true })"
           >
             <component :is="item.icon" v-if="item.icon" :size="16" />
-            {{ item.label }}
+            <span class="truncate">{{ item.label }}</span>
+            <Check v-if="item.checked" :size="16" class="end" />
+            <ChevronRight v-if="item.items" :size="16" class="end" />
           </button>
         </template>
       </div>
@@ -95,6 +140,9 @@ function keys(event: KeyboardEvent): void {
   position: fixed;
   z-index: 60;
   min-width: 200px;
+  max-width: 280px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   border-radius: var(--r-menu);
   padding: 5px;
   outline: none;
@@ -111,6 +159,13 @@ function keys(event: KeyboardEvent): void {
   color: var(--text-strong);
   font-weight: 500;
   outline: none;
+}
+.menu button.back {
+  color: var(--text-soft);
+}
+.end {
+  flex: none;
+  margin-left: auto;
 }
 .menu button:focus {
   background: var(--plain-hover);

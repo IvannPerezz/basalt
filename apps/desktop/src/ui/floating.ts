@@ -63,6 +63,11 @@ export function useFloating() {
     await nextTick()
   }
 
+  /** After its content changed, so it does not leave the window. */
+  function replace(): void {
+    if (panel.value) place(panel.value)
+  }
+
   function close(focus = true): void {
     open.value = false
     if (focus && !point) trigger()?.focus()
@@ -91,5 +96,5 @@ export function useFloating() {
   })
   onBeforeUnmount(() => listen(false))
 
-  return { id, open, anchor, panel, host, mounted, toggle, openAt, close }
+  return { id, open, anchor, panel, host, mounted, toggle, openAt, replace, close }
 }

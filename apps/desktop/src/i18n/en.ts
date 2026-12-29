@@ -114,6 +114,13 @@ export const en = {
       modified_game: 'It needs a modified game file, which this app does not make',
     },
   },
+  group: {
+    add: 'Add to a group',
+    change: 'Change group',
+    new: 'New group…',
+    new_title: 'New group',
+    leave: 'Remove from group',
+  },
   instance: {
     name: 'Name',
     group: 'Group',

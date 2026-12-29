@@ -82,6 +82,14 @@ export const useInstances = defineStore('instances', () => {
   const install = (id: string, repair = false) => attempt(commands.installInstance(id, repair))
   const stop = (id: string) => attempt(commands.stopInstance(id))
 
+  /** Moves an instance to a group, or out of any. */
+  async function setGroup(id: string, group: string | null): Promise<boolean> {
+    const instance = byId(id)
+    if (!instance) return false
+    const { name, icon = null, options } = instance
+    return attempt(commands.editInstance(id, { name, icon, group, options }))
+  }
+
   /** Plays, after signing in if there is no account yet. */
   async function play(id: string): Promise<void> {
     try {
@@ -106,6 +114,7 @@ export const useInstances = defineStore('instances', () => {
     running,
     busy,
     groups,
+    setGroup,
     byId,
     progress,
     load,

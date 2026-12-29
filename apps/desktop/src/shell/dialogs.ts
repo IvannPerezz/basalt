@@ -7,6 +7,7 @@ export const dialogs = reactive({
   origin: null as HTMLElement | null,
   options: { open: false, id: '' },
   remove: { open: false, id: '' },
+  group: { open: false, id: '' },
 })
 
 export function openCreate(event?: Event): void {
@@ -15,6 +16,9 @@ export function openCreate(event?: Event): void {
 }
 export function openOptions(id: string): void {
   dialogs.options = { open: true, id }
+}
+export function openNewGroup(id: string): void {
+  dialogs.group = { open: true, id }
 }
 export function openRemove(id: string): void {
   dialogs.remove = { open: true, id }
