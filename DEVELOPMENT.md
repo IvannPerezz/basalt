@@ -66,7 +66,10 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is t
 - Own accent color. Modrinth's green is part of its identity; only its neutral greys are reused.
 - Springs are our own: about 200 lines against a dependency, and they keep the velocity when
   interrupted. Pills change their size with `clip-path`, which does not deform their ends.
-- Inter comes inside the app. The page never requests fonts.
+- Two designs to choose from, `glass` and `basalt` (`appearance.design`), with the same accent. Style
+  components through the variables of `style.css` and check both, in light and dark.
+- The appearance is saved in `localStorage`, not SQLite: it must be known before the first paint.
+- Inter and Archivo come inside the app. The page never requests fonts.
 - A minimized WebView2 still says that the page is visible: use the window events to pause things.
 - Springs bounce a little on purpose, in both designs.
 - Never order or parse game versions as semver; use the Mojang manifest.

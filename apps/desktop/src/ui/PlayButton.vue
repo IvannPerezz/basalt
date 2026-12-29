@@ -114,7 +114,7 @@ function click(): void {
 .shape {
   position: absolute;
   inset: 0 auto 0 0;
-  background: var(--accent);
+  background: var(--slab);
   pointer-events: none;
   transition: background-color 0.2s;
 }
@@ -161,8 +161,5 @@ function click(): void {
 :global([data-design='basalt'] .play .shape) {
   --clip-round: 7px;
   transform: skewX(var(--slant));
-}
-:global([data-design='basalt'] .play:not(.installing, .starting, .running) .shape) {
-  background: var(--slab);
 }
 </style>

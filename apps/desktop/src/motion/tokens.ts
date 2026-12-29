@@ -18,7 +18,7 @@ export const springs = {
   exit: { damping: 1, response: 0.22 },
 } satisfies Record<string, SpringConfig>
 
-/** Same names for the other design: short and without bounce. */
+/** Same names for the design without glass: short and without bounce. */
 const firm: Record<keyof typeof springs, SpringConfig> = {
   ui: { damping: 1, response: 0.2 },
   down: { damping: 1, response: 0.06 },

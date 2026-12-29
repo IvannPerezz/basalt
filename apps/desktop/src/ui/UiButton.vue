@@ -56,7 +56,7 @@ const { variant = 'plain', loading = false, disabled = false } = defineProps<{
   opacity: 0.45;
 }
 .primary {
-  background: var(--accent);
+  background: var(--slab);
   color: var(--on-accent);
 }
 .danger {
@@ -89,7 +89,6 @@ const { variant = 'plain', loading = false, disabled = false } = defineProps<{
   background: var(--surface-5);
 }
 :global([data-design='basalt'] .button.primary) {
-  background: var(--slab);
   font-weight: 700;
 }
 </style>

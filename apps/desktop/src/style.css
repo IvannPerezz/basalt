@@ -14,9 +14,11 @@
   --text-strong: #ffffff;
   --text: #b0bac5;
   --text-soft: #96a2b0;
-  --accent: #ff9259;
-  --accent-text: #ffa678;
-  --on-accent: #221005;
+  --accent: #ff7d33;
+  --accent-text: #ff9c63;
+  --on-accent: #1f0d02;
+  /* The accent of what can be pressed: lighter at the top. */
+  --slab: linear-gradient(color-mix(in srgb, var(--accent), white 22%), var(--accent) 65%);
   --danger: #c8083d;
   --danger-text: #ff9fae;
   --good-text: #42e686;
@@ -81,12 +83,11 @@
   --r-item: 9px;
   --r-area: 12px;
 }
-/* The other candidate: solid stone instead of glass, filled blocks and slanted slabs. */
+/* The other design: solid stone instead of glass, filled blocks and slanted slabs. */
 [data-design='basalt'] {
   --font: 'Archivo Variable';
   --r-button: 7px;
   --slant: -12deg;
-  --slab: linear-gradient(color-mix(in srgb, var(--accent), white 22%), var(--accent) 65%);
   --r-card: 8px;
   --r-panel: 8px;
   --r-menu: 6px;
@@ -99,9 +100,6 @@
   --surface-5: #544a40;
   --text: #d2cac0;
   --text-soft: #b0a699;
-  --accent: #ff7d33;
-  --accent-text: #ff9c63;
-  --on-accent: #1f0d02;
   --glass: var(--surface-3);
   --glass-solid: var(--surface-3);
   --glass-filter: none;

@@ -2,19 +2,50 @@ import { reactive, watchEffect } from 'vue'
 
 import { setMotionFeel, setMotionLevel, type MotionLevel } from './motion'
 
-/** Two candidates to choose from. The other one will be removed. */
 export type Design = 'glass' | 'basalt'
 export type Theme = 'system' | 'dark' | 'light' | 'oled'
 
-/** How the app looks. Kept in memory until the settings exist. */
-export const appearance = reactive({
-  design: 'glass' as Design,
-  theme: 'dark' as Theme,
-  motion: 'full' as MotionLevel,
+export interface Appearance {
+  design: Design
+  theme: Theme
+  motion: MotionLevel
   /** No blur and no animations. */
-  performance: false,
-  windowButtons: 'mac' as 'mac' | 'windows',
-})
+  performance: boolean
+  windowButtons: 'mac' | 'windows'
+}
+
+/** Every accepted value. The first one is the default. */
+const choices: { [K in keyof Appearance]: readonly Appearance[K][] } = {
+  design: ['glass', 'basalt'],
+  theme: ['dark', 'light', 'oled', 'system'],
+  motion: ['full', 'reduced', 'none'],
+  performance: [false, true],
+  windowButtons: ['mac', 'windows'],
+}
+
+/** Reads a saved appearance. Anything missing or unknown takes its default. */
+export function parseAppearance(saved: string | null): Appearance {
+  let values: Partial<Record<string, unknown>> = {}
+  try {
+    values = Object(JSON.parse(saved ?? '{}')) as typeof values
+  } catch {
+    // Damaged: the defaults are enough.
+  }
+  const pick = <K extends keyof Appearance>(key: K): Appearance[K] =>
+    choices[key].find((value) => value === values[key]) ?? (choices[key][0] as Appearance[K])
+  return {
+    design: pick('design'),
+    theme: pick('theme'),
+    motion: pick('motion'),
+    performance: pick('performance'),
+    windowButtons: pick('windowButtons'),
+  }
+}
+
+const KEY = 'appearance'
+
+/** How the app looks. */
+export const appearance = reactive<Appearance>(parseAppearance(null))
 
 const system = reactive({ light: false, reducedMotion: false })
 
@@ -26,7 +57,10 @@ function follow(query: string, key: keyof typeof system): void {
   })
 }
 
+/** Read before the first paint, so the app never opens with another look. */
 export function startAppearance(): void {
+  Object.assign(appearance, parseAppearance(localStorage.getItem(KEY)))
+  watchEffect(() => localStorage.setItem(KEY, JSON.stringify(appearance)))
   follow('(prefers-color-scheme: light)', 'light')
   follow('(prefers-reduced-motion: reduce)', 'reducedMotion')
   watchEffect(() => {
