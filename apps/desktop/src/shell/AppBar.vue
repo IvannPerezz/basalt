@@ -14,6 +14,7 @@ import TitleBar from '../ui/TitleBar.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiPopover from '../ui/UiPopover.vue'
 import { setDownloadTarget } from './downloads'
+import { pageTitle } from './title'
 
 const { t } = useI18n()
 const app = useApp()
@@ -35,6 +36,10 @@ const crumbs = computed(() => {
     return [{ text: t('nav.library'), to: { name: 'library' } }, { text: name }]
   }
   if (route.name === 'settings') return [{ text: t('nav.settings') }]
+  if (route.name === 'discover') return [{ text: t('nav.discover') }]
+  if (route.name === 'project') {
+    return [{ text: t('nav.discover'), to: { name: 'discover' } }, { text: pageTitle.value }]
+  }
   return [{ text: t(route.name === 'library' ? 'nav.library' : 'nav.home') }]
 })
 

@@ -3,6 +3,8 @@ import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 
 import type { Account, InstanceView, Line, Settings } from '../ipc/bindings'
 
+import { contentAnswers } from './exampleContent'
+
 /** Not the skin of anybody. */
 const FACE =
   'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path fill="%23c68a5e" d="M0 0h8v8H0z"/><path fill="%233b2417" d="M0 0h8v2H0zM0 2h1v2H0zM7 2h1v2H7zM2 6h4v1H2z"/><path fill="%23fff" d="M1 4h1v1H1zM6 4h1v1H6z"/><path fill="%233a4fa0" d="M2 4h1v1H2zM5 4h1v1H5z"/></svg>'
@@ -148,6 +150,7 @@ export function startExamples(): void {
     account_face: () => FACE,
     use_account: () => undefined,
     open_place: () => undefined,
+    ...contentAnswers,
     remove_account: ({ id }) => void (accounts = accounts.filter((account) => account.id !== id)),
   }
   mockIPC(

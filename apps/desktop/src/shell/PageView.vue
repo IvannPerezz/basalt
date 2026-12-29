@@ -9,7 +9,7 @@ const route = useRoute()
 const page = useTemplateRef('page')
 
 watch(
-  () => (route.name === 'settings' ? 'settings' : route.path),
+  () => (route.name === 'settings' || route.name === 'discover' ? route.name : route.path),
   async () => {
     await nextTick()
     if (!page.value) return
@@ -26,7 +26,7 @@ watch(
   <main ref="page" class="min-w-0 overflow-x-hidden overflow-y-auto pt-11">
     <div class="h-full">
       <RouterView v-slot="{ Component }">
-        <component :is="Component" :key="$route.name === 'instance' ? $route.path : $route.name" />
+        <component :is="Component" :key="$route.name === 'instance' || $route.name === 'project' ? $route.path : $route.name" />
       </RouterView>
     </div>
   </main>

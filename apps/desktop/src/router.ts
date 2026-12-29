@@ -10,6 +10,18 @@ const routes: RouteRecordRaw[] = [
     props: true,
   },
   {
+    path: '/discover/:kind?',
+    name: 'discover',
+    component: () => import('./views/DiscoverView.vue'),
+    props: true,
+  },
+  {
+    path: '/project/:source/:id',
+    name: 'project',
+    component: () => import('./views/ProjectView.vue'),
+    props: true,
+  },
+  {
     path: '/settings/:section?',
     name: 'settings',
     component: () => import('./views/SettingsView.vue'),

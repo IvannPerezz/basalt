@@ -2,7 +2,9 @@
 import { onMounted } from 'vue'
 
 import SignInDialog from './accounts/SignInDialog.vue'
+import InstallDialog from './content/InstallDialog.vue'
 import CreateDialog from './instance/CreateDialog.vue'
+import GameDialog from './instance/GameDialog.vue'
 import GroupDialog from './instance/GroupDialog.vue'
 import OptionsDialog from './instance/OptionsDialog.vue'
 import RemoveDialog from './instance/RemoveDialog.vue'
@@ -35,6 +37,8 @@ onMounted(() => {
     <OptionsDialog />
     <GroupDialog />
     <RemoveDialog />
+    <GameDialog />
+    <InstallDialog />
     <SignInDialog />
     <ToastList />
   </template>

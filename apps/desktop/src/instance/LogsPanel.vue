@@ -165,7 +165,6 @@ const folder = () => commands.openPlace({ type: 'instance', id: instance.id }).c
 <template>
   <section class="flex min-h-0 flex-col gap-3" :aria-label="t('logs.title')">
     <div class="flex flex-wrap items-center gap-2">
-      <h2 class="mr-1 text-lg">{{ t('logs.title') }}</h2>
       <UiSelect v-model="source" :options="sources" :label="t('logs.source')" />
       <label class="field min-w-40 flex-1">
         <Search :size="16" />

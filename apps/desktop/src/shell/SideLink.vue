@@ -12,7 +12,8 @@ const router = useRouter()
 const here = computed(() => {
   if (!to) return false
   const target = router.resolve(to)
-  return target.name === 'settings' ? route.name === 'settings' : target.path === route.path
+  if (target.name === 'settings' || target.name === 'discover') return route.name === target.name
+  return target.path === route.path
 })
 </script>
 

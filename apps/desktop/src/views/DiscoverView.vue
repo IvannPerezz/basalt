@@ -1,0 +1,245 @@
+<script lang="ts">
+import { ref, shallowRef } from 'vue'
+
+import type { SearchPage } from '../ipc/bindings'
+
+/** The last results stay, so going back from a project shows them at once. */
+const page = shallowRef<SearchPage>()
+const shownKey = ref('')
+</script>
+
+<script setup lang="ts">
+import { ChevronLeft, ChevronRight, LayoutGrid, ListFilter, Rows3, Search, SearchX, WifiOff } from '@lucide/vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+
+import DiscoverFilters from '../content/DiscoverFilters.vue'
+import HitCard from '../content/HitCard.vue'
+import { isKind, KINDS, type Kind } from '../content/kinds'
+import { filters, PAGE, SORTS, toQuery } from '../content/search'
+import { errorCode, errorText } from '../errors'
+import { describe } from '../instance/loaders'
+import { commands, type Hit } from '../ipc/bindings'
+import { remembered } from '../remembered'
+import { openInstall } from '../shell/dialogs'
+import SidePanel from '../shell/SidePanel.vue'
+import { useContent } from '../stores/content'
+import { useInstances } from '../stores/instances'
+import SkeletonBox from '../ui/SkeletonBox.vue'
+import StateMessage from '../ui/StateMessage.vue'
+import UiButton from '../ui/UiButton.vue'
+import UiPopover from '../ui/UiPopover.vue'
+import UiSelect from '../ui/UiSelect.vue'
+import UiTabs from '../ui/UiTabs.vue'
+
+const props = defineProps<{ kind?: string }>()
+const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const instances = useInstances()
+const content = useContent()
+
+const kind = computed<Kind>(() => (isKind(props.kind) ? props.kind : 'mod'))
+const kinds = computed(() => KINDS.map((value) => ({ value, label: t(`kind.${value}`) })))
+const instance = computed(() => instances.byId(String(route.query.instance ?? '')))
+const layout = remembered('discover-layout', ['rows', 'tiles'])
+const layouts = computed(() => [
+  { value: 'rows' as const, label: t('library.layout.rows'), icon: Rows3 },
+  { value: 'tiles' as const, label: t('library.layout.tiles'), icon: LayoutGrid },
+])
+const sorts = computed(() => SORTS.map((value) => ({ value, label: t(`discover.sort.${value}`) })))
+const targets = computed(() => [
+  { value: '', label: t('discover.any_instance') },
+  ...instances.recent.map((one) => ({ value: one.id, label: `${one.name} · ${describe(one)}` })),
+])
+const active = computed(
+  () =>
+    filters.categories.length +
+    filters.loaders.length +
+    Number(filters.clientOnly) +
+    Number(filters.openSource) +
+    Number(Boolean(filters.game && !instance.value)),
+)
+
+function show(value: Kind): void {
+  Object.assign(filters, { page: 0, categories: [], loaders: [] })
+  void router.replace({ name: 'discover', params: { kind: value }, query: route.query })
+}
+function target(id: string): void {
+  filters.page = 0
+  void router.replace({ name: 'discover', params: { kind: kind.value }, query: id ? { instance: id } : {} })
+}
+
+/** Without a loader there are no mods to look for. */
+const vanilla = computed(() => kind.value === 'mod' && Boolean(instance.value && !instance.value.loader))
+const query = computed(() => toQuery(kind.value, filters, instance.value))
+const key = computed(() => JSON.stringify(query.value))
+const failure = ref<unknown>()
+const loading = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
+
+async function search(): Promise<void> {
+  const mine = key.value
+  loading.value = true
+  failure.value = undefined
+  try {
+    const answer = await commands.searchContent(query.value)
+    if (mine !== key.value) return
+    page.value = answer
+    shownKey.value = mine
+  } catch (error) {
+    if (mine === key.value && errorCode(error) !== 'cancelled') failure.value = error
+  }
+  if (mine === key.value) loading.value = false
+}
+watch(
+  key,
+  () => {
+    clearTimeout(timer)
+    if (vanilla.value || key.value === shownKey.value) {
+      loading.value = false
+      return
+    }
+    loading.value = true
+    // Not one request for each letter.
+    timer = setTimeout(() => void search(), 220)
+  },
+  { immediate: true },
+)
+watch(kind, () => (page.value = undefined))
+onBeforeUnmount(() => clearTimeout(timer))
+
+watch(
+  () => instance.value?.id,
+  (id) => {
+    if (id && !content.lists.has(id)) content.load(id).catch(console.warn)
+  },
+  { immediate: true },
+)
+
+const pages = computed(() => Math.max(1, Math.ceil((page.value?.total ?? 0) / PAGE)))
+function turn(step: number): void {
+  filters.page += step
+  document.querySelector('main')?.scrollTo({ top: 0 })
+}
+const place = ({ id, source }: Hit) => ({
+  name: 'project',
+  params: { source, id },
+  query: instance.value ? { instance: instance.value.id } : {},
+})
+function install({ id, title, icon_url = null }: Hit): void {
+  openInstall({ project: { id, title, icon_url }, kinds: [kind.value], instance: instance.value?.id })
+}
+function clear(): void {
+  Object.assign(filters, {
+    text: '',
+    page: 0,
+    game: '',
+    loaders: [],
+    categories: [],
+    clientOnly: false,
+    openSource: false,
+  })
+}
+</script>
+
+<template>
+  <div class="mx-auto grid max-w-6xl content-start gap-4 p-6">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <UiTabs :model-value="kind" :options="kinds" :label="t('content.kind')" @update:model-value="show" />
+      <UiSelect
+        :model-value="instance?.id ?? ''"
+        :options="targets"
+        :label="t('discover.for')"
+        :prefix="`${t('discover.for')}: `"
+        @update:model-value="target"
+      />
+    </header>
+    <div class="flex flex-wrap items-center gap-3">
+      <label class="field min-w-56 flex-1">
+        <Search :size="17" />
+        <input
+          v-model="filters.text"
+          type="search"
+          autofocus
+          :placeholder="t(`discover.search.${kind}`)"
+          :aria-label="t(`discover.search.${kind}`)"
+          @input="filters.page = 0"
+        >
+      </label>
+      <SidePanel>
+        <DiscoverFilters :kind :preset="Boolean(instance)" />
+        <template #narrow>
+          <UiPopover :label="t('discover.filters')">
+            <template #default="{ toggle, attrs }">
+              <UiButton v-bind="attrs" @click="toggle">
+                <ListFilter /> {{ t('discover.filters') }}<template v-if="active"> · {{ active }}</template>
+              </UiButton>
+            </template>
+            <template #panel><DiscoverFilters :kind :preset="Boolean(instance)" /></template>
+          </UiPopover>
+        </template>
+      </SidePanel>
+      <UiSelect
+        :model-value="filters.sort"
+        :options="sorts"
+        :label="t('library.order.label')"
+        @update:model-value="Object.assign(filters, { sort: $event, page: 0 })"
+      />
+      <UiTabs v-model="layout" :options="layouts" :label="t('library.layout.label')" role="radiogroup" />
+    </div>
+
+    <StateMessage v-if="vanilla" :icon="SearchX" :title="t('discover.vanilla')" :text="t('discover.vanilla_help')" />
+    <StateMessage v-else-if="failure" alert :icon="WifiOff" :title="t('state.failed')" :text="errorText(failure)">
+      <UiButton @click="search">{{ t('state.retry') }}</UiButton>
+    </StateMessage>
+    <div v-else-if="!page" class="grid gap-3" aria-busy="true">
+      <SkeletonBox v-for="i in 6" :key="i" class="h-24" />
+    </div>
+    <StateMessage
+      v-else-if="!page.hits.length"
+      :icon="SearchX"
+      :title="t('library.nothing')"
+      :text="t('library.nothing_help')"
+    >
+      <UiButton @click="clear">{{ t('discover.clear') }}</UiButton>
+    </StateMessage>
+    <template v-else>
+      <div class="results" :class="[layout, { stale: loading }]" :aria-busy="loading">
+        <HitCard
+          v-for="hit in page.hits"
+          :key="hit.id"
+          :hit
+          :layout
+          :to="place(hit)"
+          :installed="Boolean(instance && content.installed(instance.id, hit.id))"
+          @install="install(hit)"
+        />
+      </div>
+      <nav v-if="pages > 1" class="flex items-center justify-center gap-3" :aria-label="t('discover.pages')">
+        <UiButton icon :aria-label="t('discover.previous')" :disabled="filters.page === 0" @click="turn(-1)">
+          <ChevronLeft />
+        </UiButton>
+        <span class="tabular-nums">{{ t('discover.page', { page: filters.page + 1, pages }) }}</span>
+        <UiButton icon :aria-label="t('discover.next')" :disabled="filters.page + 1 >= pages" @click="turn(1)">
+          <ChevronRight />
+        </UiButton>
+      </nav>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.results {
+  display: grid;
+  gap: 10px;
+  transition: opacity 0.15s;
+}
+.results.tiles {
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+}
+.results.stale {
+  opacity: 0.55;
+}
+</style>

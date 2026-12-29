@@ -1,26 +1,38 @@
 <script setup lang="ts">
 import { ArrowLeft, CircleHelp, Ellipsis, Settings } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '../format'
+import ContentPanel from '../content/ContentPanel.vue'
 import CrashCard from '../instance/CrashCard.vue'
 import InstanceIcon from '../instance/InstanceIcon.vue'
 import InstanceMenu from '../instance/InstanceMenu.vue'
 import InstancePlay from '../instance/InstancePlay.vue'
 import { loaderNames } from '../instance/loaders'
 import LogsPanel from '../instance/LogsPanel.vue'
+import { wanted } from '../instance/logs'
 import { openOptions } from '../shell/dialogs'
 import LoadGate from '../shell/LoadGate.vue'
 import { useInstances } from '../stores/instances'
 import StateMessage from '../ui/StateMessage.vue'
+import TabPanel from '../ui/TabPanel.vue'
 import UiButton from '../ui/UiButton.vue'
+import UiTabs from '../ui/UiTabs.vue'
 
 const { id } = defineProps<{ id: string }>()
 const { t } = useI18n()
 const { ago, duration } = useFormat()
 const instances = useInstances()
 const instance = computed(() => instances.byId(id))
+
+const tab = ref<'content' | 'logs'>('content')
+const tabs = computed(() => [
+  { value: 'content' as const, label: t('content.title') },
+  { value: 'logs' as const, label: t('logs.title') },
+])
+// Someone wants to read the report of a crash.
+watch(wanted, (file) => file && (tab.value = 'logs'), { immediate: true })
 
 const facts = computed(() => {
   const it = instance.value
@@ -74,7 +86,11 @@ const running = computed(() => {
         <p v-if="running?.offline" role="status" class="text-(--warn-text)">{{ t('instance.offline') }}</p>
         <p v-if="running?.rosetta" role="status" class="text-(--warn-text)">{{ t('instance.rosetta') }}</p>
         <CrashCard v-if="instance.crash && !instance.activity" :instance :crash="instance.crash" />
-        <LogsPanel :instance class="min-h-64 flex-1" />
+        <UiTabs v-model="tab" :options="tabs" :label="instance.name" class="self-start" />
+        <TabPanel :index="tab === 'content' ? 0 : 1" class="flex min-h-72 flex-1 flex-col">
+          <ContentPanel v-if="tab === 'content'" :instance class="min-h-0 flex-1" />
+          <LogsPanel v-else :instance class="min-h-0 flex-1" />
+        </TabPanel>
       </template>
     </LoadGate>
   </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { House, Library, Plus, Settings } from '@lucide/vue'
+import { Compass, House, Library, Plus, Settings } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -18,6 +18,7 @@ const recent = computed(() => instances.recent.slice(0, 5))
   <nav class="side" :aria-label="t('nav.main')">
     <SideLink :to="{ name: 'home' }" :label="t('nav.home')"><House /></SideLink>
     <SideLink :to="{ name: 'library' }" :label="t('nav.library')"><Library /></SideLink>
+    <SideLink :to="{ name: 'discover' }" :label="t('nav.discover')"><Compass /></SideLink>
     <hr v-if="recent.length">
     <InstanceMenu v-for="instance in recent" :key="instance.id" v-slot="{ openAt }" :instance>
       <SideLink

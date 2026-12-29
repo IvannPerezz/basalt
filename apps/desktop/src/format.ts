@@ -45,6 +45,11 @@ export function useFormat() {
   return {
     bytes: (value: number) => formatBytes(value, locale.value),
     duration: (seconds: number) => formatDuration(seconds, locale.value),
+    /** 1.2 M */
+    compact: (value: number) =>
+      new Intl.NumberFormat(locale.value, { notation: 'compact', maximumFractionDigits: 1 }).format(value),
+    /** From a date as text. */
+    since: (then: string) => formatAgo(Date.parse(then) / 1000, Date.now() / 1000, locale.value),
     ago: (then: number) => formatAgo(then, Date.now() / 1000, locale.value),
     date: computed(() => {
       const format = new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' })

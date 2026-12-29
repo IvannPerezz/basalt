@@ -13,6 +13,9 @@ const app = useApp()
 const options = computed(() =>
   (['keep', 'minimize', 'close'] as const).map((value) => ({ value, label: t(`defaults.on_play.${value}`) })),
 )
+const channels = computed(() =>
+  (['release', 'beta', 'alpha'] as const).map((value) => ({ value, label: t(`channel.${value}`) })),
+)
 /** The bar of the memory moves faster than it can be saved. */
 let timer: ReturnType<typeof setTimeout> | undefined
 function change(game: GameOptions): void {
@@ -32,6 +35,15 @@ function change(game: GameOptions): void {
         :label="t('defaults.on_play.label')"
         role="radiogroup"
         @update:model-value="app.change({ on_play: $event })"
+      />
+    </SettingRow>
+    <SettingRow :label="t('defaults.channel.label')" :help="t('defaults.channel.help')">
+      <UiTabs
+        :model-value="app.settings.channel"
+        :options="channels"
+        :label="t('defaults.channel.label')"
+        role="radiogroup"
+        @update:model-value="app.change({ channel: $event })"
       />
     </SettingRow>
     <p class="text-soft">{{ t('defaults.help') }}</p>

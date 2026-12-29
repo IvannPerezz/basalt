@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Copy, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, Play, Settings, Square, Trash2, Wrench } from '@lucide/vue'
+import { ArrowLeftRight, Copy, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, Play, Settings, Square, Trash2, Wrench } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { report } from '../errors'
 import { commands, type InstanceView } from '../ipc/bindings'
-import { openNewGroup, openOptions, openRemove } from '../shell/dialogs'
+import { openGame, openNewGroup, openOptions, openRemove } from '../shell/dialogs'
 import { useInstances } from '../stores/instances'
 import { notify } from '../ui/toasts'
 import UiMenu, { type MenuItem } from '../ui/UiMenu.vue'
@@ -74,6 +74,12 @@ const items = computed<MenuItem[]>(() => {
       action: () => void commands.openPlace({ type: 'instance', id }).catch(report),
     },
     { label: t('instance.options'), icon: Settings, action: () => openOptions(id) },
+    {
+      label: t('game.change'),
+      icon: ArrowLeftRight,
+      disabled: !free,
+      action: () => openGame(id),
+    },
     group.value,
     { label: t('instance.duplicate'), icon: Copy, disabled: !free, action: () => void duplicate() },
     {
