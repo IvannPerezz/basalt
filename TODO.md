@@ -13,9 +13,13 @@ The UI never shows anything listed here.
   - Upload logs to mclo.gs, instance tabs for files, worlds and servers (phase 8)
 - [ ] Phase 5: Modrinth. Built and tested with the real service, also dropping files; playing with
       mods waits for the same approval as phase 2. Left:
-  - Choose files with a dialog, besides dropping them
-  - Modpacks (phase 6) and plugins (phase 8) are not in the search
-- [ ] Phase 6: modpacks
+  - Plugins (phase 8) are not in the search
+- [ ] Phase 6: modpacks. Built and tested with real packs of 48 and 311 mods; playing waits for the same
+      approval as phase 2. Left:
+  - Check with an installed build that `.mrpack` files and `basalt://` links open the app; until then only
+    tested by passing them to the program
+  - Importing was tested with folders made from each format, not with a real installation of each launcher
+  - CurseForge packs (phase 7)
 - [ ] Phase 7: CurseForge. Blocked until there is a `CURSEFORGE_API_KEY`
 - [ ] Phase 8: parity, including the Screenshots page and instance tab of Modrinth App
 - [ ] Phase 9: release

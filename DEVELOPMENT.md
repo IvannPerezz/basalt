@@ -52,6 +52,10 @@ about 10 events per second.
 
 - `crates/content`: `ContentProvider` (Modrinth), dependencies (`resolve`), what a JAR says (`jar`) and safe
   HTML (`markup`). `launcher/src/content` plans, installs and undoes the content of instances.
+- `crates/packs`: reads and writes `.mrpack` files, and says which hosts their files can come from.
+  `launcher/src/content/pack.rs` installs and updates them, `export.rs` makes them, and
+  `launcher/src/foreign.rs` reads the instances of other launchers.
+- `src-tauri/src/opening.rs`: files and links opened from the system. They only open a dialog or a page.
 - `apps/desktop/src/content`: search, project pages and the content tab. `RichText.vue` is the only place
   with `v-html`, and only for HTML that comes from `markup`.
 - `crates/launcher`: what the desktop app and `basalt-cli instance` share. `Launcher` keeps instances and
@@ -129,6 +133,14 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - An exact version asked by a dependency wins; otherwise a newer installed one stays. An update that would
   break another mod says so (`held_by`) and is not chosen by default.
 - After `changeGame` the page installs the new version. Undoing it stops that download first.
+- The hash of a modpack file decides, not its size: published packs announce wrong sizes. The size is only
+  used for the progress, the free space and to stop a response that never ends.
+- The projects of a modpack are found by the SHA-1 of its files: old URLs carry the version number, not its id.
+- Updating a modpack keeps the worlds, the mods of the user and the settings that the user changed, and can be
+  undone. The game version of an instance with a modpack only changes with the modpack.
+- The commands of another launcher are shown, and copied only if the user asks for it.
+- The file dialogs open from Rust: the window has no permission to open them nor to read files.
+- Our links are `basalt://modrinth/<project>`. `modrinth://` belongs to Modrinth App and is not registered.
 - Pictures of projects only come from `cdn.modrinth.com`; other hosts would learn what the user looks at.
 - Plugins are for servers: the core refuses them in an instance.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
