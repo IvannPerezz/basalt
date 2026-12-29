@@ -20,7 +20,8 @@ Always start Tauri through `npm run tauri`: `scripts/tauri.mjs` injects the iden
 
 ## Architecture
 
-- `identity.json`: only place for the name, identifier, deep link scheme and repository. The
+- `identity.json`: only place for the name, identifier, deep link scheme, repository and Microsoft
+  application ID (public, not a secret). The
   User-Agent derives from it in `crates/core/src/identity.rs`.
 - `crates/*`: all the logic. They never depend on Tauri and must be usable from `crates/cli`.
 - `apps/desktop/src-tauri`: thin commands that validate, delegate and convert errors.
@@ -37,10 +38,12 @@ about 10 events per second.
 - `crates/net`: every download goes through `Client::download_all`, which verifies and renames.
 - `crates/minecraft`: `Installer::install` → `Installed::prepare` → `LaunchCommand::build` →
   `GameProcess::start`.
+- `crates/auth`: `AuthClient` talks to the services; `AccountManager` stores accounts and is what the
+  rest of the app uses. `AccountManager::session` is the only way to get a token to play.
 - `core::paths::safe_join` is the only way to join a path that comes from outside.
 
 Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is the game folder;
-`run/<id>` holds natives and the argument file; everything else is shared.
+`run/<id>` holds natives, the argument file and the game output; `accounts.db` holds the accounts; everything else is shared.
 
 ## Conventions
 
@@ -69,4 +72,11 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent). `instances/<id>` is t
 - The game output goes to a file, not a pipe, so the game survives when the launcher closes.
 - `default-user-jvm` flags from Mojang apply unless the user sets their own; choosing the memory
   removes only the memory ones.
-- The OAuth loopback server listens on both `127.0.0.1` and `::1`.
+- The OAuth loopback server listens on both `127.0.0.1` and `::1`, and ignores requests without the
+  right `state`.
+- Tokens are encrypted in SQLite with a key kept in the credential store of the system. If there is no
+  store, sign-in fails: there is no plain text fallback.
+- Offline play is allowed only after a connection failure and for a stored account. A revoked session
+  or a lost game never falls back to offline.
+- The profile decides who can play, not the purchase list, which can be empty with Game Pass.
+- A skin texture is named after the SHA-256 of its file, so it is verified like any download.

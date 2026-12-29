@@ -3,7 +3,8 @@
 The UI never shows anything listed here.
 
 - [x] Phase 1: vanilla engine
-- [ ] Phase 2: accounts. Adds `launch` to the CLI. Real sign-in is blocked until there is an approved `MSA_CLIENT_ID`
+- [ ] Phase 2: accounts. Built and tested against local servers. The last step of the real sign-in
+      answers 403 until Mojang approves the application ID; then check that the game reaches the menu
 - [ ] Phase 3: loaders
 - [ ] Phase 4: base UI. Includes what the launch engine still lacks: hooks, live console with
       levels (the game writes to a file), crash explanations, one launcher at a time per data folder
