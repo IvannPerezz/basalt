@@ -218,7 +218,8 @@ impl Launcher {
     }
 
     pub(crate) fn show_playing(&self) {
-        if has_discord() {
+        // The tests never talk to the Discord of who runs them.
+        if has_discord() && !cfg!(test) {
             let playing = self.playing();
             lock(&self.presence).set(playing);
         }

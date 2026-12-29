@@ -28,7 +28,7 @@ with the real service or the real game is in `TODO.md`.
 | Skins and capes | Built | Also those of the game and of other players |
 | Shared settings and resource packs | Built | Off by default. Packs that are folders stay apart |
 | Shortcuts of instances, worlds and servers | Built | |
-| Discord | Built, hidden | Needs an application of Discord in `identity.json` |
+| Discord | Built | Off by default |
 | Plugins of servers | Built | Folders that the user registers |
 | Files and links that open the app | Built | `basalt://`, never `modrinth://` |
 | System notifications | Phase 9 | |
