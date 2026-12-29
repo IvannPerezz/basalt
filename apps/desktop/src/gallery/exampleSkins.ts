@@ -1,4 +1,4 @@
-import type { Look, NewLook, SavedSkin } from '../ipc/bindings'
+import type { Look, NewLook, SavedSkin, SkinFile } from '../ipc/bindings'
 
 /** Drawn here: not the skin of anybody. */
 function texture(skin: string, shirt: string, legs: string, hair: string, hat: boolean): string {
@@ -58,7 +58,19 @@ export function skinAnswers(): Record<string, (values: Record<string, unknown>) 
     ],
   }
   const wait = () => new Promise((resolve) => setTimeout(resolve, 400))
+  const game: SkinFile[] = ['Alex', 'Ari', 'Steve'].flatMap((name, i) =>
+    (['classic', 'slim'] as const).map((variant) => ({
+      name,
+      variant,
+      texture: texture('#d8a47c', ['#5f8f3a', '#8f3a6b', '#2f8f9f'][i] ?? '', '#3b3f63', '#5a3a1d', false),
+    })),
+  )
   return {
+    game_skins: () => game,
+    player_skin: async ({ name }) => {
+      await wait()
+      return { ...game[0], name }
+    },
     skins: () => saved,
     read_skin: () => ({ name: 'nueva', variant: 'slim', texture: texture('#f0c8a0', '#d070a0', '#503050', '#803020', true) }),
     add_skin: (values) => (saved = [{ ...(values as Omit<SavedSkin, 'id'>), id: Date.now() }, ...saved]),

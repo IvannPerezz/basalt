@@ -127,6 +127,8 @@ export const es: Messages = {
     },
   },
   group: {
+    title: 'Grupo',
+    all: 'Todos los grupos',
     add: 'Añadir a un grupo',
     change: 'Cambiar de grupo',
     new: 'Grupo nuevo…',
@@ -478,6 +480,12 @@ export const es: Messages = {
     help: 'Cada versión del juego necesita un Java concreto. Se descarga solo, salvo que elijas otro aquí.',
   },
   files: {
+    drop: 'Suelta aquí para copiarlo a esta carpeta',
+    brought: 'Copiado en la carpeta',
+    find: 'Buscar en el archivo',
+    found: '{at} de {count}',
+    previous: 'Anterior',
+    next: 'Siguiente',
     title: 'Archivos',
     root: 'Carpeta de la instancia',
     open_folder: 'Abrir carpeta',
@@ -511,6 +519,10 @@ export const es: Messages = {
     removed: 'Captura eliminada',
   },
   skins: {
+    of_player: 'Buscar jugador',
+    player: 'Nombre del jugador',
+    nobody: 'No hay ningún jugador con ese nombre, o no lleva skin.',
+    of_game: 'Skins del juego',
     mine: 'Mis skins',
     add: 'Añadir skin',
     edit: 'Editar skin',

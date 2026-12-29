@@ -1,7 +1,7 @@
 //! Instances and settings on disk.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap},
     path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
 };
@@ -91,6 +91,15 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE joined_servers (
         id INTEGER PRIMARY KEY CHECK (id = 0),
         value TEXT NOT NULL
+    ) STRICT;
+",
+    "
+    -- An item is a project, so its new versions stay in the group, or the path of an unknown file.
+    CREATE TABLE content_groups (
+        instance TEXT NOT NULL REFERENCES instances (id) ON DELETE CASCADE,
+        item TEXT NOT NULL,
+        name TEXT NOT NULL,
+        PRIMARY KEY (instance, item)
     ) STRICT;
 ",
 ];
@@ -384,6 +393,50 @@ impl Store {
             .iter()
             .filter_map(|text| serde_json::from_str(text).ok())
             .collect())
+    }
+
+    pub fn content_groups(&self, id: &str) -> Result<HashMap<String, String>, AppError> {
+        let db = self.db();
+        let mut query = db
+            .prepare("SELECT item, name FROM content_groups WHERE instance = ?1")
+            .map_err(database)?;
+        let rows = query
+            .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(database)?;
+        rows.collect::<Result<_, _>>().map_err(database)
+    }
+
+    pub fn set_content_groups(
+        &self,
+        id: &str,
+        items: &[String],
+        name: Option<&str>,
+    ) -> Result<(), AppError> {
+        let mut db = self.db();
+        let all = db.transaction().map_err(database)?;
+        for item in items {
+            match name {
+                Some(name) => all.execute(
+                    "INSERT OR REPLACE INTO content_groups (instance, item, name)
+                     VALUES (?1, ?2, ?3)",
+                    [id, item, name],
+                ),
+                None => all.execute(
+                    "DELETE FROM content_groups WHERE instance = ?1 AND item = ?2",
+                    [id, item],
+                ),
+            }
+            .map_err(database)?;
+        }
+        all.commit().map_err(database)
+    }
+
+    pub fn copy_content_groups(&self, from: &str, to: &str) -> Result<(), AppError> {
+        self.write(
+            "INSERT INTO content_groups (instance, item, name)
+             SELECT ?2, item, name FROM content_groups WHERE instance = ?1",
+            [from, to],
+        )
     }
 
     /// Files that no source knew are asked about again.

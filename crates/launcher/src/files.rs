@@ -13,7 +13,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use png::{ColorType, Transformations};
 use serde::Serialize;
 
-use crate::{Launcher, blocking, logs::modified};
+use crate::{Launcher, blocking, logs::modified, storage::copy_folder};
 
 /// Longer texts are not comfortable in an editor.
 const MAX_TEXT: u64 = 2 << 20;
@@ -170,6 +170,39 @@ fn renamed(from: &Path, name: &str) -> Result<PathBuf, AppError> {
     Ok(to)
 }
 
+fn bring(folder: &Path, files: &[PathBuf]) -> Result<(), AppError> {
+    let mut work: Vec<(&Path, PathBuf)> = Vec::new();
+    for from in files {
+        let name = from.file_name().and_then(|name| name.to_str());
+        let name = name.ok_or_else(|| AppError::InvalidInput("name of the file".into()))?;
+        let to = safe_join(folder, name)?;
+        if fs::symlink_metadata(&to).is_ok() || work.iter().any(|(_, other)| *other == to) {
+            return Err(AppError::Conflict(name.into()));
+        }
+        // A folder inside itself would never end.
+        if fs::canonicalize(folder)?.starts_with(fs::canonicalize(from)?) {
+            return Err(AppError::InvalidInput("a folder inside itself".into()));
+        }
+        work.push((from, to));
+    }
+    // Hidden and in the same disk, so each one arrives complete.
+    let waiting = tempfile::Builder::new()
+        .prefix(".arriving-")
+        .tempdir_in(folder)?;
+    let copy = |to: &Path| waiting.path().join(to.file_name().unwrap_or_default());
+    for (from, to) in &work {
+        if from.is_dir() {
+            copy_folder(from, &copy(to))?;
+        } else {
+            fs::copy(from, copy(to))?;
+        }
+    }
+    for (_, to) in &work {
+        fs::rename(copy(to), to)?;
+    }
+    Ok(())
+}
+
 fn remove(path: &Path) -> Result<(), AppError> {
     if fs::symlink_metadata(path)?.is_dir() {
         fs::remove_dir_all(path)?;
@@ -294,6 +327,21 @@ impl Launcher {
     /// Like [`Self::list_files`].
     pub async fn folder_of(&self, id: &str, path: String) -> Result<PathBuf, AppError> {
         self.look(id, move |game| folder(game, &path)).await
+    }
+
+    /// Copies files and folders of the user into a folder of an instance.
+    ///
+    /// # Errors
+    /// [`AppError::Conflict`] if one is already there, and then nothing is copied;
+    /// [`AppError::Busy`] if the instance is in use; like [`Self::list_files`].
+    pub async fn bring_files(
+        &self,
+        id: &str,
+        path: String,
+        files: Vec<PathBuf>,
+    ) -> Result<(), AppError> {
+        self.on_files(id, move |game| bring(&folder(game, &path)?, &files))
+            .await
     }
 
     /// # Errors
@@ -592,5 +640,31 @@ mod tests {
         launcher.delete_file(&ids[0], path()).await.unwrap();
         let busy = launcher.delete_file(&ids[0], "logs".into()).await;
         assert!(matches!(busy, Err(AppError::Busy(_))));
+    }
+
+    #[tokio::test]
+    async fn files_of_the_user_are_copied_all_or_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let launcher = crate::tests::open(dir.path());
+        let id = crate::tests::create(&launcher, "A").id;
+        let game = launcher.folder(&id).unwrap();
+        fs::create_dir_all(game.join("config")).unwrap();
+        let mine = dir.path().join("mine");
+        fs::create_dir_all(mine.join("folder/deep")).unwrap();
+        fs::write(mine.join("folder/deep/a.txt"), "a").unwrap();
+        fs::write(mine.join("b.txt"), "b").unwrap();
+        let bring = |names: &[&str]| {
+            let files = names.iter().map(|name| mine.join(name)).collect();
+            launcher.bring_files(&id, "config".into(), files)
+        };
+        bring(&["folder", "b.txt"]).await.unwrap();
+        let config = game.join("config");
+        assert_eq!(fs::read(config.join("folder/deep/a.txt")).unwrap(), b"a");
+        fs::write(mine.join("c.txt"), "c").unwrap();
+        let again = bring(&["c.txt", "b.txt"]).await;
+        assert!(matches!(again, Err(AppError::Conflict(_))));
+        let itself = launcher.bring_files(&id, "config".into(), vec![game]);
+        assert!(itself.await.is_err());
+        assert_eq!(fs::read_dir(config).unwrap().count(), 2);
     }
 }

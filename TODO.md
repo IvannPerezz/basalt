@@ -24,17 +24,16 @@ The UI never shows anything listed here.
   - Complete a real modpack with restricted files through the dialog, which is what closes this phase
   - ZIP packs open from the file dialog. Dropping one on the window does nothing, because a `.zip` can also be
     a resource pack
-- [ ] Phase 8: parity. Worlds, servers, files, screenshots, skins and plugins of servers are built. Left:
+- [ ] Phase 8: parity. Worlds, servers, files, screenshots, skins and plugins of servers are built. The comparison with
+    Modrinth App is in `docs/parity.md`. Left:
   - Opening a world or a server directly was not tested with the game: it waits for the same approval as phase 2
   - The worlds of the tests are made by us. Check one of 26.x, whose `level.dat` moved some values
-  - The file editor has no search or colors, and files cannot be dropped on it
   - The pictures of the tests are made by us, not by the game
   - Changing the skin or the cape was only tested with an invented service: the real one waits for the same
     approval as phase 2
-  - The default skins of the game are not offered, and the skins of other players cannot be looked up
   - Plugins were tested with an invented folder, not with a server that is running. Those of CurseForge do not say
     which software they are for, so they are taken as Bukkit ones
-  - Shared settings were tested without the real game. Packs that are folders are not shared
+  - Shared settings were tested without the real game.
   - Discord: built, and tested with an invented server. It is hidden until `discordAppId` has an application, and then
     it must be checked with the real one
   - Uploading to mclo.gs was only tested with an invented service: the real one was asked for its errors and limits

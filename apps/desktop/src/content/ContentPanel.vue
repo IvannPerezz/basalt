@@ -5,6 +5,7 @@ import {
   FilePlus,
   FolderOpen,
   ListRestart,
+  Layers,
   Lock,
   LockOpen,
   Package,
@@ -38,8 +39,9 @@ import { KINDS, type Kind } from './kinds'
 import DropCover from '../shell/DropCover.vue'
 import { useDrops } from '../shell/drops'
 import { isPack } from '../shell/openings'
+import ContentGroupDialog from './ContentGroupDialog.vue'
 import FileRow from './FileRow.vue'
-import { arrange, ORDERS, pick, undoText } from './list'
+import { arrange, groupsOf, ORDERS, pick, undoText } from './list'
 import UpdatesDialog from './UpdatesDialog.vue'
 
 const { instance } = defineProps<{ instance: InstanceView }>()
@@ -68,7 +70,27 @@ const states = computed(() =>
   (['all', 'on', 'off'] as const).map((value) => ({ value, label: t(`content.state.${value}`) })),
 )
 const mine = computed(() => list.value?.items.filter((item) => item.kind === kind.value) ?? [])
-const shown = computed(() => arrange(mine.value, search.value, state.value, order.value))
+const groups = computed(() => groupsOf(mine.value))
+const group = ref('')
+/** Its last file may have left it. */
+const inGroup = computed({
+  get: () => (groups.value.includes(group.value) ? group.value : ''),
+  set: (name) => (group.value = name),
+})
+const groupOptions = computed(() => [
+  { value: '', label: t('group.all') },
+  ...groups.value.map((value) => ({ value, label: value })),
+])
+const shown = computed(() => arrange(mine.value, search.value, state.value, order.value, inGroup.value))
+
+const grouping = ref<ContentItem[]>([])
+const choosingGroup = ref(false)
+function askGroup(items: ContentItem[]): void {
+  grouping.value = items
+  choosingGroup.value = true
+}
+const putInGroup = (name: string | null) =>
+  content.change(instance.id, commands.groupContent(instance.id, paths(grouping.value), name))
 
 async function load(): Promise<void> {
   try {
@@ -91,7 +113,7 @@ watch(busy, (now) => now || void load())
 const selected = ref<ReadonlySet<string>>(new Set())
 let last = ''
 const chosen = computed(() => shown.value.filter(({ path }) => selected.value.has(path)))
-watch([kind, search, state], () => (selected.value = new Set()))
+watch([kind, search, state, inGroup], () => (selected.value = new Set()))
 function click(event: MouseEvent, item: ContentItem): void {
   const paths = shown.value.map(({ path }) => path)
   selected.value = pick(selected.value, paths, item.path, last, event.shiftKey, event.ctrlKey || event.metaKey)
@@ -157,11 +179,12 @@ function actions(item: ContentItem): MenuItem[] {
     : []
   return [
     ...own,
+    { label: t(item.group ? 'group.change' : 'group.add'), icon: Layers, action: () => askGroup([item]) },
     {
       label: t('content.remove'),
       icon: Trash2,
       danger: true,
-      separated: own.length > 0,
+      separated: true,
       disabled: busy.value,
       action: () => void remove([item]),
     },
@@ -250,11 +273,13 @@ const over = useDrops((paths) => {
         <span class="px-1 font-semibold text-strong">{{ t('content.selected', { count: chosen.length }) }}</span>
         <UiButton :disabled="busy" @click="enable(chosen, true)">{{ t('content.enable') }}</UiButton>
         <UiButton :disabled="busy" @click="enable(chosen, false)">{{ t('content.disable') }}</UiButton>
+        <UiButton icon :aria-label="t('group.add')" :title="t('group.add')" @click="askGroup(chosen)"><Layers /></UiButton>
         <UiButton icon :aria-label="t('content.remove')" :title="t('content.remove')" :disabled="busy" @click="remove(chosen)">
           <Trash2 />
         </UiButton>
       </template>
       <template v-else>
+        <UiSelect v-if="groups.length" v-model="inGroup" :options="groupOptions" :label="t('group.title')" />
         <UiSelect v-model="state" :options="states" :label="t('content.show')" />
         <UiSelect v-model="order" :options="orders" :label="t('library.order.label')" />
       </template>
@@ -297,6 +322,7 @@ const over = useDrops((paths) => {
           :aria-selected="selected.has(item.path)"
           @click="click($event, item)"
         >
+          <span v-if="item.group && !inGroup" class="max-w-36 truncate rounded-pill bg-(--plain) px-2 py-0.5 text-xs font-semibold">{{ item.group }}</span>
           <span v-if="item.from_pack" :title="t('pack.from_pack')"><Package :size="15" class="text-soft" :aria-label="t('pack.from_pack')" /></span>
           <span v-if="item.locked" :title="t('content.locked')"><Lock :size="15" :aria-label="t('content.locked')" /></span>
           <span class="flex items-center gap-1.5" @click.stop>
@@ -317,6 +343,7 @@ const over = useDrops((paths) => {
     </div>
     <DropCover v-if="over" :text="t('content.drop')" />
 
+    <ContentGroupDialog v-model:open="choosingGroup" :groups :grouped="grouping.some((item) => item.group)" :save="putInGroup" />
     <UpdatesDialog v-model:open="updating" :game="instance.game" :check :plan :install />
     <UiModal v-model:open="trusting" :title="t('content.trust')">
       <p class="font-semibold text-strong wrap-anywhere">{{ names }}</p>

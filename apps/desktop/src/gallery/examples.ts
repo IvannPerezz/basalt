@@ -211,6 +211,9 @@ export function startExamples(): void {
         })),
     read_file: ({ path }) => ({ text: files[path as string] ?? '', editable: !(path as string).endsWith('.log') }),
     save_file: ({ path, text }) => void (files[path as string] = text as string),
+    bring_files: ({ folder, files: all }) => {
+      for (const path of all as string[]) files[[folder, path.split(/[\\/]/).at(-1)].filter(Boolean).join('/')] = ''
+    },
     create_file: ({ path, folder }) => void (files[path as string] = folder ? null : ''),
     rename_file: ({ path, name }) => {
       const to = [...(path as string).split('/').slice(0, -1), name].join('/')

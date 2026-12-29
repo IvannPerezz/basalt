@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { Ban, CircleAlert, Ellipsis, ImageDown, Pencil, Plus, RotateCcw, Shirt, Trash2 } from '@lucide/vue'
+import { Ban, CircleAlert, Ellipsis, ImageDown, Pencil, Plus, RotateCcw, Shirt, Trash2, UserSearch } from '@lucide/vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { errorText, report } from '../errors'
-import { commands, type Look, type SavedSkin, type SkinVariant } from '../ipc/bindings'
+import { commands, type Look, type SavedSkin, type SkinFile, type SkinVariant } from '../ipc/bindings'
 import { FlipGroup, vPress } from '../motion'
 import DropCover from '../shell/DropCover.vue'
 import { useDrops } from '../shell/drops'
 import CapePicture from '../skins/CapePicture.vue'
+import PlayerDialog from '../skins/PlayerDialog.vue'
 import SkinDialog, { type SkinDraft } from '../skins/SkinDialog.vue'
 import SkinFront from '../skins/SkinFront.vue'
 import SkinViewer from '../skins/SkinViewer.vue'
@@ -20,6 +21,7 @@ import { notify } from '../ui/toasts'
 import UiButton from '../ui/UiButton.vue'
 import UiMenu, { type MenuItem } from '../ui/UiMenu.vue'
 import UiModal from '../ui/UiModal.vue'
+import UiTabs from '../ui/UiTabs.vue'
 
 const { t } = useI18n()
 const accounts = useAccounts()
@@ -79,6 +81,20 @@ async function loadLook(): Promise<void> {
   }
 }
 onMounted(loadSaved)
+
+const finding = ref(false)
+/** Skins of the game, which are different for each kind of arms. */
+const gameSkins = ref<SkinFile[]>([])
+const arms = ref<SkinVariant>('classic')
+const variants = computed(() => (['classic', 'slim'] as const).map((value) => ({ value, label: t(`skins.${value}`) })))
+const ofGame = computed(() => gameSkins.value.filter(({ variant }) => variant === arms.value))
+onMounted(async () => {
+  try {
+    gameSkins.value = await commands.gameSkins()
+  } catch (error) {
+    console.error(error)
+  }
+})
 watch(() => accounts.active?.id, loadLook, { immediate: true })
 
 const wearing = ref(false)
@@ -217,6 +233,9 @@ const looseActions = computed<MenuItem[]>(() => [
           <button key="add" v-press type="button" class="card add" @click="browse">
             <Plus :size="26" /> {{ t('skins.add') }}
           </button>
+          <button key="find" v-press type="button" class="card add" @click="finding = true">
+            <UserSearch :size="26" /> {{ t('skins.of_player') }}
+          </button>
           <div v-if="loose" key="loose" class="card" :class="{ on: same(shown, loose) }">
             <button v-press type="button" class="pick" :aria-pressed="same(shown, loose)" @click="trying = undefined">
               <SkinFront :texture="loose.texture" :variant="loose.variant" />
@@ -243,6 +262,21 @@ const looseActions = computed<MenuItem[]>(() => [
         </FlipGroup>
       </section>
 
+      <section v-if="gameSkins.length">
+        <div class="mb-3 flex flex-wrap items-center gap-3">
+          <h2 class="mr-auto text-xl">{{ t('skins.of_game') }}</h2>
+          <UiTabs v-model="arms" :options="variants" :label="t('skins.arms')" role="radiogroup" />
+        </div>
+        <div class="cards">
+          <div v-for="skin in ofGame" :key="skin.name" class="card" :class="{ on: same(shown, skin) }">
+            <button v-press type="button" class="pick" :aria-pressed="same(shown, skin)" @click="trying = { texture: skin.texture, variant: skin.variant }">
+              <SkinFront :texture="skin.texture" :variant="skin.variant" />
+              <span class="name">{{ skin.name }}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
       <section v-if="look?.capes.length">
         <h2 class="mb-3 text-xl">{{ t('skins.capes') }}</h2>
         <div class="cards capes">
@@ -264,6 +298,7 @@ const looseActions = computed<MenuItem[]>(() => [
     </div>
 
     <DropCover v-if="over" :icon="ImageDown" :text="t('skins.drop')" />
+    <PlayerDialog v-model:open="finding" @found="edit" />
     <SkinDialog v-model:open="editing" :draft @saved="kept" />
     <UiModal v-model:open="asking" :title="t('worlds.remove_title', { name: removing?.name ?? '' })">
       <p>{{ t('skins.remove_help') }}</p>

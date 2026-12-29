@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-game-skins"
+description = "Enables the game_skins command without any pre-configured scope."
+commands.allow = ["game_skins"]
+
+[[permission]]
+identifier = "deny-game-skins"
+description = "Denies the game_skins command without any pre-configured scope."
+commands.deny = ["game_skins"]

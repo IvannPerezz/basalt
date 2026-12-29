@@ -291,6 +291,10 @@ export const contentAnswers: Record<string, (values: Values) => unknown> = {
     lists.set(id as string, { ...list, items })
     return listOf(id)
   },
+  group_content: ({ id, paths, name }) => {
+    for (const item of listOf(id).items) if ((paths as string[]).includes(item.path)) item.group = name as string | null
+    return listOf(id)
+  },
   lock_content: ({ id, path, locked }) => {
     const list = listOf(id)
     const items = list.items.map((one) => (one.path === path ? { ...one, locked: locked as boolean } : one))

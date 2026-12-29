@@ -514,9 +514,19 @@ async fn an_interrupted_change_is_taken_back() {
     assert_eq!(list.items[0].version_id.as_deref(), Some("sodium-1"));
     assert!(dir.path().join("instances/a/mods/sodium-1.jar").exists());
 
+    let place = [list.items[0].path.clone()];
+    let list = launcher.group_content(&id, &place, Some(" Rápidos "));
+    assert_eq!(
+        list.await.unwrap().items[0].group.as_deref(),
+        Some("Rápidos")
+    );
+
     // A copy knows where its files come from, and deleting it leaves nothing.
     let copy = launcher.duplicate(&id, "B").await.unwrap().id;
     let list = launcher.content(&copy).await.unwrap();
+    assert_eq!(list.items[0].group.as_deref(), Some("Rápidos"));
+    let list = launcher.group_content(&copy, &place, None).await.unwrap();
+    assert_eq!(list.items[0].group, None);
     assert!(!list.unknown && list.items[0].project.is_some());
     launcher.delete(&id).await.unwrap();
     assert!(!dir.path().join("previous").join(&id).exists());

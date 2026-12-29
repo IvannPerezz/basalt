@@ -461,6 +461,7 @@ impl Launcher {
             .save_content(&instance.id, &[], &self.store.content(id)?)?;
         self.store
             .set_pack(&instance.id, self.store.pack(id)?.as_ref())?;
+        self.store.copy_content_groups(id, &instance.id)?;
         self.announce(&instance.id)
     }
 

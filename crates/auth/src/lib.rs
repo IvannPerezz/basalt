@@ -4,6 +4,7 @@ mod accounts;
 mod chain;
 mod loopback;
 mod oauth;
+mod player;
 mod skin;
 mod store;
 
@@ -24,6 +25,9 @@ pub struct Endpoints {
     pub xsts: String,
     pub minecraft: String,
     pub textures: String,
+    /// Finds players by their name.
+    pub names: String,
+    pub sessions: String,
 }
 
 impl Default for Endpoints {
@@ -34,6 +38,8 @@ impl Default for Endpoints {
             xsts: "https://xsts.auth.xboxlive.com".into(),
             minecraft: "https://api.minecraftservices.com".into(),
             textures: "https://textures.minecraft.net".into(),
+            names: "https://api.mojang.com".into(),
+            sessions: "https://sessionserver.mojang.com".into(),
         }
     }
 }

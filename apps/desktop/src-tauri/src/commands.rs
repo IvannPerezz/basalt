@@ -199,6 +199,38 @@ pub async fn recent_places(core: State<'_, Core>) -> Result<Vec<RecentPlace>> {
     Ok(core.get()?.recent_places().await?)
 }
 
+#[tauri::command]
+pub async fn group_content(
+    core: State<'_, Core>,
+    id: String,
+    paths: Vec<String>,
+    name: Option<String>,
+) -> Result<ContentList> {
+    let core = core.get()?;
+    Ok(core.group_content(&id, &paths, name.as_deref()).await?)
+}
+
+/// Copies files that the user dropped on the window.
+#[tauri::command]
+pub async fn bring_files(
+    core: State<'_, Core>,
+    id: String,
+    folder: String,
+    files: Vec<PathBuf>,
+) -> Result<()> {
+    Ok(core.get()?.bring_files(&id, folder, files).await?)
+}
+
+#[tauri::command]
+pub async fn game_skins(core: State<'_, Core>) -> Result<Vec<SkinFile>> {
+    Ok(core.get()?.game_skins().await?)
+}
+
+#[tauri::command]
+pub async fn player_skin(core: State<'_, Core>, name: String) -> Result<SkinFile> {
+    Ok(core.get()?.player_skin(&name).await?)
+}
+
 /// Sends a log to mclo.gs. The window asks the user first.
 #[tauri::command]
 pub async fn share_log(

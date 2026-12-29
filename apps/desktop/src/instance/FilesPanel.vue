@@ -20,6 +20,9 @@ import { useI18n } from 'vue-i18n'
 import { errorCode, errorText, report } from '../errors'
 import { useFormat } from '../format'
 import { commands, type FileEntry, type InstanceView } from '../ipc/bindings'
+import DropCover from '../shell/DropCover.vue'
+import { useDrops } from '../shell/drops'
+import { isPack } from '../shell/openings'
 import { notify } from '../ui/toasts'
 import SkeletonBox from '../ui/SkeletonBox.vue'
 import StateMessage from '../ui/StateMessage.vue'
@@ -164,6 +167,19 @@ async function remove(): Promise<void> {
   await refresh()
 }
 
+// Modpacks are for the whole window.
+const over = useDrops((all) => void bring(all.filter((path) => !isPack(path))))
+async function bring(files: string[]): Promise<void> {
+  if (!files.length || file.value) return
+  try {
+    await commands.bringFiles(instance.id, folder.value, files)
+    notify('success', t('files.brought'))
+  } catch (error) {
+    report(error)
+  }
+  await refresh()
+}
+
 const news = computed<MenuItem[]>(() => [
   { label: t('files.new_file'), icon: FilePlus, action: () => ask({ what: 'file' }) },
   { label: t('files.new_folder'), icon: FolderPlus, action: () => ask({ what: 'folder' }) },
@@ -190,7 +206,7 @@ const outside = () =>
 </script>
 
 <template>
-  <section class="flex min-h-0 flex-col gap-3" :aria-label="t('files.title')">
+  <section class="relative flex min-h-0 flex-col gap-3" :aria-label="t('files.title')">
     <div class="flex items-center gap-2">
       <nav class="crumbs" :aria-label="t('nav.path')">
         <UiButton icon variant="quiet" :aria-label="t('files.root')" :title="t('files.root')" @click="go('')">
@@ -265,6 +281,7 @@ const outside = () =>
       </div>
     </TabPanel>
 
+    <DropCover v-if="over && !file" :text="t('files.drop')" />
     <PictureViewer v-model:open="viewing" :instance="instance.id" :path="picture" :title="picture.split('/').at(-1) ?? ''" />
 
     <UiModal v-model:open="asking" :title="title">

@@ -65,6 +65,8 @@ export const commands = {
 	recentPlaces: (options?: InvokeOptions) => __TAURI_INVOKE<RecentPlace[]>("recent_places", undefined, options),
 	/** What there is in a folder of an instance. An empty path is the game folder. */
 	listFiles: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<FileEntry[]>("list_files", { id, path }, options),
+	/** Copies files that the user dropped on the window. */
+	bringFiles: (id: string, folder: string, files: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("bring_files", { id, folder, files }, options),
 	readFile: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<TextFile>("read_file", { id, path }, options),
 	/** `before` is what the file said when it was opened. Without it, other changes are lost. */
 	saveFile: (id: string, path: string, before: string | null, text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_file", { id, path, before, text }, options),
@@ -86,6 +88,7 @@ export const commands = {
 	checkUpdates: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Update[]>("check_updates", { id }, options),
 	enableContent: (id: string, paths: string[], enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("enable_content", { id, paths, enabled }, options),
 	lockContent: (id: string, path: string, locked: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("lock_content", { id, path, locked }, options),
+	groupContent: (id: string, paths: string[], name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("group_content", { id, paths, name }, options),
 	removeContent: (id: string, paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("remove_content", { id, paths }, options),
 	/** Copies files that the user dropped on the window. */
 	importContent: (id: string, files: string[], world: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("import_content", { id, files, world }, options),
@@ -149,6 +152,8 @@ export const commands = {
 	skins: (options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("skins", undefined, options),
 	/** Looks at a file without keeping it. */
 	readSkin: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<SkinFile>("read_skin", { file }, options),
+	playerSkin: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<SkinFile>("player_skin", { name }, options),
+	gameSkins: (options?: InvokeOptions) => __TAURI_INVOKE<SkinFile[]>("game_skins", undefined, options),
 	addSkin: (name: string, variant: SkinVariant, texture: string, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("add_skin", { name, variant, texture }, options),
 	editSkin: (id: number, name: string, variant: SkinVariant, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("edit_skin", { id, name, variant }, options),
 	removeSkin: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("remove_skin", { id }, options),
@@ -331,6 +336,8 @@ export type ContentItem = {
 	version_id?: string | null,
 	/**  The modpack of the instance decides about it. */
 	from_pack: boolean,
+	/**  Name that the user gave to a group of files. */
+	group?: string | null,
 };
 
 export type ContentList = {

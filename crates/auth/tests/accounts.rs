@@ -15,7 +15,9 @@ use basalt_core::{
     paths::DataDirs,
 };
 use basalt_net::{Client, NetConfig, Url};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
+use sha2::Digest;
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 use wiremock::{
@@ -128,7 +130,9 @@ impl World {
                 xbox_user: url.clone(),
                 xsts: url.clone(),
                 minecraft: url.clone(),
-                textures: url,
+                textures: url.clone(),
+                names: url.clone(),
+                sessions: url,
             },
         )
     }
@@ -185,6 +189,16 @@ async fn browser_sign_in(
         assert_eq!(page.status(), 200);
     };
     tokio::join!(auth.finish_browser_login(login, cancel), browser).0
+}
+
+fn skin_png() -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, 64, 64);
+    encoder.set_color(png::ColorType::Rgb);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&[90; 64 * 64 * 3]).unwrap();
+    writer.finish().unwrap();
+    out
 }
 
 fn code(result: Result<impl Sized, AppError>) -> ErrorCode {
@@ -601,4 +615,53 @@ async fn a_refused_skin_says_so() {
     let skin = LookChange::Skin(vec![1], SkinVariant::Classic);
     let refused = manager.look(id, Some(skin), &world.cancel).await;
     assert_eq!(code(refused), ErrorCode::InvalidInput);
+}
+
+#[tokio::test]
+async fn the_skin_of_another_player_is_found_by_name() {
+    let world = World::new().await;
+    let dirs = DataDirs::new(world.dir.path().into());
+    let id = "853c80ef3c3749fdaa49938b674adae6";
+    let png = skin_png();
+    let hash = hex::encode(sha2::Sha256::digest(&png));
+    let textures = json!({ "textures": { "SKIN": {
+        "url": format!("http://textures.minecraft.net/texture/{hash}"),
+        "metadata": { "model": "slim" },
+    } } });
+    let answers = [
+        (
+            "/users/profiles/minecraft/some_one",
+            json!({ "id": id, "name": "Some_One" }),
+        ),
+        (
+            "/session/minecraft/profile/853c80ef3c3749fdaa49938b674adae6",
+            json!({ "id": id, "name": "Some_One", "properties": [
+                { "name": "textures", "value": STANDARD.encode(textures.to_string()) },
+            ] }),
+        ),
+    ];
+    for (place, body) in answers {
+        Mock::given(method("GET"))
+            .and(path(place))
+            .respond_with(json_answer(200, &body))
+            .mount(&world.server)
+            .await;
+    }
+    Mock::given(method("GET"))
+        .and(path(format!("/texture/{hash}")))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(png))
+        .mount(&world.server)
+        .await;
+    let auth = world.auth();
+    let (name, skin) = auth
+        .player_skin(" some_one ", &dirs, &world.cancel)
+        .await
+        .unwrap();
+    assert_eq!((&*name, skin.variant), ("Some_One", SkinVariant::Slim));
+    let nobody = auth.player_skin("nobody", &dirs, &world.cancel).await;
+    assert_eq!(code(nobody), ErrorCode::NotFound);
+    for bad in ["", "a/b", "a?b", "ñ"] {
+        let refused = auth.player_skin(bad, &dirs, &world.cancel).await;
+        assert_eq!(code(refused), ErrorCode::InvalidInput, "{bad}");
+    }
 }

@@ -10,10 +10,13 @@ export function arrange(
   search: string,
   state: 'all' | 'on' | 'off',
   order: Order,
+  /** Without a name, all of them. */
+  group = '',
 ): ContentItem[] {
   const text = search.trim().toLowerCase()
   const found = items.filter(
     (item) =>
+      (!group || item.group === group) &&
       (state === 'all' || item.enabled === (state === 'on')) &&
       (!text || `${item.title}\n${item.file}`.toLowerCase().includes(text)),
   )
@@ -22,6 +25,11 @@ export function arrange(
     if (order === 'size' && a.size !== b.size) return b.size - a.size
     return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
   })
+}
+
+export function groupsOf(items: readonly ContentItem[]): string[] {
+  const names = new Set(items.flatMap(({ group }) => group ?? []))
+  return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
 }
 
 /** The rows that are chosen after a click on `path`. `last` is where a range starts. */

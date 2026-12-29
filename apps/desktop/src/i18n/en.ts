@@ -128,6 +128,8 @@ export const en = {
     },
   },
   group: {
+    title: 'Group',
+    all: 'All groups',
     add: 'Add to a group',
     change: 'Change group',
     new: 'New group…',
@@ -479,6 +481,12 @@ export const en = {
     help: 'Each version of the game needs a certain Java. It is downloaded by itself, unless you choose another one here.',
   },
   files: {
+    drop: 'Drop it here to copy it to this folder',
+    brought: 'Copied to the folder',
+    find: 'Find in the file',
+    found: '{at} of {count}',
+    previous: 'Previous',
+    next: 'Next',
     title: 'Files',
     root: 'Instance folder',
     open_folder: 'Open folder',
@@ -512,6 +520,10 @@ export const en = {
     removed: 'Screenshot deleted',
   },
   skins: {
+    of_player: 'Find a player',
+    player: 'Name of the player',
+    nobody: 'There is no player with that name, or they have no skin.',
+    of_game: 'Skins of the game',
     mine: 'My skins',
     add: 'Add skin',
     edit: 'Edit skin',

@@ -193,6 +193,10 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - `--server` does not look for the port in the DNS in old versions, so we do it and pass the result.
 - Discord is off by default and only learns the version, the loader and since when. `discordAppId` of `identity.json` is
   public; while it is empty the setting is hidden.
+- A group of content keeps the project, not the file, so new versions stay in it. An unknown file goes by its path.
+- The colors of the text editor are drawn behind a normal `textarea` whose text is transparent, only for the lines in view.
+- The skins of the game are read from an installed version: they are not ours to distribute.
+- Resource packs that are folders are not shared: people edit them, and a copy in each instance would be different.
 - Java keeps the plugins of a running server open in Windows, so changing them fails with `file_in_use`.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.

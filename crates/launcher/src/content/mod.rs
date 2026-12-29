@@ -244,6 +244,8 @@ pub struct ContentItem {
     pub version_id: Option<String>,
     /// The modpack of the instance decides about it.
     pub from_pack: bool,
+    /// Name that the user gave to a group of files.
+    pub group: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -258,6 +260,7 @@ pub struct ContentList {
 
 fn item((entry, enabled): (Entry, bool), pack: Option<&PackState>) -> ContentItem {
     ContentItem {
+        group: None,
         from_pack: pack.is_some_and(|pack| pack.owns(&entry)),
         file: entry.file().into(),
         title: entry.title(),
@@ -541,6 +544,7 @@ impl Launcher {
         let entries = self.entries(&self.store.get(id)?).await?;
         let last = self.store.changes(id)?.into_iter().next();
         let pack = self.store.pack(id)?;
+        let groups = self.store.content_groups(id)?;
         let site = self.sources().curseforge.is_some();
         let blank = |entry: &Entry| site && entry.link.as_ref().is_some_and(LinkTo::is_blank);
         Ok(ContentList {
@@ -549,7 +553,12 @@ impl Launcher {
                 .any(|(entry, _)| (!entry.looked_up && entry.sha1.is_some()) || blank(entry)),
             items: entries
                 .into_iter()
-                .map(|one| item(one, pack.as_ref()))
+                .map(|one| {
+                    let mut item = item(one, pack.as_ref());
+                    let project = item.project.as_ref().and_then(|id| groups.get(id));
+                    item.group = project.or_else(|| groups.get(&item.path)).cloned();
+                    item
+                })
                 .collect(),
             last: last.map(|(_, change)| ContentChange {
                 kind: change.kind,
@@ -687,6 +696,35 @@ impl Launcher {
                 .ok_or_else(|| AppError::NotFound(path.into()))?;
             entry.locked = locked;
             self.store.save_content(id, &[], &[entry])?;
+        }
+        self.content(id).await
+    }
+
+    /// Puts files in a group of the instance, or takes them out of theirs.
+    ///
+    /// # Errors
+    /// Unknown instance, a name that is not valid, or database errors.
+    pub async fn group_content(
+        &self,
+        id: &str,
+        paths: &[String],
+        name: Option<&str>,
+    ) -> Result<ContentList, AppError> {
+        let name = name.map(crate::instance::clean_name).transpose()?;
+        let entries = self.store.content(id)?;
+        let chosen = || entries.iter().filter(|entry| paths.contains(&entry.path));
+        let project = |entry: &Entry| entry.link.as_ref().map(|link| link.project.clone());
+        // Before knowing its project, a file could be in a group by its path.
+        let old: Vec<_> = chosen()
+            .flat_map(|entry| [Some(entry.path.clone()), project(entry)])
+            .flatten()
+            .collect();
+        self.store.set_content_groups(id, &old, None)?;
+        if let Some(name) = name {
+            let new: Vec<_> = chosen()
+                .map(|entry| project(entry).unwrap_or_else(|| entry.path.clone()))
+                .collect();
+            self.store.set_content_groups(id, &new, Some(&name))?;
         }
         self.content(id).await
     }
