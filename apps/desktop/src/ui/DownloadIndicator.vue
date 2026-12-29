@@ -42,7 +42,7 @@ defineExpose({ receive })
 </script>
 
 <template>
-  <div ref="target" class="flex h-7 items-center gap-1.5 rounded-full bg-(--plain) px-2.5" :aria-label="label" role="status">
+  <div ref="target" class="flex h-7 items-center gap-1.5 rounded-(--r-pill) bg-(--plain) px-2.5" :aria-label="label" role="status">
     <Download :size="15" />
     <span class="text-xs font-semibold text-strong tabular-nums">{{ count }}</span>
   </div>

@@ -39,6 +39,10 @@ import DragDemo from './DragDemo.vue'
  * Pieces of the interface, to be reviewed before building the screens. Only in development, so
  * its texts are not translated. Nothing here is connected to the engine.
  */
+const designs = [
+  { value: 'glass', label: 'Diseño 1' },
+  { value: 'basalt', label: 'Diseño 2' },
+] as const
 const themes = [
   { value: 'dark', label: 'Oscuro' },
   { value: 'light', label: 'Claro' },
@@ -141,7 +145,7 @@ function enter(): void {
   })
 }
 const lift = (event: PointerEvent, up: boolean) =>
-  void motionOf(event.currentTarget as HTMLElement).to({ y: up ? -3 : 0 }, 'ui')
+  void motionOf(event.currentTarget as HTMLElement).to({ y: up && appearance.design === 'glass' ? -3 : 0 }, 'ui')
 onMounted(enter)
 </script>
 
@@ -149,6 +153,7 @@ onMounted(enter)
   <TitleBar>
     <strong class="text-strong" data-tauri-drag-region>Basalt</strong>
     <span class="text-soft" data-tauri-drag-region>Galería de componentes</span>
+    <UiTabs v-model="appearance.design" :options="designs" label="Diseño" class="ml-4" />
     <template #end>
       <DownloadIndicator ref="indicator" :count="downloads" label="Descargas" />
     </template>
@@ -365,7 +370,7 @@ onMounted(enter)
   height: 38px;
   align-items: center;
   gap: 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 0 14px;
   background: var(--plain);
   box-shadow: inset 0 0 0 1px var(--plain-line);

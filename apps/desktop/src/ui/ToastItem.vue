@@ -54,7 +54,7 @@ onBeforeUnmount(hold)
   min-height: 44px;
   align-items: center;
   gap: 10px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 8px 10px 8px 16px;
   color: var(--text-strong);
   font-weight: 500;
@@ -79,5 +79,13 @@ onBeforeUnmount(hold)
 }
 .toast button:hover {
   background: var(--plain-hover);
+}
+
+:global([data-design='basalt'] .toast) {
+  background: var(--surface-4);
+  box-shadow:
+    inset 0 -4px 0 var(--edge-dark),
+    inset 0 1px 0 var(--edge-light),
+    var(--shadow);
 }
 </style>

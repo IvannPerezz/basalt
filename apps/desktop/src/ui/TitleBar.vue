@@ -48,7 +48,15 @@ const { focused, maximized, fullscreen, minimize, toggleMaximize, close } = useA
   mask-image: linear-gradient(#000 70%, transparent);
   pointer-events: none;
 }
-:global([data-performance='true']) .bar::before {
+:global([data-performance='true'] header.bar[data-tauri-drag-region]::before) {
   backdrop-filter: none;
+}
+/* A solid bar with a clear end. */
+:global([data-design='basalt'] header.bar[data-tauri-drag-region]::before) {
+  inset: 0;
+  background: var(--surface-2);
+  box-shadow: inset 0 -1px 0 var(--plain-line);
+  backdrop-filter: none;
+  mask-image: none;
 }
 </style>

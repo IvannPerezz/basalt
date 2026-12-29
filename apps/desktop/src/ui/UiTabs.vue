@@ -52,7 +52,7 @@ async function move(event: KeyboardEvent): Promise<void> {
 </script>
 
 <template>
-  <div ref="track" class="track" :role :aria-label="label" @keydown="move">
+  <div ref="track" class="track" :class="role" :role :aria-label="label" @keydown="move">
     <span ref="pill" class="pill" />
     <button
       v-for="option in options"
@@ -76,7 +76,7 @@ async function move(event: KeyboardEvent): Promise<void> {
   position: relative;
   display: inline-flex;
   max-width: 100%;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 3px;
   background: var(--plain);
 }
@@ -89,7 +89,7 @@ async function move(event: KeyboardEvent): Promise<void> {
 .track button {
   position: relative;
   height: 30px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 0 14px;
   color: var(--text);
   font-weight: 600;
@@ -101,5 +101,34 @@ async function move(event: KeyboardEvent): Promise<void> {
 }
 .track button.on {
   color: var(--surface-1);
+}
+
+/* Basalt: raised pills. Those of the options live in a groove. */
+:global([data-design='basalt'] .track.tablist) {
+  padding: 0;
+  background: none;
+}
+:global([data-design='basalt'] .track.radiogroup) {
+  box-shadow: inset 0 2px 0 var(--edge-dark);
+}
+:global([data-design='basalt'] .track .pill) {
+  background: var(--surface-5);
+}
+:global([data-design='basalt'] .track.tablist .pill) {
+  --clip-inset: 0px;
+  background: var(--accent);
+  box-shadow:
+    inset 0 -4px 0 var(--edge-dark),
+    inset 0 1px 0 var(--edge-light);
+}
+:global([data-design='basalt'] .track.tablist button) {
+  height: 36px;
+  padding: 0 16px 2px;
+}
+:global([data-design='basalt'] .track button.on) {
+  color: var(--text-strong);
+}
+:global([data-design='basalt'] .track.tablist button.on) {
+  color: var(--on-accent);
 }
 </style>

@@ -18,4 +18,25 @@ export const springs = {
   exit: { damping: 1, response: 0.22 },
 } satisfies Record<string, SpringConfig>
 
+/** Same names for the other design: short and without bounce. */
+const firm: Record<keyof typeof springs, SpringConfig> = {
+  ui: { damping: 1, response: 0.2 },
+  down: { damping: 1, response: 0.06 },
+  press: { damping: 1, response: 0.12 },
+  pop: { damping: 1, response: 0.18 },
+  bouncy: { damping: 1, response: 0.2 },
+  gesture: { damping: 1, response: 0.28 },
+  exit: { damping: 1, response: 0.12 },
+}
+const soft = { ...springs }
+
+export type Feel = 'soft' | 'firm'
+let feel: Feel = 'soft'
+export const motionFeel = (): Feel => feel
+
+export function setMotionFeel(next: Feel): void {
+  feel = next
+  Object.assign(springs, next === 'soft' ? soft : firm)
+}
+
 export type SpringName = keyof typeof springs

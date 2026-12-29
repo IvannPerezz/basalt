@@ -3,7 +3,7 @@ import { X } from '@lucide/vue'
 import { nextTick, toRef, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { motionOf, usePresence } from '../motion'
+import { motionFeel, motionOf, usePresence } from '../motion'
 import UiButton from './UiButton.vue'
 
 const { origin = null } = defineProps<{
@@ -22,7 +22,10 @@ const panel = useTemplateRef('panel')
 const mounted = usePresence(
   toRef(open),
   panel,
-  () => ({ scale: origin ? 0.4 : 0.94, opacity: 0 }),
+  () =>
+    motionFeel() === 'soft'
+      ? { scale: origin ? 0.4 : 0.94, y: 0, opacity: 0 }
+      : { scale: 1, y: 14, opacity: 0 },
   (element) => {
     if (!origin) return
     const [from, to] = [origin.getBoundingClientRect(), element.getBoundingClientRect()]
@@ -105,7 +108,7 @@ watch(
   width: min(520px, calc(100vw - 48px));
   max-height: calc(100vh - 96px);
   overflow: auto;
-  border-radius: 20px;
+  border-radius: var(--r-panel);
   padding: 20px;
 }
 </style>

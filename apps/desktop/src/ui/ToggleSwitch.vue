@@ -97,7 +97,7 @@ function click(event: MouseEvent): void {
   width: 44px;
   height: 24px;
   flex: none;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--surface-5);
   box-shadow: inset 0 0 0 1px var(--plain-line);
   touch-action: none;

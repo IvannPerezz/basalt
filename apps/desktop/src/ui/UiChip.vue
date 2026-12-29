@@ -35,7 +35,7 @@ watch(model, async (on) => {
 <style scoped>
 .chip {
   height: 30px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 0 12px;
   background: var(--plain);
   box-shadow: inset 0 0 0 1px var(--plain-line);
@@ -52,5 +52,11 @@ watch(model, async (on) => {
   background: color-mix(in srgb, var(--accent) 20%, transparent);
   box-shadow: inset 0 0 0 1px var(--accent-text);
   color: var(--accent-text);
+}
+
+:global([data-design='basalt'] .chip.on) {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--on-accent);
 }
 </style>

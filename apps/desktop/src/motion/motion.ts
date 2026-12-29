@@ -172,7 +172,7 @@ export class Motion {
     }
     if (has('clipLeft') || has('clipRight')) {
       const inset = 'var(--clip-inset, 0px)'
-      style.clipPath = `inset(${inset} ${this.get('clipRight')}px ${inset} ${this.get('clipLeft')}px round 999px)`
+      style.clipPath = `inset(${inset} ${this.get('clipRight')}px ${inset} ${this.get('clipLeft')}px round var(--clip-round, 999px))`
     }
   }
 }

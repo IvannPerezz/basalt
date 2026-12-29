@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch, type Component } from 'vue'
 
-import { usePresence } from '../motion'
+import { motionFeel, usePresence } from '../motion'
 
 export interface MenuItem {
   label: string
@@ -30,7 +30,11 @@ const menu = useTemplateRef('menu')
 /** A dialog covers the rest of the page, so its menus have to be inside it. */
 const host = ref<HTMLElement>(document.body)
 
-const mounted = usePresence(open, menu, () => ({ scale: 0.92, opacity: 0 }), place)
+const mounted = usePresence(open, menu, hidden, place)
+
+function hidden() {
+  return motionFeel() === 'soft' ? { scale: 0.92, y: 0, opacity: 0 } : { scale: 1, y: -6, opacity: 0 }
+}
 
 function trigger(): HTMLElement | null {
   return anchor.value?.querySelector('button') ?? null
@@ -150,7 +154,7 @@ onBeforeUnmount(() => listen(false))
   position: fixed;
   z-index: 60;
   min-width: 200px;
-  border-radius: 14px;
+  border-radius: var(--r-menu);
   padding: 5px;
   outline: none;
 }
@@ -161,7 +165,7 @@ onBeforeUnmount(() => listen(false))
   align-items: center;
   gap: 10px;
   /* Outer radius minus the padding. */
-  border-radius: 9px;
+  border-radius: var(--r-item);
   padding: 0 10px;
   color: var(--text-strong);
   font-weight: 500;

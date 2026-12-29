@@ -105,7 +105,7 @@ function click(): void {
   position: relative;
   height: 40px;
   flex: none;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   padding: 0 20px 0 16px;
   color: var(--on-accent);
   font-weight: 700;
@@ -151,5 +151,14 @@ function click(): void {
 }
 .running .shape {
   background: var(--danger);
+}
+
+:global([data-design='basalt'] .play .shape) {
+  box-shadow:
+    inset 0 -4px 0 var(--edge-dark),
+    inset 0 1px 0 var(--edge-light);
+}
+:global([data-design='basalt'] .play:active .shape) {
+  box-shadow: inset 0 -1px 0 var(--edge-dark);
 }
 </style>

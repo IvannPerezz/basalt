@@ -21,7 +21,7 @@ watch(
 
 <template>
   <div
-    class="h-1.5 overflow-hidden rounded-full bg-(--plain-hover)"
+    class="h-1.5 overflow-hidden rounded-(--r-pill) bg-(--plain-hover)"
     role="progressbar"
     :aria-label="label"
     aria-valuemin="0"

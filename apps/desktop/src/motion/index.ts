@@ -1,5 +1,5 @@
 export { advance, physical, project, resist, rubberband } from './spring'
-export { springs, type SpringName } from './tokens'
+export { motionFeel, setMotionFeel, springs, type Feel, type SpringName } from './tokens'
 export { motionLevel, motionOf, setMotionLevel, setTimeScale, type MotionLevel } from './motion'
 export { usePresence } from './presence'
 export { vPress } from './press'
