@@ -140,9 +140,8 @@ impl Launcher {
             });
         }
         let released = self.releases().await;
-        instances.retain(|one| {
-            one.last_played.is_some() && crate::places::opens_worlds(&released, &one.game)
-        });
+        // One that was imported can have worlds without having been played here.
+        instances.retain(|one| crate::places::opens_worlds(&released, &one.game));
         instances.sort_by_key(|one| std::cmp::Reverse(one.last_played));
         for one in instances.into_iter().take(LOOKED_AT) {
             let game = self.dirs.instance(&one.id)?;

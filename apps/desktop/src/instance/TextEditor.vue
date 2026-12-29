@@ -150,6 +150,15 @@ async function find(): Promise<void> {
   field.value?.select()
   void showMark()
 }
+// Before the first click in the text, nothing here has the focus.
+function keys(event: KeyboardEvent): void {
+  if (event.key.toLowerCase() !== 'f' || !(event.ctrlKey || event.metaKey) || event.altKey) return
+  event.preventDefault()
+  void find()
+}
+onMounted(() => addEventListener('keydown', keys))
+onBeforeUnmount(() => removeEventListener('keydown', keys))
+
 /** The place that was found stays chosen in the text. */
 function stopFinding(): void {
   const index = found.value[at.value]
@@ -171,8 +180,6 @@ function discard(): void {
     class="flex flex-col gap-3"
     @keydown.ctrl.s.prevent="save()"
     @keydown.meta.s.prevent="save()"
-    @keydown.ctrl.f.prevent="find"
-    @keydown.meta.f.prevent="find"
   >
     <CollapseBox :open="changed">
       <div role="alert" class="flex flex-wrap items-center gap-2 rounded-card bg-surface-3 p-3">
