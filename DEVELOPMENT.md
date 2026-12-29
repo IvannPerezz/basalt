@@ -56,6 +56,8 @@ about 10 events per second.
   them, and `downloadByHand` waits for them before installing.
 - `crates/launcher/src/places.rs`: worlds and servers of an instance. `nbt.rs` reads and writes the format of the game,
   keeping what it does not understand, and `ping.rs` asks a server how it is.
+- `crates/launcher/src/files.rs`: files and screenshots of an instance. `inside` is the only way to a path there: it
+  refuses what leaves the game folder, also through links.
 - `crates/packs`: reads and writes `.mrpack` files, reads the ZIP files of CurseForge, and says which hosts their
   files can come from.
   `launcher/src/content/pack.rs` installs and updates them, `export.rs` makes them, and
@@ -160,6 +162,9 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   user looks at.
 - The list of servers is the file of the game, so both show the same one. It is only written while the game is closed,
   and one that cannot be read is never replaced.
+- A text is only saved if the file still says what it said when it was opened, unless the user decides to replace
+  it. Changes that were not saved wait in memory until the app closes.
+- Logs are only read in the file editor, because what it shows has the secrets hidden.
 - Backups of worlds go to `backups/`, where the game leaves its own.
 - Plugins are for servers: the core refuses them in an instance.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.

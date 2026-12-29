@@ -7,12 +7,14 @@ import { useFormat } from '../format'
 import ContentPanel from '../content/ContentPanel.vue'
 import PackCard from '../content/PackCard.vue'
 import CrashCard from '../instance/CrashCard.vue'
+import FilesPanel from '../instance/FilesPanel.vue'
 import InstanceIcon from '../instance/InstanceIcon.vue'
 import InstanceMenu from '../instance/InstanceMenu.vue'
 import InstancePlay from '../instance/InstancePlay.vue'
 import { loaderNames } from '../instance/loaders'
 import LogsPanel from '../instance/LogsPanel.vue'
 import { wanted } from '../instance/logs'
+import ScreenshotsPanel from '../instance/ScreenshotsPanel.vue'
 import ServersPanel from '../instance/ServersPanel.vue'
 import WorldsPanel from '../instance/WorldsPanel.vue'
 import { openOptions } from '../shell/dialogs'
@@ -29,7 +31,7 @@ const { ago, duration } = useFormat()
 const instances = useInstances()
 const instance = computed(() => instances.byId(id))
 
-const TABS = ['content', 'worlds', 'servers', 'logs'] as const
+const TABS = ['content', 'files', 'worlds', 'servers', 'screenshots', 'logs'] as const
 const tab = ref<(typeof TABS)[number]>('content')
 const tabs = computed(() => TABS.map((value) => ({ value, label: t(`${value}.title`) })))
 // Someone wants to read the report of a crash.
@@ -93,6 +95,13 @@ const running = computed(() => {
           <ContentPanel v-if="tab === 'content'" :instance class="min-h-0 flex-1" />
           <WorldsPanel v-else-if="tab === 'worlds'" :key="`worlds/${id}`" :instance class="min-h-0 flex-1" />
           <ServersPanel v-else-if="tab === 'servers'" :key="`servers/${id}`" :instance class="min-h-0 flex-1" />
+          <FilesPanel v-else-if="tab === 'files'" :key="`files/${id}`" :instance class="min-h-0 flex-1" />
+          <ScreenshotsPanel
+            v-else-if="tab === 'screenshots'"
+            :key="`screenshots/${id}`"
+            :instance
+            class="min-h-0 flex-1"
+          />
           <LogsPanel v-else :instance class="min-h-0 flex-1" />
         </TabPanel>
       </template>

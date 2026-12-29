@@ -34,6 +34,8 @@ pub enum ErrorCode {
     SecretStorage,
     Busy,
     Conflict,
+    Changed,
+    NotText,
     NoWorld,
     AlreadyRunning,
     NoAccount,
@@ -117,6 +119,11 @@ pub enum AppError {
     /// A file or a mod is already there.
     #[error("it is already there: {0}")]
     Conflict(String),
+    /// Someone else changed a file that is being edited.
+    #[error("it changed meanwhile: {0}")]
+    Changed(String),
+    #[error("not a text that can be edited: {0}")]
+    NotText(String),
     /// Data packs belong to a world.
     #[error("no world was chosen")]
     NoWorld,
@@ -172,6 +179,8 @@ impl AppError {
             },
             Self::Busy(_) => ErrorCode::Busy,
             Self::Conflict(_) => ErrorCode::Conflict,
+            Self::Changed(_) => ErrorCode::Changed,
+            Self::NotText(_) => ErrorCode::NotText,
             Self::NoWorld => ErrorCode::NoWorld,
             Self::AlreadyRunning => ErrorCode::AlreadyRunning,
             Self::NoAccount => ErrorCode::NoAccount,

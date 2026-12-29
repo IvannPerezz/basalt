@@ -54,6 +54,18 @@ export const commands = {
 	/** Returns the name of the file of the copy. */
 	backUpWorld: (id: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("back_up_world", { id, folder }, options),
 	deleteWorld: (id: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_world", { id, folder }, options),
+	/** What there is in a folder of an instance. An empty path is the game folder. */
+	listFiles: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<FileEntry[]>("list_files", { id, path }, options),
+	readFile: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<TextFile>("read_file", { id, path }, options),
+	/** `before` is what the file said when it was opened. Without it, other changes are lost. */
+	saveFile: (id: string, path: string, before: string | null, text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_file", { id, path, before, text }, options),
+	createFile: (id: string, path: string, folder: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("create_file", { id, path, folder }, options),
+	renameFile: (id: string, path: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_file", { id, path, name }, options),
+	deleteFile: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_file", { id, path }, options),
+	/** `data:` address of a PNG of an instance. */
+	readPicture: (id: string, path: string, small: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string>("read_picture", { id, path, small }, options),
+	/** Of one instance, or of all of them. */
+	screenshots: (id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Screenshot[]>("screenshots", { id }, options),
 	servers: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Server[]>("servers", { id }, options),
 	/** Adds a server if there is no `place`. */
 	saveServer: (id: string, place: ServerPlace | null, name: string, address: string, options?: InvokeOptions) => __TAURI_INVOKE<Server[]>("save_server", { id, place, name, address }, options),
@@ -365,7 +377,7 @@ export type DeviceCode = {
 };
 
 /**  Stable identifier the frontend uses to pick a translated message. */
-export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "no_world" | "already_running" | "no_account" | "key_refused" | "no_key" | "hook_failed" | "cancelled" | "internal";
+export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "changed" | "not_text" | "no_world" | "already_running" | "no_account" | "key_refused" | "no_key" | "hook_failed" | "cancelled" | "internal";
 
 export type ExportChoices = {
 	entries: ExportEntry[],
@@ -387,6 +399,15 @@ export type ExportRequest = {
 	summary?: string | null,
 	/**  Names of [`ExportEntry`]. */
 	entries: string[],
+};
+
+export type FileEntry = {
+	name: string,
+	folder: boolean,
+	/**  Zero for folders. */
+	size: number,
+	/**  Unix time in seconds. */
+	modified: number,
 };
 
 export type GameChange = {
@@ -690,7 +711,9 @@ export type Picture = {
 };
 
 /**  The only places the UI can open outside the app. */
-export type Place = { type: "data" } | { type: "instance"; id: string } | { type: "repository" } | { type: "device_sign_in" } | 
+export type Place = { type: "data" } | 
+/**  A folder of an instance. An empty path is the game folder. */
+{ type: "folder"; id: string; path: string } | { type: "instance"; id: string } | { type: "repository" } | { type: "device_sign_in" } | 
 /**  A page that a project links to. */
 { type: "page"; url: string };
 
@@ -732,6 +755,15 @@ export type ReleaseChannel = "stable" | "beta";
 export type Resolution = {
 	width: number,
 	height: number,
+};
+
+export type Screenshot = {
+	/**  Identifier of its instance. */
+	instance: string,
+	name: string,
+	size: number,
+	/**  Unix time in seconds. */
+	modified: number,
 };
 
 export type SearchPage = {
@@ -834,6 +866,15 @@ export type TaskState = { type: "started" } |
 
 /**  Task event as seen by the frontend. */
 export type TaskUpdate = TaskEvent;
+
+export type TextFile = {
+	text: string,
+	/**
+	 *  Logs are only read: what they show is not exactly what they have, because their secrets are
+	 *  hidden.
+	 */
+	editable: boolean,
+};
 
 export type Unavailable = 
 /**  Published before Forge had installers. */

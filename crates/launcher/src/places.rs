@@ -404,7 +404,7 @@ impl Launcher {
     }
 
     /// Works on the folder of an instance while nothing else uses it.
-    async fn on_files<T: Send + 'static>(
+    pub(crate) async fn on_files<T: Send + 'static>(
         &self,
         id: &str,
         work: impl FnOnce(&Path) -> Result<T, AppError> + Send + 'static,

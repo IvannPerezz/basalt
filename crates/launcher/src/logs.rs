@@ -66,7 +66,7 @@ pub struct LogFile {
     pub size: u64,
 }
 
-fn modified(meta: &fs::Metadata) -> u64 {
+pub(crate) fn modified(meta: &fs::Metadata) -> u64 {
     let time = meta.modified().ok();
     time.and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_secs())

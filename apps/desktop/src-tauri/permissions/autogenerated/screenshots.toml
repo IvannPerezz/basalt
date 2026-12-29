@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screenshots"
+description = "Enables the screenshots command without any pre-configured scope."
+commands.allow = ["screenshots"]
+
+[[permission]]
+identifier = "deny-screenshots"
+description = "Denies the screenshots command without any pre-configured scope."
+commands.deny = ["screenshots"]

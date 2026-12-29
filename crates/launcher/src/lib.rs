@@ -3,6 +3,7 @@
 
 mod content;
 mod curseforge;
+mod files;
 mod foreign;
 mod instance;
 mod logs;
@@ -49,6 +50,7 @@ pub use content::{
     PackLink, PackPlan, PackSource, PlanItem, PlanProblem, ProjectRef, Stopped, Update,
 };
 pub use curseforge::CurseForgeKey;
+pub use files::{FileEntry, Screenshot, TextFile};
 pub use foreign::{OtherInstance, OtherInstances, OtherLauncher};
 pub use instance::{Activity, InstanceEdit, InstanceView, LoaderVersionId, NewInstance};
 pub use logs::{Console, LogFile, LogKind};

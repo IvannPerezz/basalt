@@ -1,7 +1,7 @@
 import { emit } from '@tauri-apps/api/event'
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 
-import type { Account, CurseForgeKey, InstanceView, Line, Server, Settings, World } from '../ipc/bindings'
+import type { Account, CurseForgeKey, InstanceView, Line, Screenshot, Server, Settings, World } from '../ipc/bindings'
 
 import { contentAnswers } from './exampleContent'
 
@@ -96,6 +96,38 @@ export function startExamples(): void {
     { index: 1, name: 'El antiguo', address: 'apagado.example' },
   ]
 
+  const at = now - 86_400
+  let files: Record<string, string | null> = {
+    config: null,
+    'config/sodium-options.json': '{\n  "quality": {\n    "weather_quality": "DEFAULT"\n  }\n}\n',
+    'config/example.toml': '# Ejemplo\n[general]\nenabled = true\n',
+    logs: null,
+    'logs/latest.log': '[12:00:00] [main/INFO]: Ejemplo\n',
+    mods: null,
+    'options.txt': 'fov:0.0\nguiScale:3\nlang:es_es\n',
+  }
+  const within = (folder: string) => (path: string) =>
+    path.slice(0, Math.max(0, path.lastIndexOf('/'))) === folder
+  function picture(seed: number): string {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 360 })
+    const draw = canvas.getContext('2d')
+    if (!draw) return ''
+    const sky = draw.createLinearGradient(0, 0, 0, 360)
+    sky.addColorStop(0, `hsl(${200 + seed * 40} 60% 45%)`)
+    sky.addColorStop(1, `hsl(${20 + seed * 30} 70% 70%)`)
+    draw.fillStyle = sky
+    draw.fillRect(0, 0, 640, 360)
+    draw.fillStyle = `hsl(${100 + seed * 12} 35% 28%)`
+    for (let x = 0; x < 640; x += 40) draw.fillRect(x, 250 - Math.sin(x / 90 + seed) * 60, 40, 360)
+    return canvas.toDataURL('image/png')
+  }
+  let shots: Screenshot[] = Array.from({ length: 7 }, (_, i) => ({
+    instance: list[i % 2]?.id ?? '',
+    name: `${i}.png`,
+    size: 900_000,
+    modified: now - i * 40_000,
+  }))
+
   type Values = Record<string, unknown>
   const answers: Record<string, (values: Values) => unknown> = {
     app_info: () => ({ name: 'Basalt', version: '0.0.0', repository: '', memory_mb: 32_768 }),
@@ -147,6 +179,28 @@ export function startExamples(): void {
     world_list: () => ({ list: worlds, direct: true }),
     back_up_world: ({ folder }) => `${folder as string} (1).zip`,
     delete_world: ({ folder }) => void (worlds = worlds.filter((world) => world.folder !== folder)),
+    list_files: ({ path }) =>
+      Object.entries(files)
+        .filter(([file]) => within(path as string)(file))
+        .map(([file, text]) => ({
+          name: file.split('/').at(-1),
+          folder: text === null,
+          size: text?.length ?? 0,
+          modified: at,
+        })),
+    read_file: ({ path }) => ({ text: files[path as string] ?? '', editable: !(path as string).endsWith('.log') }),
+    save_file: ({ path, text }) => void (files[path as string] = text as string),
+    create_file: ({ path, folder }) => void (files[path as string] = folder ? null : ''),
+    rename_file: ({ path, name }) => {
+      const to = [...(path as string).split('/').slice(0, -1), name].join('/')
+      files = Object.fromEntries(Object.entries(files).map(([file, text]) => [file === path ? to : file, text]))
+    },
+    delete_file: ({ path }) => {
+      files = Object.fromEntries(Object.entries(files).filter(([file]) => file !== path))
+      shots = shots.filter((shot) => `screenshots/${shot.name}` !== path)
+    },
+    read_picture: ({ path }) => picture(Number.parseInt((path as string).split('/').at(-1) ?? '0')),
+    screenshots: ({ id }) => shots.filter((shot) => id === null || shot.instance === id),
     servers: () => servers,
     save_server: ({ place, name, address }) => {
       const index = (place as { index: number } | null)?.index ?? servers.length

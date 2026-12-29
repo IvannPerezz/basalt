@@ -11,6 +11,8 @@ const { origin = null } = defineProps<{
   /** Element it grows from, such as the "+" button. By default, its own center. */
   origin?: HTMLElement | null
   wide?: boolean
+  /** As large as the window allows, for pictures. */
+  full?: boolean
 }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
@@ -63,7 +65,7 @@ watch(
       @cancel.prevent="open = false"
     >
       <div ref="scrim" class="scrim" @click="open = false" />
-      <section ref="panel" class="panel glass" :class="{ wide }">
+      <section ref="panel" class="panel glass" :class="{ wide, full }">
         <header class="mb-4 flex items-center justify-between gap-4">
           <h2 :id class="text-xl">{{ title }}</h2>
           <UiButton icon variant="quiet" :aria-label="t('window.close')" @click="open = false">
@@ -116,5 +118,8 @@ watch(
 }
 .panel.wide {
   width: min(760px, calc(100vw - 48px));
+}
+.panel.full {
+  width: min(1400px, calc(100vw - 48px));
 }
 </style>

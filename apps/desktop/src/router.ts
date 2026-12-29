@@ -21,6 +21,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/ProjectView.vue'),
     props: true,
   },
+  { path: '/screenshots', name: 'screenshots', component: () => import('./views/ScreenshotsView.vue') },
   {
     path: '/settings/:section?',
     name: 'settings',

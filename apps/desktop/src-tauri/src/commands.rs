@@ -15,10 +15,10 @@ use basalt_core::{
 };
 use basalt_launcher::{
     Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices, ExportRequest,
-    GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher, LoaderVersionId,
-    LogFile, LogKind, ManualFile, NewInstance, OtherInstances, PackPlan, PackSource, PlayTarget,
-    ProjectRef, Server, ServerPlace, ServerStatus, Settings, StorageUse, Update, Worlds,
-    total_memory_mb,
+    FileEntry, GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher,
+    LoaderVersionId, LogFile, LogKind, ManualFile, NewInstance, OtherInstances, PackPlan,
+    PackSource, PlayTarget, ProjectRef, Screenshot, Server, ServerPlace, ServerStatus, Settings,
+    StorageUse, TextFile, Update, Worlds, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -298,6 +298,71 @@ pub async fn back_up_world(core: State<'_, Core>, id: String, folder: String) ->
 #[tauri::command]
 pub async fn delete_world(core: State<'_, Core>, id: String, folder: String) -> Result<()> {
     Ok(core.get()?.delete_world(&id, folder).await?)
+}
+
+/// What there is in a folder of an instance. An empty path is the game folder.
+#[tauri::command]
+pub async fn list_files(core: State<'_, Core>, id: String, path: String) -> Result<Vec<FileEntry>> {
+    Ok(core.get()?.list_files(&id, path).await?)
+}
+
+#[tauri::command]
+pub async fn read_file(core: State<'_, Core>, id: String, path: String) -> Result<TextFile> {
+    Ok(core.get()?.read_file(&id, path).await?)
+}
+
+/// `before` is what the file said when it was opened. Without it, other changes are lost.
+#[tauri::command]
+pub async fn save_file(
+    core: State<'_, Core>,
+    id: String,
+    path: String,
+    before: Option<String>,
+    text: String,
+) -> Result<()> {
+    Ok(core.get()?.save_file(&id, path, before, text).await?)
+}
+
+#[tauri::command]
+pub async fn create_file(
+    core: State<'_, Core>,
+    id: String,
+    path: String,
+    folder: bool,
+) -> Result<()> {
+    Ok(core.get()?.create_file(&id, path, folder).await?)
+}
+
+#[tauri::command]
+pub async fn rename_file(
+    core: State<'_, Core>,
+    id: String,
+    path: String,
+    name: String,
+) -> Result<()> {
+    Ok(core.get()?.rename_file(&id, path, name).await?)
+}
+
+#[tauri::command]
+pub async fn delete_file(core: State<'_, Core>, id: String, path: String) -> Result<()> {
+    Ok(core.get()?.delete_file(&id, path).await?)
+}
+
+/// `data:` address of a PNG of an instance.
+#[tauri::command]
+pub async fn read_picture(
+    core: State<'_, Core>,
+    id: String,
+    path: String,
+    small: bool,
+) -> Result<String> {
+    Ok(core.get()?.read_picture(&id, path, small).await?)
+}
+
+/// Of one instance, or of all of them.
+#[tauri::command]
+pub async fn screenshots(core: State<'_, Core>, id: Option<String>) -> Result<Vec<Screenshot>> {
+    Ok(core.get()?.screenshots(id.as_deref()).await?)
 }
 
 #[tauri::command]
@@ -591,6 +656,11 @@ pub async fn choose(window: WebviewWindow, choice: Choice) -> Result<Vec<PathBuf
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Place {
     Data,
+    /// A folder of an instance. An empty path is the game folder.
+    Folder {
+        id: String,
+        path: String,
+    },
     Instance {
         id: String,
     },
@@ -615,6 +685,7 @@ pub async fn open_place(
     match place {
         Place::Data => open_outside(core.get()?.data_dirs().root()),
         Place::Instance { id } => open_outside(core.get()?.folder(&id)?),
+        Place::Folder { id, path } => open_outside(core.get()?.folder_of(&id, path).await?),
         Place::Repository => open_outside(identity::REPOSITORY),
         Place::Page { url } => {
             // Written by strangers: never open anything but a page.

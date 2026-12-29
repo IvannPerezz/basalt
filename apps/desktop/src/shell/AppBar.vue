@@ -40,6 +40,7 @@ const crumbs = computed(() => {
   if (route.name === 'project') {
     return [{ text: t('nav.discover'), to: { name: 'discover' } }, { text: pageTitle.value }]
   }
+  if (route.name === 'screenshots') return [{ text: t('nav.screenshots') }]
   return [{ text: t(route.name === 'library' ? 'nav.library' : 'nav.home') }]
 })
 
