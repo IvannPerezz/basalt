@@ -181,9 +181,32 @@ h3 {
 button {
   cursor: default;
 }
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--surface-5) transparent;
+/* A thin pill without arrows. The border is transparent, so it can be caught from further away. */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  margin: 6px;
+}
+::-webkit-scrollbar-thumb {
+  min-width: 40px;
+  min-height: 40px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-soft) 50%, transparent) content-box;
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 3px;
+  background-color: var(--text-soft);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* The top bar is over the page. */
+main::-webkit-scrollbar-track {
+  margin-top: 50px;
 }
 :focus-visible {
   outline: 2px solid var(--accent-text);
