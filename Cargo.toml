@@ -12,6 +12,7 @@ publish = false
 
 [workspace.dependencies]
 basalt-auth = { path = "crates/auth" }
+basalt-content = { path = "crates/content" }
 basalt-core = { path = "crates/core" }
 basalt-launcher = { path = "crates/launcher" }
 basalt-loaders = { path = "crates/loaders" }
@@ -21,6 +22,7 @@ basalt-net = { path = "crates/net" }
 reqwest = { version = "0.13", default-features = false, features = ["form", "http2", "json", "query", "rustls-no-provider", "stream"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 
+ammonia = "4.2"
 base64 = "0.23"
 chacha20poly1305 = "0.11"
 clap = { version = "4.6", features = ["derive"] }
@@ -34,6 +36,7 @@ hex = "0.4"
 keyring = "4.2"
 open = { version = "5.4", features = ["shellexecute-on-windows"] }
 png = "0.18"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 regex = "1"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -46,6 +49,7 @@ tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "time"] }
 tokio-util = "0.7"
+toml = { version = "1.2", default-features = false, features = ["parse", "serde"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
 uuid = { version = "1", features = ["serde", "v4"] }

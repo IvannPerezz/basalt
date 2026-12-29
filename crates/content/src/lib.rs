@@ -1,1 +1,74 @@
-//! Content providers: Modrinth and CurseForge.
+//! Content providers: Modrinth and, later, CurseForge.
+
+mod jar;
+mod markup;
+mod model;
+mod modrinth;
+mod resolve;
+
+use std::{collections::HashMap, future::Future};
+
+use basalt_core::error::AppError;
+use tokio_util::sync::CancellationToken;
+
+pub use jar::{ModInfo, read_mod};
+pub use model::{
+    Category, Channel, Dependency, DependencyKind, File, Hit, License, Link, LinkKind, Picture,
+    Project, ProjectKind, SearchPage, SearchQuery, Sort, Source, Version, VersionFilter,
+};
+pub use modrinth::Modrinth;
+pub use resolve::{Installed, Optional, Plan, Planned, Problem, Request, Target, pick, resolve};
+
+/// A place to find content. Every answer keeps the identifiers of its source.
+pub trait ContentProvider: Sync {
+    fn search(
+        &self,
+        query: &SearchQuery,
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = Result<SearchPage, AppError>> + Send;
+
+    /// A project by identifier or short name.
+    fn project(
+        &self,
+        id: &str,
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = Result<Project, AppError>> + Send;
+
+    /// Several projects, in any order. Unknown ones are left out.
+    fn projects(
+        &self,
+        ids: &[String],
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = Result<Vec<Project>, AppError>> + Send;
+
+    /// Versions of a project, newest first and without their changes.
+    fn versions(
+        &self,
+        project: &str,
+        filter: &VersionFilter,
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = Result<Vec<Version>, AppError>> + Send;
+
+    /// Several versions, in any order. Unknown ones are left out.
+    fn versions_by_id(
+        &self,
+        ids: &[String],
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = Result<Vec<Version>, AppError>> + Send;
+
+    /// Finds which version each file belongs to, by its SHA-1.
+    fn identify(
+        &self,
+        hashes: &[String],
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = Result<HashMap<String, Version>, AppError>> + Send;
+
+    /// Newest version that passes the filter for each file, by the SHA-1 of the file.
+    fn newest(
+        &self,
+        hashes: &[String],
+        filter: &VersionFilter,
+        channels: &[Channel],
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = Result<HashMap<String, Version>, AppError>> + Send;
+}

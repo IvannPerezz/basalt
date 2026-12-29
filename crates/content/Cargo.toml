@@ -9,3 +9,26 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+# Derives `specta::Type`, see basalt-core.
+specta = ["dep:specta", "basalt-core/specta"]
+
+[dependencies]
+ammonia = { workspace = true }
+basalt-core = { workspace = true }
+basalt-net = { workspace = true }
+futures = { workspace = true }
+pulldown-cmark = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+specta = { workspace = true, optional = true }
+tokio-util = { workspace = true }
+toml = { workspace = true }
+zip = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true }
+wiremock = { workspace = true }

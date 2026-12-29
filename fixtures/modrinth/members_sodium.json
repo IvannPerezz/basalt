@@ -1,0 +1,22 @@
+[
+  {
+    "role": "Maintainer",
+    "team_id": "4reLOAKe",
+    "user": {
+      "id": "user0",
+      "username": "member0"
+    },
+    "accepted": true,
+    "ordering": 0
+  },
+  {
+    "role": "Maintainer",
+    "team_id": "4reLOAKe",
+    "user": {
+      "id": "user1",
+      "username": "member1"
+    },
+    "accepted": true,
+    "ordering": 0
+  }
+]

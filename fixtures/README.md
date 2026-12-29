@@ -2,7 +2,8 @@
 
 Real responses captured on 2026-12-29, trimmed to the entries that matter. Tests must not depend on
 the lists being complete. Field names and values are unmodified, except the SVG icons in
-`modrinth/tag_loader.json`, which were emptied.
+`modrinth/tag_loader.json` and `tag_category.json`, which were emptied, and the people in
+`modrinth/members_sodium.json`, who are invented.
 
 | Folder | Source |
 |---|---|
