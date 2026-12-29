@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 
 import { errorCode, report } from '../errors'
-import { commands, events, type InstanceView, type NewInstance } from '../ipc/bindings'
+import { commands, events, type InstanceView, type NewInstance, type PlayTarget } from '../ipc/bindings'
 import type { PlayState } from '../ui/PlayButton.vue'
 import { useAccounts } from './accounts'
 
@@ -92,12 +92,12 @@ export const useInstances = defineStore('instances', () => {
     return attempt(commands.editInstance(id, { name, icon, group, options }))
   }
 
-  /** Plays, after signing in if there is no account yet. */
-  async function play(id: string): Promise<void> {
+  /** Plays, after signing in if there is no account yet. A target is a world or a server. */
+  async function play(id: string, target: PlayTarget | null = null): Promise<void> {
     try {
-      await commands.playInstance(id)
+      await commands.playInstance(id, target)
     } catch (error) {
-      if (errorCode(error) === 'no_account') useAccounts().askToSignIn(() => void play(id))
+      if (errorCode(error) === 'no_account') useAccounts().askToSignIn(() => void play(id, target))
       else report(error)
     }
   }

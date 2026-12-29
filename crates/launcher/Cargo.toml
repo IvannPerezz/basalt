@@ -33,6 +33,7 @@ reqwest = { workspace = true }
 base64 = { workspace = true }
 dirs = { workspace = true }
 flate2 = { workspace = true }
+hickory-resolver = { workspace = true }
 png = { workspace = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }

@@ -31,12 +31,12 @@ impl Events for Seen {
     }
 }
 
-fn open(dir: &std::path::Path) -> Arc<Launcher> {
+pub(crate) fn open(dir: &std::path::Path) -> Arc<Launcher> {
     let dirs = DataDirs::new(dir.into());
     Launcher::open(dirs, Box::new(NoKeys), Box::new(Seen::default())).unwrap()
 }
 
-fn create(launcher: &Launcher, name: &str) -> InstanceView {
+pub(crate) fn create(launcher: &Launcher, name: &str) -> InstanceView {
     let new = NewInstance {
         name: name.into(),
         icon: None,
@@ -198,7 +198,7 @@ async fn playing_needs_an_account_and_removing_java_a_known_name() {
     let dir = tempfile::tempdir().unwrap();
     let launcher = open(dir.path());
     let id = create(&launcher, "A").id;
-    assert!(matches!(launcher.play(&id), Err(AppError::NoAccount)));
+    assert!(matches!(launcher.play(&id, None), Err(AppError::NoAccount)));
     std::fs::create_dir_all(dir.path().join("java/mojang/gamma/17")).unwrap();
     for bad in ["../instances", "mojang", "mojang/gamma/../../.."] {
         assert!(launcher.remove_java(bad).await.is_err(), "{bad}");

@@ -10,7 +10,6 @@ The UI never shows anything listed here.
 - [ ] Phase 4: base UI. Built; playing from the UI waits for the same approval as phase 2. Left:
   - Check whether the Windows 11 snap layouts menu is feasible; ask before adding native code
   - The message for duplicate mods comes from old Forge texts and has not been seen in a real game
-  - Upload logs to mclo.gs, instance tabs for files, worlds and servers (phase 8)
 - [ ] Phase 5: Modrinth. Built and tested with the real service, also dropping files; playing with
       mods waits for the same approval as phase 2. Left:
   - Plugins (phase 8) are not in the search
@@ -26,5 +25,10 @@ The UI never shows anything listed here.
   - Complete a real modpack with restricted files through the dialog, which is what closes this phase
   - ZIP packs open from the file dialog. Dropping one on the window does nothing, because a `.zip` can also be
     a resource pack
-- [ ] Phase 8: parity, including the Screenshots page and instance tab of Modrinth App
+- [ ] Phase 8: parity. Worlds and servers are built. Left:
+  - Opening a world or a server directly was not tested with the game: it waits for the same approval as phase 2
+  - The worlds of the tests are made by us. Check one of 26.x, whose `level.dat` moved some values
+  - Restore a backup, recent worlds and servers in the home page
+  - The `--server` argument of versions before 1.20 does not look for the port in the DNS
+  - Files, the Screenshots page and instance tab, skins, plugins, shared settings, shortcuts, mclo.gs and Discord
 - [ ] Phase 9: release

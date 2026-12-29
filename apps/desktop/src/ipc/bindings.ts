@@ -15,7 +15,7 @@ export const commands = {
 	/** Returns when it starts. The result arrives as events. */
 	installInstance: (id: string, repair: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("install_instance", { id, repair }, options),
 	/** Returns when it starts. The result arrives as events. */
-	playInstance: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("play_instance", { id }, options),
+	playInstance: (id: string, target: PlayTarget | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("play_instance", { id, target }, options),
 	/** Stops an installation, a start or a game. */
 	stopInstance: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_instance", { id }, options),
 	gameVersions: (options?: InvokeOptions) => __TAURI_INVOKE<GameVersion[]>("game_versions", undefined, options),
@@ -50,6 +50,15 @@ export const commands = {
 	/** Finds out where the files that the user added on their own come from. */
 	identifyContent: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("identify_content", { id }, options),
 	worlds: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("worlds", { id }, options),
+	worldList: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Worlds>("world_list", { id }, options),
+	/** Returns the name of the file of the copy. */
+	backUpWorld: (id: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("back_up_world", { id, folder }, options),
+	deleteWorld: (id: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_world", { id, folder }, options),
+	servers: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Server[]>("servers", { id }, options),
+	/** Adds a server if there is no `place`. */
+	saveServer: (id: string, place: ServerPlace | null, name: string, address: string, options?: InvokeOptions) => __TAURI_INVOKE<Server[]>("save_server", { id, place, name, address }, options),
+	removeServer: (id: string, place: ServerPlace, options?: InvokeOptions) => __TAURI_INVOKE<Server[]>("remove_server", { id, place }, options),
+	serverStatus: (address: string, options?: InvokeOptions) => __TAURI_INVOKE<ServerStatus>("server_status", { address }, options),
 	planContent: (id: string, requests: ContentRequest[], world: string | null, options?: InvokeOptions) => __TAURI_INVOKE<InstallPlan>("plan_content", { id, requests, world }, options),
 	/** Installs exactly what a plan said. */
 	installContent: (id: string, chosen: Chosen[], world: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("install_content", { id, chosen, world }, options),
@@ -391,6 +400,8 @@ export type GameChange = {
 	unknown: string[],
 };
 
+export type GameMode = "survival" | "creative" | "adventure" | "spectator" | "hardcore";
+
 /**
  *  How to run the game. `None` takes the value from the general settings, and there it means what
  *  Mojang recommends.
@@ -703,6 +714,9 @@ export type PlanProblem = { kind: "no_version"; project: string; needed_by?: str
 /**  The instance has no mod loader. */
 { kind: "no_loader"; project: string } | { kind: "conflict"; project: string; with: string } | { kind: "locked"; project: string; needed_by: string } | { kind: "external"; file: string; needed_by: string };
 
+/**  What the game opens when it starts. */
+export type PlayTarget = { type: "world"; folder: string } | { type: "server"; address: string };
+
 export type ProjectKind = "mod" | "resourcepack" | "datapack" | "shader" | "modpack" | 
 /**  For servers. It does nothing in the game. */
 "plugin";
@@ -742,6 +756,32 @@ export type SearchQuery = {
 	/**  Only what works without installing it on the server. */
 	client_only: boolean,
 	open_source: boolean,
+};
+
+export type Server = {
+	/**  Its place in the file. The address says if it is still the same one. */
+	index: number,
+	name: string,
+	address: string,
+	/**  The last one that the game saw, as a `data:` address. */
+	icon?: string | null,
+};
+
+/**  Which server of the list. */
+export type ServerPlace = {
+	index: number,
+	address: string,
+};
+
+export type ServerStatus = {
+	/**  Its message, without colors. */
+	motd: string,
+	version: string,
+	online: number,
+	max: number,
+	ping_ms: number,
+	/**  `data:` address of a PNG. */
+	icon?: string | null,
 };
 
 export type Settings = {
@@ -828,6 +868,25 @@ export type VersionChannel = "release" | "beta" | "alpha";
 export type VersionKind = "release" | "snapshot" | "old_beta" | "old_alpha" | 
 /**  A kind added by Mojang after this version of the launcher. */
 string;
+
+export type World = {
+	/**  Its folder, which identifies it. */
+	folder: string,
+	name: string,
+	/**  `data:` address of a PNG. */
+	icon?: string | null,
+	/**  `None` if the file of the world cannot be read. */
+	mode?: GameMode | null,
+	version?: string | null,
+	/**  In seconds. */
+	last_played?: number | null,
+};
+
+export type Worlds = {
+	list: World[],
+	/**  Whether this version of the game can open one directly. */
+	direct: boolean,
+};
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

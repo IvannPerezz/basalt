@@ -16,8 +16,9 @@ use basalt_core::{
 use basalt_launcher::{
     Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices, ExportRequest,
     GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher, LoaderVersionId,
-    LogFile, LogKind, ManualFile, NewInstance, OtherInstances, PackPlan, PackSource, ProjectRef,
-    Settings, StorageUse, Update, total_memory_mb,
+    LogFile, LogKind, ManualFile, NewInstance, OtherInstances, PackPlan, PackSource, PlayTarget,
+    ProjectRef, Server, ServerPlace, ServerStatus, Settings, StorageUse, Update, Worlds,
+    total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -121,8 +122,12 @@ pub async fn install_instance(core: State<'_, Core>, id: String, repair: bool) -
 
 /// Returns when it starts. The result arrives as events.
 #[tauri::command]
-pub async fn play_instance(core: State<'_, Core>, id: String) -> Result<()> {
-    Ok(core.get()?.play(&id)?)
+pub async fn play_instance(
+    core: State<'_, Core>,
+    id: String,
+    target: Option<PlayTarget>,
+) -> Result<()> {
+    Ok(core.get()?.play(&id, target)?)
 }
 
 /// Stops an installation, a start or a game.
@@ -277,6 +282,54 @@ pub async fn identify_content(core: State<'_, Core>, id: String) -> Result<Conte
 #[tauri::command]
 pub async fn worlds(core: State<'_, Core>, id: String) -> Result<Vec<String>> {
     Ok(core.get()?.worlds(&id).await?)
+}
+
+#[tauri::command]
+pub async fn world_list(core: State<'_, Core>, id: String) -> Result<Worlds> {
+    Ok(core.get()?.world_list(&id).await?)
+}
+
+/// Returns the name of the file of the copy.
+#[tauri::command]
+pub async fn back_up_world(core: State<'_, Core>, id: String, folder: String) -> Result<String> {
+    Ok(core.get()?.back_up_world(&id, folder).await?)
+}
+
+#[tauri::command]
+pub async fn delete_world(core: State<'_, Core>, id: String, folder: String) -> Result<()> {
+    Ok(core.get()?.delete_world(&id, folder).await?)
+}
+
+#[tauri::command]
+pub async fn servers(core: State<'_, Core>, id: String) -> Result<Vec<Server>> {
+    Ok(core.get()?.servers(&id).await?)
+}
+
+/// Adds a server if there is no `place`.
+#[tauri::command]
+pub async fn save_server(
+    core: State<'_, Core>,
+    id: String,
+    place: Option<ServerPlace>,
+    name: String,
+    address: String,
+) -> Result<Vec<Server>> {
+    let core = core.get()?;
+    Ok(core.save_server(&id, place, &name, &address).await?)
+}
+
+#[tauri::command]
+pub async fn remove_server(
+    core: State<'_, Core>,
+    id: String,
+    place: ServerPlace,
+) -> Result<Vec<Server>> {
+    Ok(core.get()?.remove_server(&id, place).await?)
+}
+
+#[tauri::command]
+pub async fn server_status(core: State<'_, Core>, address: String) -> Result<ServerStatus> {
+    Ok(core.get()?.server_status(&address).await?)
 }
 
 #[tauri::command]

@@ -13,6 +13,8 @@ import InstancePlay from '../instance/InstancePlay.vue'
 import { loaderNames } from '../instance/loaders'
 import LogsPanel from '../instance/LogsPanel.vue'
 import { wanted } from '../instance/logs'
+import ServersPanel from '../instance/ServersPanel.vue'
+import WorldsPanel from '../instance/WorldsPanel.vue'
 import { openOptions } from '../shell/dialogs'
 import LoadGate from '../shell/LoadGate.vue'
 import { useInstances } from '../stores/instances'
@@ -27,11 +29,9 @@ const { ago, duration } = useFormat()
 const instances = useInstances()
 const instance = computed(() => instances.byId(id))
 
-const tab = ref<'content' | 'logs'>('content')
-const tabs = computed(() => [
-  { value: 'content' as const, label: t('content.title') },
-  { value: 'logs' as const, label: t('logs.title') },
-])
+const TABS = ['content', 'worlds', 'servers', 'logs'] as const
+const tab = ref<(typeof TABS)[number]>('content')
+const tabs = computed(() => TABS.map((value) => ({ value, label: t(`${value}.title`) })))
 // Someone wants to read the report of a crash.
 watch(wanted, (file) => file && (tab.value = 'logs'), { immediate: true })
 
@@ -89,8 +89,10 @@ const running = computed(() => {
         <CrashCard v-if="instance.crash && !instance.activity" :instance :crash="instance.crash" />
         <PackCard v-if="instance.pack" :instance :pack="instance.pack" />
         <UiTabs v-model="tab" :options="tabs" :label="instance.name" class="self-start" />
-        <TabPanel :index="tab === 'content' ? 0 : 1" class="flex min-h-72 flex-1 flex-col">
+        <TabPanel :index="TABS.indexOf(tab)" class="flex min-h-72 flex-1 flex-col">
           <ContentPanel v-if="tab === 'content'" :instance class="min-h-0 flex-1" />
+          <WorldsPanel v-else-if="tab === 'worlds'" :key="`worlds/${id}`" :instance class="min-h-0 flex-1" />
+          <ServersPanel v-else-if="tab === 'servers'" :key="`servers/${id}`" :instance class="min-h-0 flex-1" />
           <LogsPanel v-else :instance class="min-h-0 flex-1" />
         </TabPanel>
       </template>

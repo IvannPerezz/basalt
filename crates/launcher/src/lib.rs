@@ -7,6 +7,9 @@ mod foreign;
 mod instance;
 mod logs;
 mod manual;
+mod nbt;
+mod ping;
+mod places;
 mod run;
 mod settings;
 mod storage;
@@ -50,6 +53,8 @@ pub use foreign::{OtherInstance, OtherInstances, OtherLauncher};
 pub use instance::{Activity, InstanceEdit, InstanceView, LoaderVersionId, NewInstance};
 pub use logs::{Console, LogFile, LogKind};
 pub use manual::ManualFile;
+pub use ping::ServerStatus;
+pub use places::{GameMode, PlayTarget, Server, ServerPlace, World, Worlds};
 pub use settings::{GameOptions, Hooks, OnPlay, Resolution, Settings, Variable};
 pub use storage::{JavaRuntime, StorageUse};
 
@@ -563,16 +568,19 @@ impl Launcher {
         Ok(())
     }
 
-    /// Starts the game with the active account. Continues in the background until it closes.
+    /// Starts the game with the active account, in a world or a server if there is a target.
+    /// Continues in the background until it closes.
     ///
     /// # Errors
-    /// [`AppError::NoAccount`], [`AppError::Busy`] if it is in use, or an unknown instance.
-    pub fn play(self: &Arc<Self>, id: &str) -> Result<(), AppError> {
+    /// [`AppError::NoAccount`], [`AppError::Busy`] if it is in use, or an unknown instance or
+    /// world.
+    pub fn play(self: &Arc<Self>, id: &str, target: Option<PlayTarget>) -> Result<(), AppError> {
         let instance = self.store.get(id)?;
+        let target = target.map(|t| self.quick_play(id, t)).transpose()?;
         let account = self.accounts.active()?.ok_or(AppError::NoAccount)?;
         let task = TaskId::new();
         let stop = self.reserve(id, Some(Activity::Starting { task }))?;
-        tokio::spawn(Arc::clone(self).play_task(instance, account.id, task, stop));
+        tokio::spawn(Arc::clone(self).play_task(instance, account.id, target, task, stop));
         Ok(())
     }
 }

@@ -1,7 +1,7 @@
 import { emit } from '@tauri-apps/api/event'
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 
-import type { Account, CurseForgeKey, InstanceView, Line, Settings } from '../ipc/bindings'
+import type { Account, CurseForgeKey, InstanceView, Line, Server, Settings, World } from '../ipc/bindings'
 
 import { contentAnswers } from './exampleContent'
 
@@ -86,6 +86,16 @@ export function startExamples(): void {
     text: `[Render thread] Línea de ejemplo ${i + 1}`,
   }))
 
+  let worlds: World[] = [
+    { folder: 'Mundo nuevo', name: 'La aldea del bosque', mode: 'survival', version: '26.4.1', last_played: now - 5400 },
+    { folder: 'Pruebas', name: 'Pruebas', mode: 'creative', version: '26.4', last_played: now - 400_000 },
+    { folder: 'Una vida', name: 'Una vida', mode: 'hardcore', version: '26.4.1', last_played: now - 900_000 },
+  ]
+  let servers: Server[] = [
+    { index: 0, name: 'Con amigos', address: 'amigos.example' },
+    { index: 1, name: 'El antiguo', address: 'apagado.example' },
+  ]
+
   type Values = Record<string, unknown>
   const answers: Record<string, (values: Values) => unknown> = {
     app_info: () => ({ name: 'Basalt', version: '0.0.0', repository: '', memory_mb: 32_768 }),
@@ -134,6 +144,23 @@ export function startExamples(): void {
       clearInterval(timers.get(id as string))
       put(id as string, { activity: null })
     },
+    world_list: () => ({ list: worlds, direct: true }),
+    back_up_world: ({ folder }) => `${folder as string} (1).zip`,
+    delete_world: ({ folder }) => void (worlds = worlds.filter((world) => world.folder !== folder)),
+    servers: () => servers,
+    save_server: ({ place, name, address }) => {
+      const index = (place as { index: number } | null)?.index ?? servers.length
+      servers[index] = { index, name: (name || address) as string, address: address as string }
+      return [...servers]
+    },
+    remove_server: ({ place }) =>
+      (servers = servers
+        .filter(({ index }) => index !== (place as { index: number }).index)
+        .map((server, index) => ({ ...server, index }))),
+    server_status: ({ address }) =>
+      address === 'apagado.example'
+        ? Promise.reject(new Error('offline'))
+        : { motd: 'Bienvenido al servidor de ejemplo', version: 'Paper 26.4.1', online: 1204, max: 5000, ping_ms: 38 },
     game_versions: () => [
       { id: '26.5-snapshot-2', kind: 'snapshot', release_time: '' },
       ...['26.4.1', '26.4', '26.3', '26.2', '26.1', '1.21.11', '1.20.1', '1.12.2', '1.8.9'].map((id) => ({

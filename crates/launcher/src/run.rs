@@ -14,7 +14,7 @@ use basalt_core::{
 use basalt_loaders::LoaderInstaller;
 use basalt_minecraft::{
     install::{Installed, Installer},
-    launch::{LaunchCommand, LaunchOptions, Session},
+    launch::{LaunchCommand, LaunchOptions, QuickPlay, Session},
     process::{GameProcess, run_hook, split_command},
     rules::Platform,
 };
@@ -71,13 +71,14 @@ impl Launcher {
         self: Arc<Self>,
         instance: Instance,
         account: Uuid,
+        target: Option<QuickPlay>,
         task: TaskId,
         stop: CancellationToken,
     ) {
         let result = {
             let _reserved = Reserved(&self, instance.id.clone());
             let _ = self.announce(&instance.id);
-            match self.prepare(&instance, account, task, &stop).await {
+            match self.prepare(&instance, account, target, task, &stop).await {
                 Ok(game) => self.follow(game, &stop).await,
                 Err(error) => Err(error),
             }
@@ -170,6 +171,7 @@ impl Launcher {
         &self,
         instance: &Instance,
         account: Uuid,
+        target: Option<QuickPlay>,
         task: TaskId,
         stop: &CancellationToken,
     ) -> Result<Game, AppError> {
@@ -216,7 +218,7 @@ impl Launcher {
             resolution: options.resolution.map(|r| (r.width, r.height)),
             fullscreen: options.fullscreen.unwrap_or(false),
             wrapper: split_command(&hooks.wrapper)?,
-            quick_play: None,
+            quick_play: target,
         };
         let rosetta = installed.rosetta;
         let (game, run) = (game_dir.clone(), run_dir.clone());

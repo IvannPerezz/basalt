@@ -54,6 +54,8 @@ about 10 events per second.
   HTML (`markup`). `launcher/src/content` plans, installs and undoes the content of instances.
 - `crates/launcher/src/manual.rs`: files that the user has to download from their page. `ManualDialog.vue` shows
   them, and `downloadByHand` waits for them before installing.
+- `crates/launcher/src/places.rs`: worlds and servers of an instance. `nbt.rs` reads and writes the format of the game,
+  keeping what it does not understand, and `ping.rs` asks a server how it is.
 - `crates/packs`: reads and writes `.mrpack` files, reads the ZIP files of CurseForge, and says which hosts their
   files can come from.
   `launcher/src/content/pack.rs` installs and updates them, `export.rs` makes them, and
@@ -156,6 +158,9 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - Our links are `basalt://modrinth/<project>`. `modrinth://` belongs to Modrinth App and is not registered.
 - Pictures of projects only come from `cdn.modrinth.com` and `media.forgecdn.net`; other hosts would learn what the
   user looks at.
+- The list of servers is the file of the game, so both show the same one. It is only written while the game is closed,
+  and one that cannot be read is never replaced.
+- Backups of worlds go to `backups/`, where the game leaves its own.
 - Plugins are for servers: the core refuses them in an instance.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - A skin texture is named after the SHA-256 of its file, so it is verified like any download.

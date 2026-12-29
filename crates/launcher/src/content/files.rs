@@ -48,7 +48,7 @@ pub(super) fn world_of(path: &str) -> Option<&str> {
 }
 
 /// Worlds of an instance: the folders that the game would list.
-pub(super) fn worlds(game: &Path) -> Vec<String> {
+pub(crate) fn worlds(game: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(game.join("saves"))
         .into_iter()
         .flatten()

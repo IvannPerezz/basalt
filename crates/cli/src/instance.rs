@@ -374,7 +374,7 @@ pub async fn run(
             (id, false)
         }
         Command::Play { id } => {
-            launcher.play(&id)?;
+            launcher.play(&id, None)?;
             (id, true)
         }
     };

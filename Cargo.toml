@@ -34,6 +34,7 @@ fs4 = "0.13"
 futures = "0.3"
 getrandom = "0.4"
 hex = "0.4"
+hickory-resolver = "0.26"
 keyring = "4.2"
 open = { version = "5.4", features = ["shellexecute-on-windows"] }
 png = "0.18"

@@ -7,6 +7,7 @@
 mod curseforge_tests;
 mod export;
 mod files;
+pub(crate) use files::worlds;
 mod pack;
 #[cfg(test)]
 mod pack_tests;

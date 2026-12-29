@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-back-up-world"
+description = "Enables the back_up_world command without any pre-configured scope."
+commands.allow = ["back_up_world"]
+
+[[permission]]
+identifier = "deny-back-up-world"
+description = "Denies the back_up_world command without any pre-configured scope."
+commands.deny = ["back_up_world"]
