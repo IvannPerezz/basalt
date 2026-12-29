@@ -14,6 +14,7 @@ use crate::{
     Crash,
     content::{Change, Entry, Game, PackState},
     instance::{Instance, LoaderVersionId},
+    recent::Joined,
     settings::Settings,
 };
 
@@ -86,6 +87,11 @@ const MIGRATIONS: &[&str] = &[
     "
     -- Names of the resource packs of other instances that it already received.
     ALTER TABLE instances ADD COLUMN given_packs TEXT NOT NULL DEFAULT '[]';
+    -- The last servers that were joined.
+    CREATE TABLE joined_servers (
+        id INTEGER PRIMARY KEY CHECK (id = 0),
+        value TEXT NOT NULL
+    ) STRICT;
 ",
 ];
 
@@ -321,6 +327,26 @@ impl Store {
             "INSERT INTO settings (id, value) VALUES (0, ?1)
              ON CONFLICT (id) DO UPDATE SET value = ?1",
             [json(settings)?],
+        )
+    }
+
+    pub fn joined(&self) -> Result<Vec<Joined>, AppError> {
+        let stored: Option<String> = self
+            .db()
+            .query_row("SELECT value FROM joined_servers", [], |row| row.get(0))
+            .optional()
+            .map_err(database)?;
+        // They are only a help: without them nothing is lost.
+        Ok(stored
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default())
+    }
+
+    pub fn set_joined(&self, servers: &[Joined]) -> Result<(), AppError> {
+        self.write(
+            "INSERT INTO joined_servers (id, value) VALUES (0, ?1)
+             ON CONFLICT (id) DO UPDATE SET value = ?1",
+            [json(&servers)?],
         )
     }
 

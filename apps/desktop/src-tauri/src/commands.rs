@@ -14,12 +14,12 @@ use basalt_core::{
     task::TaskId,
 };
 use basalt_launcher::{
-    Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices, ExportRequest,
-    FileEntry, GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView, Launcher,
-    LoaderVersionId, LogFile, LogKind, LogPlace, ManualFile, NewInstance, NewLook, OtherInstances,
-    PackPlan, PackSource, PlayTarget, PluginServer, ProjectRef, SavedSkin, Screenshot, Server,
-    ServerForm, ServerGuess, ServerPlace, ServerStatus, Settings, SharedLog, SkinFile, StorageUse,
-    TextFile, Update, Worlds, total_memory_mb,
+    Backup, Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices,
+    ExportRequest, FileEntry, GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView,
+    Launcher, LoaderVersionId, LogFile, LogKind, LogPlace, ManualFile, NewInstance, NewLook,
+    OtherInstances, PackPlan, PackSource, PlayTarget, PluginServer, ProjectRef, RecentPlace,
+    SavedSkin, Screenshot, Server, ServerForm, ServerGuess, ServerPlace, ServerStatus, Settings,
+    SharedLog, SkinFile, StorageUse, TextFile, Update, Worlds, has_discord, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -70,6 +70,8 @@ pub struct AppInfo {
     version: &'static str,
     repository: &'static str,
     memory_mb: u32,
+    /// Whether this build can show in Discord what is being played.
+    discord: bool,
 }
 
 #[tauri::command]
@@ -79,6 +81,7 @@ pub fn app_info() -> AppInfo {
         version: identity::VERSION,
         repository: identity::REPOSITORY,
         memory_mb: total_memory_mb(),
+        discord: has_discord(),
     }
 }
 
@@ -178,6 +181,22 @@ pub async fn read_log(
     name: String,
 ) -> Result<Vec<Line>> {
     Ok(core.get()?.read_log(&id, kind, &name).await?)
+}
+
+#[tauri::command]
+pub async fn backups(core: State<'_, Core>, id: String) -> Result<Vec<Backup>> {
+    Ok(core.get()?.backups(&id).await?)
+}
+
+/// Returns the name of the folder of the new world.
+#[tauri::command]
+pub async fn restore_backup(core: State<'_, Core>, id: String, file: String) -> Result<String> {
+    Ok(core.get()?.restore_backup(&id, file).await?)
+}
+
+#[tauri::command]
+pub async fn recent_places(core: State<'_, Core>) -> Result<Vec<RecentPlace>> {
+    Ok(core.get()?.recent_places().await?)
 }
 
 /// Sends a log to mclo.gs. The window asks the user first.

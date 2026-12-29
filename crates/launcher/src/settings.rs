@@ -74,6 +74,8 @@ pub struct Settings {
     /// Least finished versions of mods that are chosen without asking.
     pub channel: Channel,
     pub share: Share,
+    /// Shows in Discord what is being played.
+    pub discord: bool,
 }
 
 impl Default for Settings {
@@ -85,6 +87,7 @@ impl Default for Settings {
             on_play: OnPlay::default(),
             channel: Channel::default(),
             share: Share::default(),
+            discord: false,
         }
     }
 }

@@ -7,6 +7,7 @@ import { useFormat } from '../format'
 import InstanceCard from '../instance/InstanceCard.vue'
 import InstanceIcon from '../instance/InstanceIcon.vue'
 import InstancePlay from '../instance/InstancePlay.vue'
+import RecentPlaces from '../instance/RecentPlaces.vue'
 import { describe } from '../instance/loaders'
 import { openCreate } from '../shell/dialogs'
 import LoadGate from '../shell/LoadGate.vue'
@@ -61,6 +62,8 @@ const others = computed(() => instances.recent.slice(1, 7))
             <InstancePlay :instance="last" />
           </article>
         </section>
+
+        <RecentPlaces />
 
         <section v-if="others.length">
           <h2 class="mb-3 text-lg">{{ t('home.recent') }}</h2>

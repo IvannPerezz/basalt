@@ -27,8 +27,6 @@ The UI never shows anything listed here.
 - [ ] Phase 8: parity. Worlds, servers, files, screenshots, skins and plugins of servers are built. Left:
   - Opening a world or a server directly was not tested with the game: it waits for the same approval as phase 2
   - The worlds of the tests are made by us. Check one of 26.x, whose `level.dat` moved some values
-  - Restore a backup, recent worlds and servers in the home page
-  - The `--server` argument of versions before 1.20 does not look for the port in the DNS
   - The file editor has no search or colors, and files cannot be dropped on it
   - The pictures of the tests are made by us, not by the game
   - Changing the skin or the cape was only tested with an invented service: the real one waits for the same
@@ -37,7 +35,8 @@ The UI never shows anything listed here.
   - Plugins were tested with an invented folder, not with a server that is running. Those of CurseForge do not say
     which software they are for, so they are taken as Bukkit ones
   - Shared settings were tested without the real game. Packs that are folders are not shared
-  - Discord
+  - Discord: built, and tested with an invented server. It is hidden until `discordAppId` has an application, and then
+    it must be checked with the real one
   - Uploading to mclo.gs was only tested with an invented service: the real one was asked for its errors and limits
   - Shortcuts of macOS and Linux were not opened, only written by the tests
 - [ ] Phase 9: release

@@ -66,6 +66,8 @@ about 10 events per second.
 - `crates/launcher/src/sharing.rs`: `options.txt` and resource packs that instances share. The shared settings are in
   `shared/options.txt`, and `run/<id>/options.txt` is what the instance had the last time, to know what the user changed.
 - `crates/launcher/src/shortcut.rs`: shortcuts on the desktop. `upload.rs`: sends a log to mclo.gs.
+- `crates/launcher/src/backups.rs`: backups of worlds. `recent.rs`: worlds and servers of the home page.
+- `crates/launcher/src/presence.rs`: what Discord shows, with our own client of its local protocol.
 - `crates/packs`: reads and writes `.mrpack` files, reads the ZIP files of CurseForge, and says which hosts their
   files can come from.
   `launcher/src/content/pack.rs` installs and updates them, `export.rs` makes them, and
@@ -186,6 +188,11 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   that was removed from an instance does not come back to it.
 - Shortcuts call the app with `--play <instance>`, not with a link: pages can open links, so those never start a game.
 - A log is only sent to mclo.gs after a dialog. It also hides IP addresses, and what allows to delete it stays in memory.
+- A backup comes back as another world, never over the one that is there.
+- The servers that were joined are read from the output of the game when it ends, so those of its own menu count too.
+- `--server` does not look for the port in the DNS in old versions, so we do it and pass the result.
+- Discord is off by default and only learns the version, the loader and since when. `discordAppId` of `identity.json` is
+  public; while it is empty the setting is hidden.
 - Java keeps the plugins of a running server open in Windows, so changing them fails with `file_in_use`.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.

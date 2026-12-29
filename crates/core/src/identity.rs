@@ -5,6 +5,8 @@ pub const IDENTIFIER: &str = env!("APP_IDENTIFIER");
 pub const DEEP_LINK_SCHEME: &str = env!("APP_DEEP_LINK_SCHEME");
 /// Microsoft Entra application used to sign in. It is public, not a secret.
 pub const MSA_CLIENT_ID: &str = env!("APP_MSA_CLIENT_ID");
+/// Application of Discord that shows what is being played. Public too, and empty if there is none.
+pub const DISCORD_APP_ID: &str = env!("APP_DISCORD_APP_ID");
 pub const REPOSITORY: &str = env!("APP_REPOSITORY");
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

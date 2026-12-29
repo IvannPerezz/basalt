@@ -1,6 +1,7 @@
 //! Worlds and servers of an instance.
 
 use std::{
+    collections::HashMap,
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
@@ -139,6 +140,29 @@ fn read_world(folder: &Path, name: String) -> World {
     }
 }
 
+/// The worlds that were played last.
+pub(crate) fn newest_worlds(game: &Path, most: usize) -> Vec<World> {
+    let mut list = all_worlds(game);
+    list.truncate(most);
+    list
+}
+
+fn all_worlds(game: &Path) -> Vec<World> {
+    let folders = worlds(game).into_iter();
+    let mut list: Vec<_> = folders
+        .map(|name| read_world(&game.join("saves").join(&name), name))
+        .collect();
+    list.sort_by_key(|world| std::cmp::Reverse(world.last_played));
+    list
+}
+
+/// Whether a version of the game can open a world directly. It then also finds the port of a server.
+pub(crate) fn opens_worlds(released: &HashMap<String, String>, game: &str) -> bool {
+    released
+        .get(game)
+        .is_some_and(|date| date.as_str() >= DIRECT_WORLDS)
+}
+
 /// Folder of a world that really is there.
 fn world_folder(game: &Path, folder: &str) -> Result<PathBuf, AppError> {
     if !worlds(game).iter().any(|world| world == folder) {
@@ -211,7 +235,7 @@ fn entries(root: &Compound) -> &[Tag] {
     }
 }
 
-fn list_servers(game: &Path) -> Result<Vec<Server>, AppError> {
+pub(crate) fn list_servers(game: &Path) -> Result<Vec<Server>, AppError> {
     let root = read_servers(game)?;
     let servers = entries(&root).iter().enumerate();
     Ok(servers
@@ -288,25 +312,39 @@ impl Launcher {
     pub async fn world_list(&self, id: &str) -> Result<Worlds, AppError> {
         let instance = self.store.get(id)?;
         let game = self.dirs.instance(id)?;
-        let reading = blocking(move || {
-            let folders = worlds(&game).into_iter();
-            let mut list: Vec<_> = folders
-                .map(|name| read_world(&game.join("saves").join(&name), name))
-                .collect();
-            list.sort_by_key(|world| std::cmp::Reverse(world.last_played));
-            Ok(list)
-        });
-        let cancel = CancellationToken::new();
-        let versions = VersionManifest::load(&self.net, &self.dirs, &cancel);
-        let (list, versions) = tokio::join!(reading, versions);
-        let released = versions.ok().and_then(|manifest| {
-            let mut all = manifest.versions.into_iter();
-            all.find(|v| v.id == instance.game).map(|v| v.release_time)
-        });
+        let reading = blocking(move || Ok(all_worlds(&game)));
+        let (list, released) = tokio::join!(reading, self.releases());
         Ok(Worlds {
             list: list?,
-            direct: released.is_some_and(|date| date.as_str() >= DIRECT_WORLDS),
+            direct: opens_worlds(&released, &instance.game),
         })
+    }
+
+    /// When each version of the game was released. Empty if it is not known.
+    pub(crate) async fn releases(&self) -> HashMap<String, String> {
+        let cancel = CancellationToken::new();
+        let manifest = VersionManifest::load(&self.net, &self.dirs, &cancel).await;
+        let versions = manifest.map(|m| m.versions).unwrap_or_default();
+        versions
+            .into_iter()
+            .map(|v| (v.id, v.release_time))
+            .collect()
+    }
+
+    /// The first versions that join a server do not look for its port in the DNS.
+    pub(crate) async fn find_port(&self, game: &str, target: QuickPlay) -> QuickPlay {
+        match target {
+            QuickPlay::Server { host, port: None }
+                if !opens_worlds(&self.releases().await, game) =>
+            {
+                let (host, port) = Address { host, port: None }.resolve().await;
+                QuickPlay::Server {
+                    host,
+                    port: Some(port),
+                }
+            }
+            other => other,
+        }
     }
 
     /// Copies a world to a ZIP file in the `backups` folder of the instance.

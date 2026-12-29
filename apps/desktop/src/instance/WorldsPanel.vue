@@ -13,6 +13,7 @@ import StateMessage from '../ui/StateMessage.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiMenu, { type MenuItem } from '../ui/UiMenu.vue'
 import UiModal from '../ui/UiModal.vue'
+import BackupsDialog from './BackupsDialog.vue'
 import PlaceRow from './PlaceRow.vue'
 import { createShortcut } from './shortcut'
 
@@ -75,6 +76,7 @@ async function remove(): Promise<void> {
   }
   deleting.value = false
 }
+const backups = ref(false)
 const folder = () => commands.openPlace({ type: 'instance', id: instance.id }).catch(report)
 
 const actions = (world: World): MenuItem[] => [
@@ -103,43 +105,48 @@ const actions = (world: World): MenuItem[] => [
 </script>
 
 <template>
-  <section class="places" :aria-label="t('worlds.title')">
-    <StateMessage v-if="failure" alert :icon="SearchX" :title="t('state.failed')" :text="failure">
-      <UiButton @click="load">{{ t('state.retry') }}</UiButton>
-    </StateMessage>
-    <div v-else-if="!worlds" class="grid gap-2 p-3" aria-busy="true">
-      <SkeletonBox v-for="i in 3" :key="i" class="h-14" />
+  <section class="flex min-h-0 flex-col gap-3" :aria-label="t('worlds.title')">
+    <div class="flex justify-end gap-2">
+      <UiButton icon :aria-label="t('instance.folder')" :title="t('instance.folder')" @click="folder"><FolderOpen /></UiButton>
+      <UiButton @click="backups = true"><Archive /> {{ t('worlds.backups') }}</UiButton>
     </div>
-    <StateMessage v-else-if="!worlds.list.length" :icon="Earth" :title="t('worlds.empty')" :text="t('worlds.empty_help')">
-      <UiButton @click="folder"><FolderOpen /> {{ t('instance.folder') }}</UiButton>
-    </StateMessage>
-    <ul v-else>
-      <PlaceRow v-for="world in worlds.list" :key="world.folder" :icon="world.icon" :fallback="Earth" :title="world.name">
-        {{ about(world) }}
-        <template #actions>
-          <UiButton
-            v-if="worlds.direct"
-            :disabled="busy"
-            :aria-label="t('worlds.play', { name: world.name })"
-            @click="instances.play(instance.id, { type: 'world', folder: world.folder })"
-          >
-            <Play /> {{ t('play.play') }}
-          </UiButton>
-          <UiMenu v-slot="{ toggle, attrs }" :items="actions(world)" :label="t('instance.actions', { name: world.name })">
+    <div class="places">
+      <StateMessage v-if="failure" alert :icon="SearchX" :title="t('state.failed')" :text="failure">
+        <UiButton @click="load">{{ t('state.retry') }}</UiButton>
+      </StateMessage>
+      <div v-else-if="!worlds" class="grid gap-2 p-3" aria-busy="true">
+        <SkeletonBox v-for="i in 3" :key="i" class="h-14" />
+      </div>
+      <StateMessage v-else-if="!worlds.list.length" :icon="Earth" :title="t('worlds.empty')" :text="t('worlds.empty_help')" />
+      <ul v-else>
+        <PlaceRow v-for="world in worlds.list" :key="world.folder" :icon="world.icon" :fallback="Earth" :title="world.name">
+          {{ about(world) }}
+          <template #actions>
             <UiButton
-              icon
-              variant="quiet"
-              v-bind="attrs"
-              :loading="copying === world.folder"
-              :aria-label="t('instance.actions', { name: world.name })"
-              @click="toggle"
+              v-if="worlds.direct"
+              :disabled="busy"
+              :aria-label="t('worlds.play', { name: world.name })"
+              @click="instances.play(instance.id, { type: 'world', folder: world.folder })"
             >
-              <Ellipsis />
+              <Play /> {{ t('play.play') }}
             </UiButton>
-          </UiMenu>
-        </template>
-      </PlaceRow>
-    </ul>
+            <UiMenu v-slot="{ toggle, attrs }" :items="actions(world)" :label="t('instance.actions', { name: world.name })">
+              <UiButton
+                icon
+                variant="quiet"
+                v-bind="attrs"
+                :loading="copying === world.folder"
+                :aria-label="t('instance.actions', { name: world.name })"
+                @click="toggle"
+              >
+                <Ellipsis />
+              </UiButton>
+            </UiMenu>
+          </template>
+        </PlaceRow>
+      </ul>
+    </div>
+    <BackupsDialog v-model:open="backups" :instance="instance.id" :busy @restored="load" />
     <UiModal v-model:open="asking" :title="t('worlds.remove_title', { name: removing?.name ?? '' })">
       <p>{{ t('worlds.remove_help') }}</p>
       <template #actions>
@@ -152,6 +159,8 @@ const actions = (world: World): MenuItem[] => [
 
 <style scoped>
 .places {
+  min-height: 0;
+  flex: 1;
   overflow: hidden auto;
   border-radius: var(--r-card);
   background: var(--surface-2);

@@ -60,7 +60,7 @@ export function startExamples(): void {
   ]
   let curseforgeKey: CurseForgeKey = 'missing'
   let accounts: Account[] = [{ id: 'a', name: 'Ejemplo', verified_at: now - 3600, active: true }]
-  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false } }
+  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false }, discord: false }
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
   const find = (id: unknown) => list.find((instance) => instance.id === id)
@@ -132,7 +132,7 @@ export function startExamples(): void {
 
   type Values = Record<string, unknown>
   const answers: Record<string, (values: Values) => unknown> = {
-    app_info: () => ({ name: 'Basalt', version: '0.0.0', repository: '', memory_mb: 32_768 }),
+    app_info: () => ({ name: 'Basalt', version: '0.0.0', repository: '', memory_mb: 32_768, discord: true }),
     instances: () => list,
     create_instance: ({ new: created }) => {
       const id = `nueva-${list.length}`
@@ -179,6 +179,25 @@ export function startExamples(): void {
       put(id as string, { activity: null })
     },
     world_list: () => ({ list: worlds, direct: true }),
+    backups: () => [
+      { file: 'Mundo nuevo (2).zip', size: 48_000_000, modified: now - 90_000 },
+      { file: 'Mundo nuevo (1).zip', size: 45_500_000, modified: now - 700_000 },
+    ],
+    restore_backup: () => {
+      const [world] = worlds
+      if (world) worlds = [...worlds, { ...world, folder: 'Mundo nuevo (2)', name: 'La aldea del bosque (2)' }]
+      return 'Mundo nuevo (2)'
+    },
+    recent_places: () => [
+      ...worlds.slice(0, 2).map((world) => ({
+        instance: list[0]?.id,
+        target: { type: 'world', folder: world.folder },
+        name: world.name,
+        icon: null,
+        played: world.last_played,
+      })),
+      { instance: list[1]?.id, target: { type: 'server', address: 'amigos.example' }, name: 'Con amigos', icon: null, played: now - 500_000 },
+    ],
     back_up_world: ({ folder }) => `${folder as string} (1).zip`,
     delete_world: ({ folder }) => void (worlds = worlds.filter((world) => world.folder !== folder)),
     list_files: ({ path }) =>

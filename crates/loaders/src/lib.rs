@@ -37,6 +37,17 @@ impl Loader {
             Self::NeoForge => "neoforge",
         }
     }
+
+    /// How people write it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fabric => "Fabric",
+            Self::Forge => "Forge",
+            Self::NeoForge => "NeoForge",
+            Self::Quilt => "Quilt",
+        }
+    }
 }
 
 impl fmt::Display for Loader {

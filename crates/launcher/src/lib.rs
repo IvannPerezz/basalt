@@ -1,6 +1,7 @@
 //! The launcher as a whole: instances, settings, accounts and running games. The desktop app and
 //! the command line only call this crate and show what it reports.
 
+mod backups;
 mod content;
 mod curseforge;
 mod files;
@@ -11,6 +12,8 @@ mod manual;
 mod nbt;
 mod ping;
 mod places;
+mod presence;
+mod recent;
 mod run;
 mod settings;
 mod sharing;
@@ -48,6 +51,7 @@ use basalt_net::{Client, NetConfig};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
+pub use backups::Backup;
 pub use content::{
     ChangeKind, Chosen, ContentChange, ContentItem, ContentList, ContentRequest, ExportChoices,
     ExportEntry, ExportRequest, GameChange, InstallPlan, OptionalItem, PackAction, PackItem,
@@ -62,6 +66,8 @@ pub use logs::{Console, LogFile, LogKind};
 pub use manual::ManualFile;
 pub use ping::ServerStatus;
 pub use places::{GameMode, PlayTarget, Server, ServerPlace, World, Worlds};
+pub use presence::has_discord;
+pub use recent::RecentPlace;
 pub use settings::{GameOptions, Hooks, OnPlay, Resolution, Settings, Variable};
 pub use sharing::Share;
 pub use shortcut::read_shortcut;
@@ -159,6 +165,7 @@ pub struct Launcher {
     plugins: Mutex<HashMap<String, Vec<content::Known>>>,
     /// What allows to delete the logs that were shared since the app opened.
     shared_logs: Mutex<HashMap<String, String>>,
+    presence: Mutex<presence::Presence>,
     downloads_folder: Option<PathBuf>,
     /// The last search. A new one replaces it.
     searching: Mutex<CancellationToken>,
@@ -256,6 +263,7 @@ impl Launcher {
             waiting: Mutex::default(),
             plugins: Mutex::default(),
             shared_logs: Mutex::default(),
+            presence: Mutex::default(),
             // Tests must not look at the files of whoever runs them.
             downloads_folder: if https_only {
                 dirs::download_dir()
@@ -305,6 +313,7 @@ impl Launcher {
     fn announce(&self, id: &str) -> Result<InstanceView, AppError> {
         let view = self.view(self.store.get(id)?);
         self.events.emit(Event::Instance(Box::new(view.clone())));
+        self.show_playing();
         Ok(view)
     }
 
@@ -499,6 +508,7 @@ impl Launcher {
             self.forget_shared_options()?;
         }
         self.net.set_concurrency(settings.concurrency as usize);
+        self.show_playing();
         Ok(())
     }
 

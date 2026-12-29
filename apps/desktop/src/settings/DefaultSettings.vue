@@ -59,6 +59,13 @@ function change(game: GameOptions): void {
         @update:model-value="app.change({ share: { ...app.settings.share, [what]: $event } })"
       />
     </SettingRow>
+    <SettingRow v-if="app.info?.discord" :label="t('defaults.discord')" :help="t('defaults.discord_help')">
+      <ToggleSwitch
+        :model-value="app.settings.discord"
+        :label="t('defaults.discord')"
+        @update:model-value="app.change({ discord: $event })"
+      />
+    </SettingRow>
     <p class="text-soft">{{ t('defaults.help') }}</p>
     <GameOptionsForm :model-value="app.settings.game" @update:model-value="change" />
   </div>

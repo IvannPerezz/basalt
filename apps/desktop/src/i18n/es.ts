@@ -71,6 +71,7 @@ export const es: Messages = {
     open_page: 'Abrir la página',
   },
   home: {
+    places: 'Mundos y servidores recientes',
     continue: 'Seguir jugando',
     recent: 'Recientes',
     played: '{ago} · {time} de juego',
@@ -533,6 +534,13 @@ export const es: Messages = {
     no_cape: 'Sin capa',
   },
   worlds: {
+    backups: 'Copias',
+    no_backups: 'Aún no hay copias',
+    no_backups_help: 'Haz una desde el menú de un mundo.',
+    restore: 'Restaurar',
+    restore_of: 'Restaurar {name}',
+    restore_help: 'Se restaura como un mundo nuevo. El que ya tienes no cambia.',
+    restored: 'Copia restaurada en «{name}»',
     title: 'Mundos',
     empty: 'Aún no hay mundos',
     empty_help: 'Aparecerán aquí cuando crees uno en el juego.',
@@ -654,6 +662,8 @@ export const es: Messages = {
     performance_help: 'Sin desenfoques ni animaciones.',
   },
   defaults: {
+    discord: 'Mostrar en Discord',
+    discord_help: 'La versión del juego y cuánto llevas jugando. Nunca el nombre de la instancia, del mundo ni del servidor.',
     help: 'Lo usan todas las instancias, salvo que tengan sus propias opciones.',
     share: {
       options: 'Compartir ajustes del juego',

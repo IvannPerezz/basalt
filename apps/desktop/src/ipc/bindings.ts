@@ -59,6 +59,10 @@ export const commands = {
 	/** Returns the name of the file of the copy. */
 	backUpWorld: (id: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("back_up_world", { id, folder }, options),
 	deleteWorld: (id: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_world", { id, folder }, options),
+	backups: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Backup[]>("backups", { id }, options),
+	/** Returns the name of the folder of the new world. */
+	restoreBackup: (id: string, file: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("restore_backup", { id, file }, options),
+	recentPlaces: (options?: InvokeOptions) => __TAURI_INVOKE<RecentPlace[]>("recent_places", undefined, options),
 	/** What there is in a folder of an instance. An empty path is the game folder. */
 	listFiles: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<FileEntry[]>("list_files", { id, path }, options),
 	readFile: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<TextFile>("read_file", { id, path }, options),
@@ -232,6 +236,15 @@ export type AppInfo = {
 	version: string,
 	repository: string,
 	memory_mb: number,
+	/**  Whether this build can show in Discord what is being played. */
+	discord: boolean,
+};
+
+export type Backup = {
+	file: string,
+	size: number,
+	/**  Unix time in seconds. */
+	modified: number,
 };
 
 export type Cape = {
@@ -833,6 +846,17 @@ export type ProjectRef = {
 	icon_url?: string | null,
 };
 
+export type RecentPlace = {
+	/**  Identifier of its instance. */
+	instance: string,
+	target: PlayTarget,
+	name: string,
+	/**  `data:` address of a PNG. */
+	icon?: string | null,
+	/**  Unix time in seconds. */
+	played: number,
+};
+
 export type ReleaseChannel = "stable" | "beta";
 
 export type Resolution = {
@@ -936,6 +960,8 @@ export type Settings = {
 	/**  Least finished versions of mods that are chosen without asking. */
 	channel: VersionChannel,
 	share: Share,
+	/**  Shows in Discord what is being played. */
+	discord: boolean,
 };
 
 /**  What the instances have in common. */

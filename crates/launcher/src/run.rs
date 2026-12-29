@@ -181,6 +181,10 @@ impl Launcher {
         let player = self.accounts.session(account, stop).await?;
         let installed = self.files(instance, task, Verify::Size, stop).await?;
 
+        let target = match target {
+            Some(target) => Some(self.find_port(&instance.game, target).await),
+            None => None,
+        };
         let (game_dir, run_dir) = (
             self.dirs.instance(&instance.id)?,
             self.dirs.run(&instance.id)?,
@@ -286,6 +290,7 @@ impl Launcher {
         self.store
             .ended(&game.id, exit.played.as_secs(), crash.as_ref())?;
         self.share_from(&game.id).await;
+        self.remember_servers(&game.id, now()).await;
         // Stopping the game does not stop what comes after it.
         let never = CancellationToken::new();
         let after = run_hook(&game.after, &dir, &game.env, &never);
@@ -345,6 +350,7 @@ impl Launcher {
         }
         let played = now().saturating_sub(process.started);
         self.share_from(id).await;
+        self.remember_servers(id, now()).await;
         drop(reserved);
         let ended = self.store.ended(id, played, None);
         self.end(id, ended);

@@ -72,6 +72,7 @@ export const en = {
     open_page: 'Open the page',
   },
   home: {
+    places: 'Recent worlds and servers',
     continue: 'Keep playing',
     recent: 'Recent',
     played: '{ago} · {time} played',
@@ -534,6 +535,13 @@ export const en = {
     no_cape: 'No cape',
   },
   worlds: {
+    backups: 'Backups',
+    no_backups: 'No backups yet',
+    no_backups_help: 'Make one from the menu of a world.',
+    restore: 'Restore',
+    restore_of: 'Restore {name}',
+    restore_help: 'It comes back as a new world. The one you have does not change.',
+    restored: 'Backup restored in “{name}”',
     title: 'Worlds',
     empty: 'No worlds yet',
     empty_help: 'They will be here when you create one in the game.',
@@ -655,6 +663,8 @@ export const en = {
     performance_help: 'No blur and no animations.',
   },
   defaults: {
+    discord: 'Show in Discord',
+    discord_help: 'The version of the game and how long you have played. Never the name of the instance, the world or the server.',
     help: 'Every instance uses this, unless it has its own options.',
     share: {
       options: 'Share game settings',
