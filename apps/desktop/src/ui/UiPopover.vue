@@ -2,13 +2,17 @@
 import { useFloating } from './floating'
 
 /** Small panel that grows from the button that opens it. */
-defineProps<{ label: string }>()
+const { fit = false } = defineProps<{
+  label: string
+  /** As wide as its button. */
+  fit?: boolean
+}>()
 defineSlots<{
   default: (props: { open: boolean; toggle: () => void; attrs: Record<string, unknown> }) => unknown
   panel: (props: { close: () => void }) => unknown
 }>()
 
-const { id, open, host, mounted, toggle, close } = useFloating()
+const { id, open, host, mounted, toggle, close } = useFloating(fit)
 
 function escape(event: KeyboardEvent): void {
   event.preventDefault()

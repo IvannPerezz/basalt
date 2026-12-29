@@ -21,6 +21,7 @@ const { choices, loading = false } = defineProps<{
   /** Text when there is nothing to choose. */
   empty: string
 }>()
+const emit = defineEmits<{ picked: [] }>()
 const model = defineModel<string>({ required: true })
 const { t } = useI18n()
 
@@ -44,7 +45,20 @@ watch(
   { immediate: true },
 )
 
+function pick({ value, disabled }: Choice): void {
+  if (disabled) return
+  model.value = value
+  emit('picked')
+}
+
 function move(event: KeyboardEvent): void {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    // A search with one answer chooses it.
+    const choice = shown.value[index.value] ?? shown.value[0]
+    if (choice) pick(choice)
+    return
+  }
   const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 6, PageUp: -6 }[event.key]
   if (!step) return
   event.preventDefault()
@@ -66,6 +80,7 @@ function move(event: KeyboardEvent): void {
       <Search :size="16" />
       <input
         v-model="search"
+        autofocus
         type="search"
         role="combobox"
         aria-expanded="true"
@@ -101,7 +116,7 @@ function move(event: KeyboardEvent): void {
           :aria-selected="item.value === model"
           :aria-disabled="Boolean(item.disabled)"
           :title="item.disabled"
-          @click="!item.disabled && (model = item.value)"
+          @click="pick(item)"
         >
           <span class="truncate tabular-nums">{{ item.value }}</span>
           <span v-for="tag in item.tags" :key="tag.text" class="tag" :class="{ good: tag.good }">{{ tag.text }}</span>

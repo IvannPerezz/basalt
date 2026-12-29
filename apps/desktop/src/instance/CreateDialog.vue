@@ -7,13 +7,15 @@ import { errorCode, errorText } from '../errors'
 import { commands, type GameVersion, type Loader, type LoaderVersion } from '../ipc/bindings'
 import { dialogs } from '../shell/dialogs'
 import { useInstances } from '../stores/instances'
+import CollapseBox from '../ui/CollapseBox.vue'
 import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiModal from '../ui/UiModal.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import IconPicker from './IconPicker.vue'
 import { loaderNames, preselected, type LoaderChoice } from './loaders'
-import PickList, { type Choice } from './PickList.vue'
+import type { Choice } from './PickList.vue'
+import VersionPicker from './VersionPicker.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -131,7 +133,10 @@ function load(): void {
   else void loadVersions()
 }
 
-watch(loader, () => {
+/** Its row keeps its name while it closes. */
+const lastLoader = ref('')
+watch(loader, (now) => {
+  if (now !== 'vanilla') lastLoader.value = loaderNames[now]
   supported.value = undefined
   void loadGames()
 })
@@ -171,7 +176,7 @@ async function create(): Promise<void> {
 </script>
 
 <template>
-  <UiModal v-model:open="dialogs.create" wide :title="t('create.title')" :origin="dialogs.origin">
+  <UiModal v-model:open="dialogs.create" :title="t('create.title')" :origin="dialogs.origin">
     <form id="create" class="grid gap-4" @submit.prevent="create">
       <div class="flex items-center gap-4">
         <IconPicker v-model="icon" :name="name || suggested" />
@@ -182,30 +187,34 @@ async function create(): Promise<void> {
           </span>
         </label>
       </div>
-      <div class="grid justify-items-start gap-1.5">
+      <div class="grid gap-1.5">
         <span class="font-semibold text-strong">{{ t('create.loader') }}</span>
-        <UiTabs v-model="loader" :options="loaderOptions" :label="t('create.loader')" role="radiogroup" />
+        <UiTabs v-model="loader" :options="loaderOptions" :label="t('create.loader')" role="radiogroup" tiles />
       </div>
-      <div class="grid grid-cols-2 gap-4">
-        <PickList
+      <div>
+        <VersionPicker
           v-model="game"
           :choices="gameChoices"
           :label="t('create.game')"
           :loading="loadingGames"
           :empty="t('create.no_games')"
-        />
-        <PickList
-          v-if="loader !== 'vanilla'"
-          v-model="loaderVersion"
-          :choices="versionChoices"
-          :label="t('create.loader_version', { loader: loaderNames[loader] })"
-          :loading="loadingGames || loadingVersions"
-          :empty="t('create.no_versions')"
-        />
+        >
+          <label class="mt-3 flex items-center gap-2.5">
+            <ToggleSwitch v-model="everything" :label="t('create.everything')" /> {{ t('create.everything') }}
+          </label>
+        </VersionPicker>
+        <CollapseBox :open="loader !== 'vanilla'">
+          <div class="pt-2">
+            <VersionPicker
+              v-model="loaderVersion"
+              :choices="versionChoices"
+              :label="t('create.loader_version', { loader: lastLoader })"
+              :loading="loadingGames || loadingVersions"
+              :empty="t('create.no_versions')"
+            />
+          </div>
+        </CollapseBox>
       </div>
-      <label class="flex items-center gap-2.5">
-        <ToggleSwitch v-model="everything" :label="t('create.everything')" /> {{ t('create.everything') }}
-      </label>
       <p v-if="failure" role="alert" class="flex items-center gap-3 text-(--danger-text)">
         {{ failure }}
         <UiButton @click="load">{{ t('state.retry') }}</UiButton>

@@ -6,9 +6,9 @@ const MARGIN = 8
 
 /**
  * Something that floats next to the button that opens it, or next to the pointer. The template
- * needs an `anchor` around that button and a `panel`.
+ * needs an `anchor` around that button and a `panel`. With `fit` it is as wide as the button.
  */
-export function useFloating() {
+export function useFloating(fit = false) {
   const id = useId()
   const open = ref(false)
   const anchor = useTemplateRef<HTMLElement>('anchor')
@@ -32,9 +32,12 @@ export function useFloating() {
   function place(element: HTMLElement): void {
     const from = point ?? trigger()?.getBoundingClientRect()
     if (!from) return
+    if (fit) element.style.width = `${from.width}px`
     const [width, height] = [element.offsetWidth, element.offsetHeight]
     const above = from.bottom + 6 + height > innerHeight - MARGIN && from.top > height + MARGIN
-    const top = above ? from.top - height - 6 : from.bottom + 6
+    // If it fits on no side, it covers the button.
+    const lowest = Math.max(MARGIN, innerHeight - MARGIN - height)
+    const top = above ? from.top - height - 6 : Math.min(from.bottom + 6, lowest)
     const wanted = from.left + width > innerWidth - MARGIN ? from.right - width : from.left
     const left = Math.max(MARGIN, wanted)
     element.style.left = `${left}px`
@@ -104,7 +107,8 @@ export function useFloating() {
     listen(isOpen)
     if (!isOpen) return
     await nextTick()
-    panel.value?.focus()
+    const first = panel.value?.querySelector<HTMLElement>('[autofocus]')
+    ;(first ?? panel.value)?.focus({ preventScroll: true })
   })
   onBeforeUnmount(() => listen(false))
 

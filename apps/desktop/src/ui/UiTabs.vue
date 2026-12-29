@@ -4,11 +4,17 @@ import { nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch, type Compo
 import { motionOf } from '../motion'
 
 /** Tabs or a segmented control: one pill slides to the chosen option. */
-const { options, role = 'tablist' } = defineProps<{
+const {
+  options,
+  role = 'tablist',
+  tiles = false,
+} = defineProps<{
   /** With an icon, the label is only read aloud and shown as a tooltip. */
   options: readonly { value: T; label: string; icon?: Component }[]
   label: string
   role?: 'tablist' | 'radiogroup'
+  /** Separate blocks that share the whole width. */
+  tiles?: boolean
 }>()
 const model = defineModel<T>({ required: true })
 
@@ -53,7 +59,7 @@ async function move(event: KeyboardEvent): Promise<void> {
 </script>
 
 <template>
-  <div ref="track" class="track" :class="role" :role :aria-label="label" @keydown="move">
+  <div ref="track" class="track" :class="[role, { tiles }]" :role :aria-label="label" @keydown="move">
     <span ref="pill" class="pill" />
     <button
       v-for="option in options"
@@ -105,6 +111,28 @@ async function move(event: KeyboardEvent): Promise<void> {
 }
 .track button.on {
   color: var(--surface-1);
+}
+
+.track.tiles {
+  display: grid;
+  width: 100%;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+  padding: 0;
+  background: none;
+}
+.track.tiles .pill {
+  --clip-inset: 0px;
+  --clip-round: var(--r-area);
+}
+.track.tiles button {
+  height: 48px;
+  border-radius: var(--r-area);
+  padding: 0 4px;
+}
+:global([data-design='glass'] .track.tiles button:not(.on)) {
+  background: var(--plain);
 }
 
 /* Basalt: the chosen option is a slanted slab. The slant always means "you are here". */
