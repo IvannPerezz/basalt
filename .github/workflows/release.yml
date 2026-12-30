@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          find target -path '*/release/bundle/*' -type f \
+          find target -path '*/release/bundle/*' -type f ! -name 'linuxdeploy*' \
             \( -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \
             -o -name '*.app.tar.gz' -o -name '*.sig' \) -exec cp {} out/ \;
       - uses: actions/upload-artifact@v4

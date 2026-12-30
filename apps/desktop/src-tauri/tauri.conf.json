@@ -33,7 +33,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "deb", "appimage", "dmg"],
+    "targets": ["nsis", "deb", "appimage", "app", "dmg"],
     "category": "Game",
     "fileAssociations": [
       {
