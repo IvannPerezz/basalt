@@ -28,12 +28,14 @@ export interface ToServer {
   server?: string | undefined
 }
 
+export type OptionsSection = 'general' | 'installation' | 'window' | 'java' | 'hooks'
+
 /** Dialogs that can be opened from anywhere. */
 export const dialogs = reactive({
   create: false,
   /** Where the creation dialog grows from. */
   origin: null as HTMLElement | null,
-  options: { open: false, id: '' },
+  options: { open: false, id: '', section: 'general' as OptionsSection },
   remove: { open: false, id: '' },
   group: { open: false, id: '' },
   game: { open: false, id: '' },
@@ -50,8 +52,8 @@ export function openCreate(event?: Event): void {
   dialogs.origin = (event?.currentTarget as HTMLElement | null | undefined) ?? null
   dialogs.create = true
 }
-export function openOptions(id: string): void {
-  dialogs.options = { open: true, id }
+export function openOptions(id: string, section: OptionsSection = 'general'): void {
+  dialogs.options = { open: true, id, section }
 }
 export function openNewGroup(id: string): void {
   dialogs.group = { open: true, id }

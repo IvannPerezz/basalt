@@ -7,8 +7,8 @@ import { report } from '../errors'
 import { commands, type InstanceView } from '../ipc/bindings'
 import { openExport, openGame, openNewGroup, openOptions, openRemove } from '../shell/dialogs'
 import { useInstances } from '../stores/instances'
+import { duplicate } from './duplicate'
 import { createShortcut } from './shortcut'
-import { notify } from '../ui/toasts'
 import UiMenu, { type MenuItem } from '../ui/UiMenu.vue'
 
 /** What can be done with an instance. It opens with a button or with the secondary click. */
@@ -25,18 +25,6 @@ const { t } = useI18n()
 const instances = useInstances()
 const menu = useTemplateRef('menu')
 const openAt = (event: MouseEvent) => void menu.value?.openAt(event)
-
-async function duplicate(): Promise<void> {
-  try {
-    const copy = await commands.duplicateInstance(
-      instance.id,
-      t('instance.copy_name', { name: instance.name }),
-    )
-    notify('success', t('instance.duplicated', { name: copy.name }))
-  } catch (error) {
-    report(error)
-  }
-}
 
 /** The groups there are, a new one, and none. */
 const group = computed<MenuItem>(() => {
@@ -78,7 +66,7 @@ const items = computed<MenuItem[]>(() => {
     // With a modpack, the pack decides the version.
     ...(pack ? [] : [{ label: t('game.change'), icon: ArrowLeftRight, disabled: !free, action: () => openGame(id) }]),
     group.value,
-    { label: t('instance.duplicate'), icon: Copy, disabled: !free, action: () => void duplicate() },
+    { label: t('instance.duplicate'), icon: Copy, disabled: !free, action: () => void duplicate(instance) },
     { label: t('instance.shortcut'), icon: AppWindow, action: () => void createShortcut(id, instance.name) },
     { label: t('pack.export'), icon: Package, disabled: !free, action: () => openExport(id) },
     {

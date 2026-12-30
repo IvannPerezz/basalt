@@ -36,7 +36,7 @@ const fixable = computed(() =>
       <UiButton v-if="crash.report" @click="openReport(crash.report)">
         <FileText /> {{ t('crash.report') }}
       </UiButton>
-      <UiButton v-if="fixable" @click="openOptions(instance.id)">{{ t('instance.options') }}</UiButton>
+      <UiButton v-if="fixable" @click="openOptions(instance.id, 'java')">{{ t('instance.options') }}</UiButton>
     </div>
   </section>
 </template>

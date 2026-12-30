@@ -13,6 +13,8 @@ const { origin = null } = defineProps<{
   wide?: boolean
   /** As large as the window allows, for pictures. */
   full?: boolean
+  /** With its own height, for what has sections. The content decides what scrolls. */
+  large?: boolean
 }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
@@ -75,9 +77,9 @@ watch(
       @cancel.prevent="open = false"
     >
       <div ref="scrim" class="scrim" @click="open = false" />
-      <section ref="panel" class="panel glass" :class="{ wide, full }">
+      <section ref="panel" class="panel glass" :class="{ wide, full, large }">
         <header class="mb-4 flex items-center justify-between gap-4">
-          <h2 :id class="text-xl">{{ title }}</h2>
+          <h2 :id class="min-w-0 text-xl"><slot name="title">{{ title }}</slot></h2>
           <UiButton icon variant="quiet" :aria-label="t('window.close')" @click="open = false">
             <X />
           </UiButton>
@@ -128,6 +130,13 @@ watch(
 }
 .panel.wide {
   width: min(760px, calc(100vw - 48px));
+}
+.panel.large {
+  display: flex;
+  width: min(780px, calc(100vw - 48px));
+  height: min(450px, calc(100vh - 96px));
+  flex-direction: column;
+  overflow: hidden;
 }
 .panel.full {
   width: min(1400px, calc(100vw - 48px));
