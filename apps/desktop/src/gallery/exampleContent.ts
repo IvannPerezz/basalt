@@ -95,14 +95,19 @@ const project = (id: string): ContentProject => {
   if (!hit) throw new Error(id)
   return {
     ...hit,
-    body: '<h2>Qué hace</h2><p>Texto de ejemplo con un <a href="https://example.com">enlace</a> y <code>código</code>.</p><ul><li>Uno</li><li>Dos</li></ul><blockquote><p>Una cita.</p></blockquote><table><thead><tr><th>Tecla</th><th>Acción</th></tr></thead><tbody><tr><td>B</td><td>Abrir</td></tr></tbody></table>',
-    authors: [hit.author],
-    published: hit.updated,
-    license: { name: 'MIT License' },
+    body: '<h1>Un proyecto</h1><p>Un resumen de lo que hace.</p><p align="center"><strong>En el centro</strong></p><h2>Qué hace</h2><p>Texto de ejemplo con un <a href="https://example.com">enlace</a> y <code>código</code>.</p><ul><li>Uno</li><li>Dos</li></ul><blockquote><p>Una cita.</p></blockquote><table><thead><tr><th>Tecla</th><th>Acción</th></tr></thead><tbody><tr><td>B</td><td>Abrir</td></tr></tbody></table>',
+    authors: [
+      { name: hit.author, role: 'Owner', owner: true, picture: icon(3) },
+      { name: 'Mina', role: 'Artist', owner: false },
+      { name: 'Un nombre bastante largo para esta columna', role: 'Developer', owner: false },
+    ],
+    published: new Date(Date.now() - 1900 * DAY).toISOString(),
+    license: { name: 'MIT License', url: 'https://example.com/license' },
     // One of them is both things.
     kinds: hit.id === 's2' ? ['mod', 'plugin'] : [hit.kind],
-    games: ['26.4.1', '1.21.11'],
-    loaders: hit.kind === 'plugin' ? ['bukkit', 'paper'] : ['fabric', 'quilt'],
+    games: ['26.4.1', '26.4', '26.3', '1.21.11', '1.21.10', '1.20.1'],
+    loaders: hit.id === 's2' ? ['bukkit', 'bungeecord', 'fabric', 'folia', 'forge', 'neoforge', 'paper', 'purpur', 'quilt', 'spigot', 'velocity', 'waterfall'] : hit.kind === 'plugin' ? ['bukkit', 'paper'] : ['fabric', 'quilt'],
+    environments: ['client', 'server', 'both'],
     gallery: [1, 2, 3].map((i) => ({ url: icon(i), full_url: icon(i), title: `Imagen ${i}` })),
     links: [
       { kind: 'page', url: 'https://example.com' },
@@ -254,6 +259,11 @@ export const contentAnswers: Record<string, (values: Values) => unknown> = {
     ...versions((id as string).split('-')[0] ?? '')[0],
     changelog: '<ul><li>Arreglado un fallo de ejemplo</li><li>Va algo más rápido</li></ul>',
   }),
+  project_changes: ({ ids }) =>
+    (ids as string[]).map((id, i) => ({
+      id,
+      changelog: i % 7 === 6 ? null : `<ul><li>Cambio ${Math.floor(i / 2)}</li><li>Va algo más rápido</li></ul>`,
+    })),
   content: ({ id }) => listOf(id),
   identify_content: ({ id }) => listOf(id),
   worlds: () => ['Mundo nuevo', 'Pruebas'],

@@ -56,6 +56,7 @@ export const commands = {
 	projectVersions: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentVersion[]>("project_versions", { id }, options),
 	/** With its changes. */
 	projectVersion: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentVersion>("project_version", { id }, options),
+	projectChanges: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<VersionChanges[]>("project_changes", { ids }, options),
 	content: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("content", { id }, options),
 	/** Finds out where the files that the user added on their own come from. */
 	identifyContent: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ContentList>("identify_content", { id }, options),
@@ -305,6 +306,15 @@ export type Console = {
 	skipped: boolean,
 };
 
+export type ContentAuthor = {
+	name: string,
+	/**  Written by them, such as `Artist`. */
+	role?: string | null,
+	owner: boolean,
+	/**  `None` also if it is in a host that would learn who looks at the project. */
+	picture?: string | null,
+};
+
 /**  The last change, as the UI sees it. */
 export type ContentChange = {
 	kind: ChangeKind,
@@ -368,7 +378,7 @@ export type ContentProject = {
 	/**  HTML that is safe to show. */
 	body: string,
 	icon_url?: string | null,
-	authors: string[],
+	authors: ContentAuthor[],
 	downloads: number,
 	follows: number,
 	published: string,
@@ -378,6 +388,8 @@ export type ContentProject = {
 	kinds: ProjectKind[],
 	games: string[],
 	loaders: string[],
+	/**  Empty if the source does not tell. */
+	environments: Environment[],
 	gallery: Picture[],
 	links: Link[],
 };
@@ -453,6 +465,11 @@ export type DeviceCode = {
 	code: string,
 	address: string,
 };
+
+/**  Where a project has to be to do something. */
+export type Environment = "client" | "server" | 
+/**  In the client and in the server at the same time. */
+"both" | "singleplayer";
 
 /**  Stable identifier the frontend uses to pick a translated message. */
 export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "file_in_use" | "changed" | "not_text" | "no_world" | "already_running" | "no_account" | "key_refused" | "no_key" | "hook_failed" | "cancelled" | "internal";
@@ -1081,6 +1098,12 @@ export type Update = {
 export type Variable = {
 	name: string,
 	value: string,
+};
+
+export type VersionChanges = {
+	id: string,
+	/**  HTML that is safe to show. `None` if the author wrote nothing. */
+	changelog?: string | null,
 };
 
 /**  How finished a version is, according to its author. */

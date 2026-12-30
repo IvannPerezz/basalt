@@ -184,7 +184,7 @@ pub struct Project {
     /// HTML that is safe to show.
     pub body: String,
     pub icon_url: Option<String>,
-    pub authors: Vec<String>,
+    pub authors: Vec<Author>,
     pub downloads: u64,
     pub follows: u64,
     pub published: String,
@@ -194,8 +194,34 @@ pub struct Project {
     pub kinds: Vec<ProjectKind>,
     pub games: Vec<String>,
     pub loaders: Vec<String>,
+    /// Empty if the source does not tell.
+    pub environments: Vec<Environment>,
     pub gallery: Vec<Picture>,
     pub links: Vec<Link>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename = "ContentAuthor")]
+pub struct Author {
+    pub name: String,
+    /// Written by them, such as `Artist`.
+    pub role: Option<String>,
+    pub owner: bool,
+    /// `None` also if it is in a host that would learn who looks at the project.
+    pub picture: Option<String>,
+}
+
+/// Where a project has to be to do something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "lowercase")]
+pub enum Environment {
+    Client,
+    Server,
+    /// In the client and in the server at the same time.
+    Both,
+    Singleplayer,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

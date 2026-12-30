@@ -40,6 +40,7 @@ const COMMANDS: &[&str] = &[
     "project_names",
     "project_versions",
     "project_version",
+    "project_changes",
     "content",
     "identify_content",
     "worlds",

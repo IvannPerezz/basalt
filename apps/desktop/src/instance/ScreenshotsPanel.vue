@@ -87,13 +87,13 @@ async function remove(): Promise<void> {
 
 <template>
   <section class="overflow-x-hidden overflow-y-auto" :aria-label="t('screenshots.title')">
-    <StateMessage v-if="failure" alert :icon="SearchX" :title="t('state.failed')" :text="failure">
+    <StateMessage v-if="failure" fill alert :icon="SearchX" :title="t('state.failed')" :text="failure">
       <UiButton @click="load">{{ t('state.retry') }}</UiButton>
     </StateMessage>
     <div v-else-if="!shots" class="shots" aria-busy="true">
       <SkeletonBox v-for="i in 6" :key="i" class="aspect-video" />
     </div>
-    <StateMessage v-else-if="!shots.length" :icon="Camera" :title="t('screenshots.empty')" :text="t('screenshots.empty_help')" />
+    <StateMessage v-else-if="!shots.length" fill :icon="Camera" :title="t('screenshots.empty')" :text="t('screenshots.empty_help')" />
     <FlipGroup v-else class="shots">
       <ScreenshotCard v-for="shot in shots" :key="key(shot)" :shot :label="label(shot)" @click="view(shot, $event)" />
     </FlipGroup>

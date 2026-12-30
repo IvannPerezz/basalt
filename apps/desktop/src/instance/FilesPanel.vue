@@ -240,13 +240,13 @@ const outside = () =>
         @saved="look"
       />
       <div v-else class="list">
-        <StateMessage v-if="failure" alert :icon="SearchX" :title="t('state.failed')" :text="failure">
+        <StateMessage v-if="failure" fill alert :icon="SearchX" :title="t('state.failed')" :text="failure">
           <UiButton @click="go(folder)">{{ t('state.retry') }}</UiButton>
         </StateMessage>
         <div v-else-if="!list" class="grid gap-2 p-3" aria-busy="true">
           <SkeletonBox v-for="i in 5" :key="i" class="h-9" />
         </div>
-        <StateMessage v-else-if="!list.length" :icon="Folder" :title="t('files.empty')" :text="t('files.empty_help')" />
+        <StateMessage v-else-if="!list.length" fill :icon="Folder" :title="t('files.empty')" :text="t('files.empty_help')" />
         <VirtualList v-else :key="folder" v-slot="{ item }" :items="list" :row="ROW" class="h-full">
           <div class="row">
             <button type="button" class="open" @click="open(item)">

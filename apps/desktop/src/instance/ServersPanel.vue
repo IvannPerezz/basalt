@@ -136,13 +136,13 @@ const actions = (server: Server): MenuItem[] => [
       <UiButton :disabled="busy" @click="edit()"><Plus /> {{ t('servers.add') }}</UiButton>
     </div>
     <div class="places">
-      <StateMessage v-if="failure" alert :icon="SearchX" :title="t('state.failed')" :text="failure">
+      <StateMessage v-if="failure" fill alert :icon="SearchX" :title="t('state.failed')" :text="failure">
         <UiButton @click="load">{{ t('state.retry') }}</UiButton>
       </StateMessage>
       <div v-else-if="!servers" class="grid gap-2 p-3" aria-busy="true">
         <SkeletonBox v-for="i in 3" :key="i" class="h-14" />
       </div>
-      <StateMessage v-else-if="!servers.length" :icon="ServerIcon" :title="t('servers.empty')" :text="t('servers.empty_help')" />
+      <StateMessage v-else-if="!servers.length" fill :icon="ServerIcon" :title="t('servers.empty')" :text="t('servers.empty_help')" />
       <ul v-else>
         <PlaceRow
           v-for="server in servers"

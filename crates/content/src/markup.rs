@@ -25,6 +25,10 @@ static CURSEFORGE: LazyLock<Builder<'static>> =
 
 fn cleaner(site: &'static str) -> Builder<'static> {
     let mut cleaner = Builder::default();
+    // Many descriptions are centered.
+    for element in ["p", "div", "h1", "h2", "h3", "h4", "h5", "h6"] {
+        cleaner.add_tag_attribute_values(element, "align", ["left", "center", "right"]);
+    }
     cleaner
         .url_schemes(["http", "https"].into())
         .url_relative(UrlRelative::Custom(Box::new(Site(site))))
@@ -80,6 +84,13 @@ mod tests {
             "{page}"
         );
         assert!(page.contains("href=\"https://example.com\""), "{page}");
+    }
+
+    #[test]
+    fn keeps_what_is_centered() {
+        let page = render("<p align=\"center\">a</p>\n\n<p align=\"x\" class=\"y\">b</p>");
+        assert!(page.contains("<p align=\"center\">a</p>"), "{page}");
+        assert!(page.contains("<p>b</p>"), "{page}");
     }
 
     #[test]

@@ -290,7 +290,7 @@ const over = useDrops((paths) => {
     </div>
 
     <div class="files">
-      <StateMessage v-if="failure" alert :icon="SearchX" :title="t('state.failed')" :text="failure">
+      <StateMessage v-if="failure" fill alert :icon="SearchX" :title="t('state.failed')" :text="failure">
         <UiButton @click="load">{{ t('state.retry') }}</UiButton>
       </StateMessage>
       <div v-else-if="!list" class="grid gap-2 p-3" aria-busy="true">
@@ -298,6 +298,7 @@ const over = useDrops((paths) => {
       </div>
       <StateMessage
         v-else-if="!mine.length"
+        fill
         :icon="PackageOpen"
         :title="t(`content.empty.${kind}`)"
         :text="t(kind === 'mod' && !instance.loader ? 'content.vanilla_help' : 'content.empty_help')"

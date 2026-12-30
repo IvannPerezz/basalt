@@ -111,13 +111,13 @@ const actions = (world: World): MenuItem[] => [
       <UiButton @click="backups = true"><Archive /> {{ t('worlds.backups') }}</UiButton>
     </div>
     <div class="places">
-      <StateMessage v-if="failure" alert :icon="SearchX" :title="t('state.failed')" :text="failure">
+      <StateMessage v-if="failure" fill alert :icon="SearchX" :title="t('state.failed')" :text="failure">
         <UiButton @click="load">{{ t('state.retry') }}</UiButton>
       </StateMessage>
       <div v-else-if="!worlds" class="grid gap-2 p-3" aria-busy="true">
         <SkeletonBox v-for="i in 3" :key="i" class="h-14" />
       </div>
-      <StateMessage v-else-if="!worlds.list.length" :icon="Earth" :title="t('worlds.empty')" :text="t('worlds.empty_help')" />
+      <StateMessage v-else-if="!worlds.list.length" fill :icon="Earth" :title="t('worlds.empty')" :text="t('worlds.empty_help')" />
       <ul v-else>
         <PlaceRow v-for="world in worlds.list" :key="world.folder" :icon="world.icon" :fallback="Earth" :title="world.name">
           {{ about(world) }}

@@ -201,6 +201,7 @@ const folder = () => commands.openPlace({ type: 'instance', id: instance.id }).c
       <p v-if="failure" role="alert" class="p-4 text-(--danger-text)">{{ failure }}</p>
       <StateMessage
         v-else-if="!rows.length"
+        fill
         :icon="TextSearch"
         :title="t('logs.empty')"
         :text="t('logs.empty_help')"

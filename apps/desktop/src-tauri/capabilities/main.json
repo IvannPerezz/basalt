@@ -40,6 +40,7 @@
     "allow-project-names",
     "allow-project-versions",
     "allow-project-version",
+    "allow-project-changes",
     "allow-content",
     "allow-identify-content",
     "allow-worlds",

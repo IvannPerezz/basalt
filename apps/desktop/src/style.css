@@ -235,6 +235,36 @@ main::-webkit-scrollbar-track {
   outline: none;
   user-select: text;
 }
+/* Sections in a column. */
+.side-tab {
+  display: flex;
+  height: 38px;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--r-pill);
+  padding: 0 14px;
+  color: var(--text);
+  cursor: default;
+  font-weight: 600;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.side-tab:hover {
+  background: var(--plain);
+  color: var(--text-strong);
+}
+.side-tab.on {
+  background: var(--plain-hover);
+  color: var(--text-strong);
+}
+[data-design='basalt'] .side-tab {
+  border-radius: var(--r-button);
+}
+[data-design='basalt'] .side-tab.on {
+  background: var(--slab);
+  color: var(--on-accent);
+}
 ::placeholder {
   color: var(--text-soft);
 }

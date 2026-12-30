@@ -16,8 +16,9 @@ use tokio_util::sync::CancellationToken;
 pub use curseforge::{CurseForge, CurseForgeTransport, Direct, fingerprint};
 pub use jar::{ModInfo, read_mod, read_plugin};
 pub use model::{
-    Category, Channel, Dependency, DependencyKind, File, Hit, License, Link, LinkKind, LocalFile,
-    Picture, Project, ProjectKind, SearchPage, SearchQuery, Sort, Source, Version, VersionFilter,
+    Author, Category, Channel, Dependency, DependencyKind, Environment, File, Hit, License, Link,
+    LinkKind, LocalFile, Picture, Project, ProjectKind, SearchPage, SearchQuery, Sort, Source,
+    Version, VersionFilter,
 };
 pub use modrinth::Modrinth;
 pub use resolve::{Installed, Optional, Plan, Planned, Problem, Request, Target, pick, resolve};

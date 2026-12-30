@@ -12,8 +12,8 @@ export interface Filters {
   text: string
   sort: Sort
   page: number
-  /** Nothing means any. */
-  game: string
+  /** Any of them. */
+  games: string[]
   loaders: string[]
   categories: string[]
   clientOnly: boolean
@@ -25,7 +25,7 @@ export const filters = reactive<Filters>({
   text: '',
   sort: 'relevance',
   page: 0,
-  game: '',
+  games: [],
   loaders: [],
   categories: [],
   clientOnly: false,
@@ -38,23 +38,23 @@ export const filters = reactive<Filters>({
  */
 export function toQuery(
   kind: Shelf,
-  { text, sort, page, game, loaders, categories, clientOnly, openSource }: Filters,
+  { text, sort, page, games, loaders, categories, clientOnly, openSource }: Filters,
   instance?: Pick<InstanceView, 'game' | 'loader'>,
   source: Choice = 'modrinth',
   server?: Pick<PluginServer, 'game' | 'software'>,
 ): SearchQuery {
   const modrinth = source === 'modrinth'
-  const own = modrinth || game ? loaders : []
+  const own = modrinth || games.length ? loaders : []
   const preset = instance && kind === 'mod' ? modLoaders(instance) : server && pluginLoaders(server)
   const target = instance ?? server
-  const version = target ? target.game : game
   return {
     text: text.trim(),
     kind,
     sort,
     offset: page * PAGE,
     limit: PAGE,
-    games: version ? [version] : [],
+    // A proxy has no version.
+    games: target ? [target.game ?? []].flat() : games,
     loaders: preset ?? own,
     categories: source === 'both' ? [] : categories,
     client_only: modrinth && clientOnly && kind === 'mod',

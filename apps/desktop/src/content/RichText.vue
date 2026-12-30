@@ -5,7 +5,11 @@ import { report } from '../errors'
 import { commands } from '../ipc/bindings'
 
 /** Text of a project. `html` must come from the core, which already removed what can do harm. */
-defineProps<{ html: string }>()
+defineProps<{
+  html: string
+  /** The whole description of a project, with the titles and lines of a page. */
+  page?: boolean
+}>()
 const router = useRouter()
 
 /** Nothing can navigate this window: projects open here and the rest in the browser. */
@@ -23,7 +27,7 @@ function follow(event: MouseEvent): void {
 
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -- see `crates/content/src/markup.rs` -->
-  <div class="rich" @click="follow" @auxclick.prevent="follow" v-html="html" />
+  <div class="rich" :class="{ page }" @click="follow" @auxclick.prevent="follow" v-html="html" />
 </template>
 
 <style scoped>
@@ -45,6 +49,25 @@ function follow(event: MouseEvent): void {
 }
 .rich :deep(:is(h1, h2, h3)) {
   margin-top: 1.4em;
+}
+.page {
+  line-height: 1.6;
+}
+.page :deep(h1) {
+  font-size: 2em;
+}
+.page :deep(h2) {
+  font-size: 1.6em;
+}
+.page :deep(h3) {
+  font-size: 1.3em;
+}
+.page :deep(h4) {
+  font-size: 1.1em;
+}
+.page :deep(:is(h1, h2)) {
+  border-bottom: 1px solid var(--plain-line);
+  padding-bottom: 0.35em;
 }
 .rich :deep(> :first-child) {
   margin-top: 0;

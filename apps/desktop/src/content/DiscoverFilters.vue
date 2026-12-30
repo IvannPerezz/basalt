@@ -1,28 +1,29 @@
 <script setup lang="ts">
+import { Code, Monitor, Search, X } from '@lucide/vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { loaderNames } from '../instance/loaders'
-import type { Choice } from '../instance/PickList.vue'
-import VersionPicker from '../instance/VersionPicker.vue'
 import { commands, type GameVersion } from '../ipc/bindings'
 import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiButton from '../ui/UiButton.vue'
-import UiChip from '../ui/UiChip.vue'
-import { softwareNames } from '../servers/software'
 import { categoryIcon } from './categoryIcons'
 import { categories, loadCategories, useCategoryName } from './categories'
+import FilterGroup from './FilterGroup.vue'
+import FilterRow from './FilterRow.vue'
 import { loadersOf, type Shelf } from './kinds'
+import { platformsOf } from './platforms'
 import { filters } from './search'
 import { source } from './sources'
 
 /** With an instance or a server, its version and loader are used instead of asking for them. */
-const { kind, preset } = defineProps<{ kind: Shelf; preset: boolean }>()
+const { kind, preset } = defineProps<{ kind: Shelf; preset: boolean; /** How many are on. */ active: number }>()
+const emit = defineEmits<{ clear: [] }>()
 const { t } = useI18n()
 const nameOf = useCategoryName()
 
 const games = ref<GameVersion[]>([])
 const everything = ref(false)
+const wanted = ref('')
 onMounted(async () => {
   try {
     games.value = await commands.gameVersions()
@@ -35,13 +36,18 @@ const mine = computed(() => (source.value === 'both' ? [] : categories[source.va
 watch(source, (now) => void (now !== 'both' && loadCategories(now)), { immediate: true })
 /** CurseForge only looks for a loader together with a version. */
 const loaders = computed(() => {
-  if (source.value === 'modrinth') return loadersOf[kind]
-  return filters.game && (kind === 'mod' || kind === 'modpack') ? loadersOf[kind] : []
+  const usable = source.value === 'modrinth' || (filters.games.length && (kind === 'mod' || kind === 'modpack'))
+  return usable ? loadersOf[kind].flatMap((loader) => platformsOf([loader]).map((one) => ({ ...one, loader }))) : []
 })
-const gameChoices = computed<Choice[]>(() =>
-  games.value.filter((one) => everything.value || one.kind === 'release').map(({ id }) => ({ value: id })),
+/** The chosen ones are always there, or it would not be possible to remove them. */
+const gameChoices = computed(() =>
+  games.value
+    .filter(
+      ({ id, kind: type }) =>
+        filters.games.includes(id) || ((everything.value || type === 'release') && id.includes(wanted.value.trim())),
+    )
+    .map(({ id }) => id),
 )
-const names: Record<string, string> = { ...loaderNames, ...softwareNames, iris: 'Iris', optifine: 'OptiFine' }
 const groups = computed(() => {
   const all = mine.value.filter((one) => one.kind === kind)
   return [...new Set(all.map((one) => one.group))].map((group) => ({
@@ -54,74 +60,93 @@ const groups = computed(() => {
 function set(change: Partial<typeof filters>): void {
   Object.assign(filters, change, { page: 0 })
 }
-function toggle(list: 'loaders' | 'categories', name: string, on: boolean): void {
-  set({ [list]: on ? [...filters[list], name] : filters[list].filter((one) => one !== name) })
+/** The most versions that CurseForge takes in one search. */
+const MOST = 4
+function toggle(list: 'games' | 'loaders' | 'categories', name: string, on: boolean): void {
+  const next = on ? [...filters[list], name] : filters[list].filter((one) => one !== name)
+  set({ [list]: list === 'games' && source.value !== 'modrinth' ? next.slice(-MOST) : next })
 }
 </script>
 
 <template>
-  <div class="grid gap-5">
-    <section v-if="!preset" class="grid gap-2">
-      <VersionPicker
-        :model-value="filters.game"
-        :choices="gameChoices"
-        :label="t('discover.version')"
-        :empty="t('discover.any')"
-        @update:model-value="set({ game: $event })"
-      >
-        <div class="mt-3 flex items-center justify-between gap-2">
-          <label class="flex items-center gap-2.5">
-            <ToggleSwitch v-model="everything" label="Snapshots" /> Snapshots
-          </label>
-          <UiButton :disabled="!filters.game" @click="set({ game: '' })">{{ t('discover.any') }}</UiButton>
-        </div>
-      </VersionPicker>
-    </section>
-    <section v-if="loaders.length && !(preset && (kind === 'mod' || kind === 'plugin'))">
-      <h2 class="mb-2 text-xs text-soft">{{ t(kind === 'plugin' ? 'plugins.software' : 'create.loader') }}</h2>
-      <div class="flex flex-wrap gap-1.5">
-        <UiChip
-          v-for="loader in loaders"
-          :key="loader"
-          :model-value="filters.loaders.includes(loader)"
-          @update:model-value="toggle('loaders', loader, $event)"
-        >
-          {{ names[loader] }}
-        </UiChip>
-      </div>
-    </section>
-    <section v-if="source === 'modrinth'" class="grid gap-2.5">
-      <label v-if="kind === 'mod'" class="flex items-center justify-between gap-3">
-        {{ t('discover.client_only') }}
-        <ToggleSwitch
-          :model-value="filters.clientOnly"
-          :label="t('discover.client_only')"
-          @update:model-value="set({ clientOnly: $event })"
-        />
+  <div class="grid grid-cols-1 content-start gap-2.5">
+    <UiButton v-if="active" class="w-full" @click="emit('clear')"><X /> {{ t('discover.clear') }} · {{ active }}</UiButton>
+    <FilterGroup v-if="!preset" name="games" :title="t('discover.version')" :count="filters.games.length">
+      <label class="field mb-1.5 h-8!">
+        <Search :size="15" />
+        <input v-model="wanted" type="search" :placeholder="t('state.search')" :aria-label="t('state.search')">
       </label>
-      <label class="flex items-center justify-between gap-3">
-        {{ t('discover.open_source') }}
-        <ToggleSwitch
-          :model-value="filters.openSource"
-          :label="t('discover.open_source')"
-          @update:model-value="set({ openSource: $event })"
+      <div class="list">
+        <FilterRow
+          v-for="game in gameChoices"
+          :key="game"
+          :label="game"
+          :model-value="filters.games.includes(game)"
+          @update:model-value="toggle('games', game, $event)"
         />
-      </label>
-    </section>
-    <section v-for="group in groups" :key="group.name">
-      <h2 class="mb-2 text-xs text-soft">{{ nameOf(group.name) }}</h2>
-      <div class="flex flex-wrap gap-1.5">
-        <UiChip
-          v-for="name in group.items"
-          :key="name"
-          :model-value="filters.categories.includes(name)"
-          @update:model-value="toggle('categories', name, $event)"
-        >
-          <span class="flex items-center gap-1.5">
-            <component :is="categoryIcon(name)" :size="14" aria-hidden="true" /> {{ nameOf(name) }}
-          </span>
-        </UiChip>
+        <p v-if="games.length && !gameChoices.length" class="px-3 py-2 text-soft">{{ t('library.nothing') }}</p>
       </div>
-    </section>
+      <label class="mt-2 flex items-center justify-between gap-2.5 px-3">
+        Snapshots <ToggleSwitch v-model="everything" label="Snapshots" />
+      </label>
+    </FilterGroup>
+    <FilterGroup
+      v-if="loaders.length && !(preset && (kind === 'mod' || kind === 'plugin'))"
+      name="loaders"
+      :title="t(kind === 'plugin' ? 'plugins.software' : 'create.loader')"
+      :count="filters.loaders.length"
+    >
+      <FilterRow
+        v-for="{ loader, name, icon } in loaders"
+        :key="loader"
+        :label="name"
+        :icon
+        :model-value="filters.loaders.includes(loader)"
+        @update:model-value="toggle('loaders', loader, $event)"
+      />
+    </FilterGroup>
+    <FilterGroup
+      v-for="group in groups"
+      :key="group.name"
+      :name="group.name"
+      :title="nameOf(group.name)"
+      :count="group.items.filter((name) => filters.categories.includes(name)).length"
+    >
+      <FilterRow
+        v-for="name in group.items"
+        :key="name"
+        :label="nameOf(name)"
+        :icon="categoryIcon(name)"
+        :model-value="filters.categories.includes(name)"
+        @update:model-value="toggle('categories', name, $event)"
+      />
+    </FilterGroup>
+    <FilterGroup
+      v-if="source === 'modrinth'"
+      name="more"
+      :title="t('discover.more')"
+      :count="Number(filters.clientOnly && kind === 'mod') + Number(filters.openSource)"
+    >
+      <FilterRow
+        v-if="kind === 'mod'"
+        :label="t('discover.client_only')"
+        :icon="Monitor"
+        :model-value="filters.clientOnly"
+        @update:model-value="set({ clientOnly: $event })"
+      />
+      <FilterRow
+        :label="t('discover.open_source')"
+        :icon="Code"
+        :model-value="filters.openSource"
+        @update:model-value="set({ openSource: $event })"
+      />
+    </FilterGroup>
   </div>
 </template>
+
+<style scoped>
+.list {
+  max-height: 212px;
+  overflow-y: auto;
+}
+</style>

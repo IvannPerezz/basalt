@@ -37,12 +37,13 @@ const current = computed(() => sections[index.value] ?? sections[0])
 </script>
 
 <template>
-  <div class="mx-auto grid max-w-5xl grid-cols-[190px_1fr] items-start gap-8 p-6">
-    <nav class="sticky top-2 grid gap-1" :aria-label="t('nav.settings')">
+  <!-- What moves is clipped, or it would show the scrollbar for a moment. -->
+  <div class="mx-auto grid min-h-full max-w-5xl grid-cols-[190px_1fr] items-start gap-8 overflow-y-clip p-6">
+    <nav class="sticky top-6 grid gap-1" :aria-label="t('nav.settings')">
       <RouterLink
         v-for="{ name, icon } in sections"
         :key="name"
-        class="section"
+        class="side-tab"
         :class="{ on: name === current.name }"
         :aria-current="name === current.name ? 'page' : undefined"
         :to="{ name: 'settings', params: { section: name } }"
@@ -52,40 +53,9 @@ const current = computed(() => sections[index.value] ?? sections[0])
         <component :is="icon" :size="18" /> {{ t(`settings.${name}`) }}
       </RouterLink>
     </nav>
-    <TabPanel :index role="region" :aria-label="t(`settings.${current.name}`)" class="min-w-0 pb-10">
+    <TabPanel :index vertical role="region" :aria-label="t(`settings.${current.name}`)" class="min-w-0 pb-10">
       <h1 class="mb-5 text-xl">{{ t(`settings.${current.name}`) }}</h1>
       <component :is="current.view" />
     </TabPanel>
   </div>
 </template>
-
-<style scoped>
-.section {
-  display: flex;
-  height: 38px;
-  align-items: center;
-  gap: 10px;
-  border-radius: var(--r-pill);
-  padding: 0 14px;
-  cursor: default;
-  font-weight: 600;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-.section:hover {
-  background: var(--plain);
-  color: var(--text-strong);
-}
-.section.on {
-  background: var(--plain-hover);
-  color: var(--text-strong);
-}
-:global([data-design='basalt'] a.section) {
-  border-radius: var(--r-button);
-}
-:global([data-design='basalt'] a.section.on) {
-  background: var(--slab);
-  color: var(--on-accent);
-}
-</style>

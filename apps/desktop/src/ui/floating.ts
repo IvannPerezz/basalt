@@ -3,6 +3,8 @@ import { nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vu
 import { motionFeel, motionOf, usePresence } from '../motion'
 
 const MARGIN = 8
+/** The space at the sides of a page. What would enter it lines up with the other side of its button. */
+const GUTTER = 24
 
 /**
  * Something that floats next to the button that opens it, or next to the pointer. The template
@@ -40,7 +42,7 @@ export function useFloating(fit = false) {
     // If it fits on no side, it covers the button.
     const lowest = Math.max(MARGIN, innerHeight - MARGIN - height)
     const top = above ? from.top - height - 6 : Math.min(from.bottom + 6, lowest)
-    const wanted = from.left + width > innerWidth - MARGIN ? from.right - width : from.left
+    const wanted = from.left + width > innerWidth - GUTTER ? from.right - width : from.left
     const left = Math.max(MARGIN, wanted)
     element.style.left = `${left}px`
     element.style.top = `${top}px`

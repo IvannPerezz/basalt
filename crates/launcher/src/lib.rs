@@ -56,7 +56,7 @@ pub use content::{
     ChangeKind, Chosen, ContentChange, ContentItem, ContentList, ContentRequest, ExportChoices,
     ExportEntry, ExportRequest, GameChange, InstallPlan, OptionalItem, PackAction, PackItem,
     PackLink, PackPlan, PackSource, PlanItem, PlanProblem, PluginServer, ProjectRef, ServerForm,
-    ServerGuess, Software, Stopped, Update,
+    ServerGuess, Software, Stopped, Update, VersionChanges,
 };
 pub use curseforge::CurseForgeKey;
 pub use files::{FileEntry, Screenshot, TextFile};

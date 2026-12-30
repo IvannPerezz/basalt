@@ -3,8 +3,11 @@ import { nextTick, useTemplateRef, watch } from 'vue'
 
 import { motionOf } from '../motion'
 
-/** The content enters from the side of the chosen tab. `index` is the position of that tab. */
-const { index } = defineProps<{ index: number }>()
+/**
+ * The content enters from the side of the chosen tab, or from below or above if they are in a column.
+ * `index` is the position of that tab.
+ */
+const { index, vertical = false } = defineProps<{ index: number; vertical?: boolean }>()
 const panel = useTemplateRef('panel')
 
 watch(
@@ -13,8 +16,9 @@ watch(
     await nextTick()
     if (!panel.value) return
     const motion = motionOf(panel.value)
-    motion.set({ x: Math.sign(now - before) * 28, opacity: 0 })
-    void motion.to({ x: 0 }, 'bouncy')
+    const side = Math.sign(now - before)
+    motion.set(vertical ? { y: side * 48, opacity: 0 } : { x: side * 28, opacity: 0 })
+    void motion.to(vertical ? { y: 0 } : { x: 0 }, 'bouncy')
     void motion.to({ opacity: 1 }, 'ui')
   },
 )

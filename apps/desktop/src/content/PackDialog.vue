@@ -68,7 +68,7 @@ async function newest(project: string): Promise<string> {
   const all = await commands.projectVersions(project)
   const fits = all.filter(
     (one) =>
-      (!filters.game || one.games.includes(filters.game)) &&
+      (!filters.games.length || one.games.some((game) => filters.games.includes(game))) &&
       (!filters.loaders.length || one.loaders.some((loader) => filters.loaders.includes(loader))),
   )
   const some = !instance.value && fits.length ? fits : all

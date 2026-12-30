@@ -4,8 +4,8 @@ use serde::Deserialize;
 
 use super::{Classes, identifier};
 use crate::{
-    Channel, Dependency, DependencyKind, File, Hit, License, Link, LinkKind, Picture, Project,
-    ProjectKind, Source, Version, markup::allowed_picture,
+    Author, Channel, Dependency, DependencyKind, File, Hit, License, Link, LinkKind, Picture,
+    Project, ProjectKind, Source, Version, markup::allowed_picture,
 };
 
 /// Loaders by their number in the API.
@@ -233,7 +233,18 @@ impl ApiMod {
             description: self.summary,
             body,
             icon_url: picture(self.logo.and_then(|logo| logo.thumbnail_url)),
-            authors: self.authors.into_iter().map(|author| author.name).collect(),
+            authors: self
+                .authors
+                .into_iter()
+                .map(|author| Author {
+                    name: author.name,
+                    role: None,
+                    owner: false,
+                    picture: None,
+                })
+                .collect(),
+            // Nor where it works.
+            environments: Vec::new(),
             downloads: count(self.download_count),
             follows: self.thumbs_up_count,
             published: self.date_created,

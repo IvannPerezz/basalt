@@ -76,7 +76,8 @@ const sources = computed(() =>
 )
 /** Categories have other names in each source. */
 function from(value: (typeof SOURCES)[number]): void {
-  Object.assign(filters, { page: 0, categories: [] })
+  // CurseForge takes fewer versions.
+  Object.assign(filters, { page: 0, categories: [], games: filters.games.slice(-4) })
   source.value = value
 }
 
@@ -101,7 +102,7 @@ const active = computed(
     (server.value || (instance.value && kind.value === 'mod') ? 0 : query.value.loaders.length) +
     Number(query.value.client_only) +
     Number(query.value.open_source) +
-    Number(Boolean(filters.game && !preset.value)),
+    (preset.value ? 0 : filters.games.length),
 )
 const key = computed(() => JSON.stringify([source.value, query.value]))
 const failure = ref<unknown>()
@@ -176,11 +177,18 @@ function install({ id, title, icon_url = null }: Hit): void {
   else if (kind.value === 'plugin') openPlugin({ project, server: server.value?.id })
   else openInstall({ project, kinds: [kind.value], instance: instance.value?.id })
 }
+/** With a large zoom there is no room for a column, so the filters are behind a button. */
+const room = matchMedia('(width >= 860px)')
+const wide = ref(room.matches)
+const measure = () => (wide.value = room.matches)
+room.addEventListener('change', measure)
+onBeforeUnmount(() => room.removeEventListener('change', measure))
+
 function clear(): void {
   Object.assign(filters, {
     text: '',
     page: 0,
-    game: '',
+    games: [],
     loaders: [],
     categories: [],
     clientOnly: false,
@@ -190,7 +198,7 @@ function clear(): void {
 </script>
 
 <template>
-  <div class="mx-auto grid max-w-6xl content-start gap-4 p-6">
+  <div class="mx-auto grid max-w-7xl content-start gap-4 p-6">
     <h1 class="sr-only">{{ t('nav.discover') }}</h1>
     <header class="flex flex-wrap items-center justify-between gap-3">
       <UiTabs :model-value="kind" :options="kinds" :label="t('content.kind')" @update:model-value="show" />
@@ -215,13 +223,13 @@ function clear(): void {
           @input="filters.page = 0"
         >
       </label>
-      <UiPopover :label="t('discover.filters')">
+      <UiPopover v-if="!wide" :label="t('discover.filters')">
         <template #default="{ toggle, attrs }">
           <UiButton v-bind="attrs" @click="toggle">
             <ListFilter /> {{ t('discover.filters') }}<template v-if="active"> · {{ active }}</template>
           </UiButton>
         </template>
-        <template #panel><DiscoverFilters :kind :preset /></template>
+        <template #panel><DiscoverFilters :kind :preset :active @clear="clear" /></template>
       </UiPopover>
       <UiTabs
         v-if="hasCurseForge"
@@ -240,52 +248,78 @@ function clear(): void {
       <UiTabs v-model="layout" :options="layouts" :label="t('library.layout.label')" role="radiogroup" />
     </div>
 
-    <StateMessage v-if="vanilla" :icon="SearchX" :title="t('discover.vanilla')" :text="t('discover.vanilla_help')" />
-    <StateMessage v-else-if="failure" alert :icon="WifiOff" :title="t('state.failed')" :text="errorText(failure)">
-      <UiButton @click="search">{{ t('state.retry') }}</UiButton>
-    </StateMessage>
-    <div v-else-if="!page" class="grid gap-3" aria-busy="true">
-      <SkeletonBox v-for="i in 6" :key="i" class="h-24" />
-    </div>
-    <StateMessage
-      v-else-if="!page.hits.length"
-      :icon="SearchX"
-      :title="t('library.nothing')"
-      :text="t('library.nothing_help')"
-    >
-      <UiButton @click="clear">{{ t('discover.clear') }}</UiButton>
-    </StateMessage>
-    <template v-else>
-      <p v-if="page.failed" role="alert" class="flex items-center gap-3 text-(--warn-text)">
-        <TriangleAlert :size="16" class="flex-none" /> {{ t('discover.one_failed', { name: names[page.failed] }) }}
-        <UiButton @click="search">{{ t('state.retry') }}</UiButton>
-      </p>
-      <div class="results" :class="[layout, { stale: loading }]" :aria-busy="loading">
-        <HitCard
-          v-for="hit in page.hits"
-          :key="hit.id"
-          :hit
-          :layout
-          :from="source === 'both' ? names[hit.source] : undefined"
-          :to="place(hit)"
-          :installed="installed(hit)"
-          @install="install(hit)"
-        />
+    <div class="columns" :class="{ wide }">
+      <div class="grid min-w-0 content-start gap-4">
+        <StateMessage v-if="vanilla" :icon="SearchX" :title="t('discover.vanilla')" :text="t('discover.vanilla_help')" />
+        <StateMessage v-else-if="failure" alert :icon="WifiOff" :title="t('state.failed')" :text="errorText(failure)">
+          <UiButton @click="search">{{ t('state.retry') }}</UiButton>
+        </StateMessage>
+        <div v-else-if="!page" class="grid gap-3" aria-busy="true">
+          <SkeletonBox v-for="i in 6" :key="i" class="h-24" />
+        </div>
+        <StateMessage
+          v-else-if="!page.hits.length"
+          :icon="SearchX"
+          :title="t('library.nothing')"
+          :text="t('library.nothing_help')"
+        >
+          <UiButton @click="clear">{{ t('discover.clear') }}</UiButton>
+        </StateMessage>
+        <template v-else>
+          <p v-if="page.failed" role="alert" class="flex items-center gap-3 text-(--warn-text)">
+            <TriangleAlert :size="16" class="flex-none" /> {{ t('discover.one_failed', { name: names[page.failed] }) }}
+            <UiButton @click="search">{{ t('state.retry') }}</UiButton>
+          </p>
+          <div class="results" :class="[layout, { stale: loading }]" :aria-busy="loading">
+            <HitCard
+              v-for="hit in page.hits"
+              :key="hit.id"
+              :hit
+              :layout
+              :from="source === 'both' ? names[hit.source] : undefined"
+              :to="place(hit)"
+              :installed="installed(hit)"
+              @install="install(hit)"
+            />
+          </div>
+          <nav v-if="pages > 1" class="flex items-center justify-center gap-3" :aria-label="t('discover.pages')">
+            <UiButton icon :aria-label="t('discover.previous')" :disabled="filters.page === 0" @click="turn(-1)">
+              <ChevronLeft />
+            </UiButton>
+            <span class="tabular-nums">{{ t('discover.page', { page: filters.page + 1, pages }) }}</span>
+            <UiButton icon :aria-label="t('discover.next')" :disabled="filters.page + 1 >= pages" @click="turn(1)">
+              <ChevronRight />
+            </UiButton>
+          </nav>
+        </template>
       </div>
-      <nav v-if="pages > 1" class="flex items-center justify-center gap-3" :aria-label="t('discover.pages')">
-        <UiButton icon :aria-label="t('discover.previous')" :disabled="filters.page === 0" @click="turn(-1)">
-          <ChevronLeft />
-        </UiButton>
-        <span class="tabular-nums">{{ t('discover.page', { page: filters.page + 1, pages }) }}</span>
-        <UiButton icon :aria-label="t('discover.next')" :disabled="filters.page + 1 >= pages" @click="turn(1)">
-          <ChevronRight />
-        </UiButton>
-      </nav>
-    </template>
+      <aside v-if="wide" class="filters" :aria-label="t('discover.filters')">
+        <DiscoverFilters :kind :preset :active @clear="clear" />
+      </aside>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.columns.wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 16px;
+}
+/* It stays while the results move, and moves on its own if it is longer than the window. A second bar
+   next to the one of the page would be confusing. */
+.filters {
+  position: sticky;
+  top: 8px;
+  align-self: start;
+  max-height: calc(100vh - 68px);
+  scrollbar-width: none;
+  overflow-y: auto;
+  border-radius: var(--r-card);
+}
+.filters::-webkit-scrollbar {
+  display: none;
+}
 .results {
   display: grid;
   gap: 10px;

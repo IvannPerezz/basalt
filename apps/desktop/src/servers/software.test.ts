@@ -16,7 +16,7 @@ describe('servers', () => {
   })
 
   it('limit the search', () => {
-    const chosen = { ...filters, game: '1.8.9', loaders: ['folia'] }
+    const chosen = { ...filters, games: ['1.8.9'], loaders: ['folia'] }
     const loaders = ['paper', 'spigot', 'bukkit']
     expect(toQuery('plugin', chosen, undefined, 'modrinth', paper)).toMatchObject({ games: ['1.21.4'], loaders })
     expect(toQuery('plugin', chosen, undefined, 'modrinth', proxy)).toMatchObject({ games: [], loaders: ['velocity'] })

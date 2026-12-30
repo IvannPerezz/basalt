@@ -102,6 +102,7 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::project_names,
             commands::project_versions,
             commands::project_version,
+            commands::project_changes,
             commands::content,
             commands::identify_content,
             commands::worlds,

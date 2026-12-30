@@ -4,7 +4,11 @@
 use std::{collections::HashMap, sync::Arc};
 
 use basalt_core::error::AppError;
-use futures::future::{join, try_join};
+use futures::{
+    StreamExt, TryStreamExt,
+    future::{join, try_join},
+    stream,
+};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
@@ -117,6 +121,34 @@ impl Sources<'_> {
             Source::Modrinth => self.modrinth.version(id, cancel).await,
             Source::CurseForge => self.curseforge()?.version(id, cancel).await,
         }
+    }
+
+    /// Several versions of one project with their changes, in any order.
+    ///
+    /// # Errors
+    /// As [`Self::search_in`].
+    pub async fn versions_with_changes(
+        &self,
+        ids: &[String],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<Version>, AppError> {
+        let (versions, others) = split(ids, |id| Some(id));
+        let mut found = Vec::new();
+        if !versions.is_empty() {
+            found = self.modrinth.versions_by_id(&versions, cancel).await?;
+        }
+        if !others.is_empty() {
+            // It only gives the changes of one file at a time.
+            let site = self.curseforge()?;
+            let one = |id: String| async move { site.version(&id, cancel).await };
+            let rest: Vec<_> = stream::iter(others)
+                .map(one)
+                .buffered(4)
+                .try_collect()
+                .await?;
+            found.extend(rest);
+        }
+        Ok(found)
     }
 }
 

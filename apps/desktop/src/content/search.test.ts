@@ -8,8 +8,8 @@ const quilt = { game: '26.4.1', loader: { kind: 'quilt', version: '1' } } as con
 
 describe('search', () => {
   it('takes the game and the loader from the instance', () => {
-    const chosen = { ...filters, text: ' sodium ', page: 2, game: '1.8.9', loaders: ['forge'] }
-    expect(toQuery('mod', chosen)).toMatchObject({ text: 'sodium', offset: 40, games: ['1.8.9'], loaders: ['forge'] })
+    const chosen = { ...filters, text: ' sodium ', page: 2, games: ['1.8.9', '1.8.8'], loaders: ['forge'] }
+    expect(toQuery('mod', chosen)).toMatchObject({ text: 'sodium', offset: 40, games: ['1.8.9', '1.8.8'], loaders: ['forge'] })
     expect(toQuery('mod', chosen, quilt)).toMatchObject({ games: ['26.4.1'], loaders: ['quilt', 'fabric'] })
   })
 
@@ -21,7 +21,7 @@ describe('search', () => {
       client_only: false,
       open_source: false,
     })
-    expect(toQuery('mod', { ...chosen, game: '1.20.1' }, undefined, 'both')).toMatchObject({
+    expect(toQuery('mod', { ...chosen, games: ['1.20.1'] }, undefined, 'both')).toMatchObject({
       loaders: ['forge'],
       categories: [],
     })

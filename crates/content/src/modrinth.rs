@@ -11,9 +11,9 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    Category, Channel, ContentProvider, Dependency, DependencyKind, File, Hit, License, Link,
-    LinkKind, LocalFile, Picture, Project, ProjectKind, SearchPage, SearchQuery, Sort, Source,
-    Version, VersionFilter,
+    Author, Category, Channel, ContentProvider, Dependency, DependencyKind, Environment, File, Hit,
+    License, Link, LinkKind, LocalFile, Picture, Project, ProjectKind, SearchPage, SearchQuery,
+    Sort, Source, Version, VersionFilter,
     markup::{allowed_picture, render},
 };
 
@@ -72,6 +72,12 @@ struct ApiProject {
     #[serde(default)]
     loaders: Vec<String>,
     #[serde(default)]
+    environment: Vec<String>,
+    #[serde(default)]
+    client_side: String,
+    #[serde(default)]
+    server_side: String,
+    #[serde(default)]
     gallery: Vec<ApiPicture>,
     issues_url: Option<String>,
     source_url: Option<String>,
@@ -106,11 +112,16 @@ struct ApiDonation {
 
 #[derive(Deserialize)]
 struct ApiMember {
+    #[serde(default)]
+    role: String,
+    #[serde(default)]
+    ordering: i64,
     user: ApiUser,
 }
 #[derive(Deserialize)]
 struct ApiUser {
     username: String,
+    avatar_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -168,6 +179,43 @@ fn picture(url: Option<String>) -> Option<String> {
     url.filter(|url| allowed_picture(url))
 }
 
+/// What the site says for each answer. The older pair is only for projects that have not been reviewed.
+fn environments(found: &ApiProject) -> Vec<Environment> {
+    use Environment::{Both, Client, Server, Singleplayer};
+    let places: &[Environment] = match found.environment.first().map_or("", String::as_str) {
+        "client_and_server" => &[Both],
+        "client_only" => &[Client],
+        "client_only_server_optional" => &[Client, Both],
+        "singleplayer_only" => &[Singleplayer],
+        "server_only" => &[Server, Singleplayer],
+        "server_only_client_optional" => &[Server, Both],
+        "dedicated_server_only" => &[Server],
+        "client_or_server" => &[Client, Server],
+        "client_or_server_prefers_both" => &[Client, Server, Both],
+        _ => match (found.client_side.as_str(), found.server_side.as_str()) {
+            ("required", "required") => &[Both],
+            ("required" | "optional", "unsupported") => &[Client],
+            ("unsupported", "required" | "optional") => &[Server],
+            ("required", "optional") => &[Client, Both],
+            ("optional", "required") => &[Server, Both],
+            ("optional", "optional") => &[Client, Server, Both],
+            _ => &[],
+        },
+    };
+    places.to_vec()
+}
+
+impl From<ApiMember> for Author {
+    fn from(member: ApiMember) -> Self {
+        Self {
+            owner: member.role == "Owner",
+            role: Some(member.role).filter(|role| !role.is_empty()),
+            name: member.user.username,
+            picture: picture(member.user.avatar_url),
+        }
+    }
+}
+
 fn kind_name(kind: ProjectKind) -> &'static str {
     match kind {
         ProjectKind::Mod => "mod",
@@ -198,6 +246,7 @@ impl From<ApiHit> for Hit {
 
 impl From<ApiProject> for Project {
     fn from(found: ApiProject) -> Self {
+        let environments = environments(&found);
         let mut gallery = found.gallery;
         gallery.sort_by_key(|picture| picture.ordering);
         let own = format!("https://modrinth.com/project/{}", found.id);
@@ -243,6 +292,7 @@ impl From<ApiProject> for Project {
             categories: [found.categories, found.additional_categories].concat(),
             games: found.game_versions,
             loaders: found.loaders,
+            environments,
             gallery: gallery
                 .into_iter()
                 .filter(|one| allowed_picture(&one.url))
@@ -473,16 +523,14 @@ impl ContentProvider for Modrinth {
     async fn project(&self, id: &str, cancel: &CancellationToken) -> Result<Project, AppError> {
         let id = check(id)?;
         let (project, members) = (format!("project/{id}"), format!("project/{id}/members"));
-        let (found, team) = try_join(
+        let (found, mut team) = try_join(
             self.get::<ApiProject>(&project, &[], cancel),
             self.get::<Vec<ApiMember>>(&members, &[], cancel),
         )
         .await?;
         let mut project = Project::from(found);
-        project.authors = team
-            .into_iter()
-            .map(|member| member.user.username)
-            .collect();
+        team.sort_by_key(|member| (member.role != "Owner", member.ordering));
+        project.authors = team.into_iter().map(Author::from).collect();
         Ok(project)
     }
 
@@ -643,6 +691,38 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_owner_is_first_and_pictures_of_other_sites_are_left_out() {
+        let server = MockServer::start().await;
+        let member = |role: &str, name: &str, avatar: &str| json!({ "role": role, "ordering": 0, "user": { "username": name, "avatar_url": avatar } });
+        let team = json!([
+            member("Artist", "b", "https://cdn.modrinth.com/b.webp"),
+            member("Owner", "a", "https://avatars.example/a.png"),
+        ]);
+        let mut project: serde_json::Value =
+            serde_json::from_str(&fixture("project_sodium")).unwrap();
+        // A project without the newer value.
+        project["environment"] = json!([]);
+        project["client_side"] = json!("optional");
+        project["server_side"] = json!("required");
+        for (place, answer) in [("/project/x", project), ("/project/x/members", team)] {
+            Mock::given(path(place))
+                .respond_with(ResponseTemplate::new(200).set_body_json(answer))
+                .mount(&server)
+                .await;
+        }
+        let found = modrinth(&server)
+            .project("x", &CancellationToken::new())
+            .await
+            .unwrap();
+        let [owner, artist] = &found.authors[..] else {
+            panic!("{:?}", found.authors)
+        };
+        assert!(owner.owner && owner.name == "a" && owner.picture.is_none());
+        assert!(!artist.owner && artist.picture.is_some());
+        assert_eq!(found.environments, [Environment::Server, Environment::Both]);
+    }
+
+    #[tokio::test]
     async fn reads_real_answers() {
         let server = MockServer::start().await;
         let answer =
@@ -678,7 +758,9 @@ mod tests {
         );
         assert_eq!(sodium.kinds, [ProjectKind::Mod]);
         assert_eq!(sodium.license.name, "Polyform Shield 1.0.0");
-        assert!(!sodium.authors.is_empty() && !sodium.gallery.is_empty());
+        assert_eq!(sodium.authors[0].role.as_deref(), Some("Maintainer"));
+        assert_eq!(sodium.environments, [Environment::Client]);
+        assert!(!sodium.gallery.is_empty());
         assert_eq!(sodium.links[0].kind, LinkKind::Page);
         assert!(sodium.body.contains("<p>"));
 

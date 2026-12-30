@@ -19,7 +19,8 @@ use basalt_launcher::{
     Launcher, LoaderVersionId, LogFile, LogKind, LogPlace, ManualFile, NewInstance, NewLook,
     OtherInstances, PackPlan, PackSource, PlayTarget, PluginServer, ProjectRef, RecentPlace,
     SavedSkin, Screenshot, Server, ServerForm, ServerGuess, ServerPlace, ServerStatus, Settings,
-    SharedLog, SkinFile, StorageUse, TextFile, Update, Worlds, has_discord, total_memory_mb,
+    SharedLog, SkinFile, StorageUse, TextFile, Update, VersionChanges, Worlds, has_discord,
+    total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -394,6 +395,14 @@ pub async fn project_versions(core: State<'_, Core>, id: String) -> Result<Vec<V
 #[tauri::command]
 pub async fn project_version(core: State<'_, Core>, id: String) -> Result<Version> {
     Ok(core.get()?.project_version(&id).await?)
+}
+
+#[tauri::command]
+pub async fn project_changes(
+    core: State<'_, Core>,
+    ids: Vec<String>,
+) -> Result<Vec<VersionChanges>> {
+    Ok(core.get()?.project_changes(&ids).await?)
 }
 
 #[tauri::command]

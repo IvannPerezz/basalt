@@ -48,7 +48,7 @@ pub(crate) use pack::{Opened, PackState};
 pub use pack::{PackAction, PackItem, PackLink, PackPlan, PackSource};
 pub use plan::{
     Chosen, ContentRequest, GameChange, InstallPlan, OptionalItem, PlanItem, PlanProblem,
-    ProjectRef, Stopped, Update,
+    ProjectRef, Stopped, Update, VersionChanges,
 };
 pub(crate) use plugins::Known;
 pub use plugins::{PluginServer, ServerForm, ServerGuess, Software};
@@ -407,6 +407,20 @@ impl Launcher {
     /// Network errors or an unknown version.
     pub async fn project_version(&self, id: &str) -> Result<Version, AppError> {
         self.sources().version(id, &CancellationToken::new()).await
+    }
+
+    /// What several versions of a project change, in any order.
+    ///
+    /// # Errors
+    /// Network errors.
+    pub async fn project_changes(&self, ids: &[String]) -> Result<Vec<VersionChanges>, AppError> {
+        let never = CancellationToken::new();
+        let found = self.sources().versions_with_changes(ids, &never).await?;
+        let changes = found.into_iter().map(|version| VersionChanges {
+            id: version.id,
+            changelog: version.changelog,
+        });
+        Ok(changes.collect())
     }
 
     /// Names of the worlds of an instance.

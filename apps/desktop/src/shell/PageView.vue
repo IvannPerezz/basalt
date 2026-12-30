@@ -20,6 +20,13 @@ watch(
     void motion.to({ y: 0, opacity: 1 }, 'ui')
   },
 )
+
+// Each section of the settings starts at its top.
+watch(
+  () => route.params.section,
+  () => page.value?.scrollTo(0, 0),
+  { flush: 'post' },
+)
 </script>
 
 <template>

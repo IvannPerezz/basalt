@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { Bug, Code, Download, ExternalLink, Globe, HandCoins, Heart, MessageCircle, PackageCheck, PackageX, Server } from '@lucide/vue'
+import { Box, ChevronDown, Download, Heart, PackageCheck, PackageX, Server } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import CategoryPill from '../content/CategoryPill.vue'
-import { isKind, isLoader, kindOf, works } from '../content/kinds'
+import ChangeList from '../content/ChangeList.vue'
+import { isKind, kindOf, works } from '../content/kinds'
 import ProjectIcon from '../content/ProjectIcon.vue'
+import ProjectSidebar from '../content/ProjectSidebar.vue'
 import RichText from '../content/RichText.vue'
 import VersionList from '../content/VersionList.vue'
 import { errorText, report } from '../errors'
@@ -16,7 +17,6 @@ import {
   type ContentProject,
   type ContentVersion,
   type DependencyKind,
-  type LinkKind,
   type Picture,
   type ProjectRef,
 } from '../ipc/bindings'
@@ -30,6 +30,7 @@ import SkeletonBox from '../ui/SkeletonBox.vue'
 import StateMessage from '../ui/StateMessage.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import UiButton from '../ui/UiButton.vue'
+import UiMenu from '../ui/UiMenu.vue'
 import UiModal from '../ui/UiModal.vue'
 import UiTabs from '../ui/UiTabs.vue'
 
@@ -37,7 +38,7 @@ const { id } = defineProps<{ source: string; id: string }>()
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const { compact, since } = useFormat()
+const { compact } = useFormat()
 const instances = useInstances()
 const content = useContent()
 const servers = useServers()
@@ -69,8 +70,6 @@ const here = computed(() =>
   server.value ? { server: server.value.id } : instance.value ? { instance: instance.value.id } : {},
 )
 
-const categories = computed(() => (project.value?.categories ?? []).filter((name) => !isLoader(name)))
-
 const isPack = computed(() => project.value?.kinds.includes('modpack') ?? false)
 /** The instance of this modpack, if it was opened from it. */
 const linked = computed(() =>
@@ -78,13 +77,13 @@ const linked = computed(() =>
 )
 
 const names = computed(() =>
-  (['about', 'gallery', 'versions', 'dependencies'] as const).filter((name) => {
+  (['about', 'gallery', 'changes', 'versions', 'dependencies'] as const).filter((name) => {
     if (name === 'gallery') return project.value?.gallery.length
     // Everything that a modpack needs is shown when it is opened.
     return name !== 'dependencies' || !isPack.value
   }),
 )
-type Tab = 'about' | 'gallery' | 'versions' | 'dependencies'
+type Tab = (typeof names.value)[number]
 const tab = computed<Tab>({
   get: () => names.value.find((name) => name === route.query.tab) ?? 'about',
   set: (value) => void router.replace({ query: { ...route.query, tab: value } }),
@@ -141,16 +140,6 @@ const needs = computed(() =>
     .filter(({ items }) => items.length),
 )
 
-const icons = {
-  page: Globe,
-  issues: Bug,
-  source: Code,
-  wiki: ExternalLink,
-  discord: MessageCircle,
-  donate: HandCoins,
-} satisfies Record<LinkKind, unknown>
-const visit = (url: string) => commands.openPlace({ type: 'page', url }).catch(report)
-
 const picture = ref<Picture>()
 const zoomed = ref(false)
 function zoom(one: Picture): void {
@@ -172,6 +161,22 @@ function installVersion(version: ContentVersion): void {
   const plugin = isPlugin.value && version.loaders.some(isSoftware)
   if (plugin && (server.value || !kindOf(version.loaders, kinds.value))) installPlugin(version)
   else install(version)
+}
+
+/** Some are a mod and a plugin at once, so there is something to choose, unless it was opened from one place. */
+const places = computed(() =>
+  kinds.value.length && isPlugin.value && !server.value && !instance.value
+    ? [
+        { label: t('project.in_instance'), icon: Box, action: () => install() },
+        { label: t('project.in_server'), icon: Server, action: () => installPlugin() },
+      ]
+    : [],
+)
+const done = computed(() => Boolean(server.value ? inServer.value : installed.value))
+/** The only place where it can be. */
+function installHere(): void {
+  if (isPlugin.value && (server.value || !kinds.value.length)) installPlugin()
+  else install()
 }
 
 function install(version?: ContentVersion): void {
@@ -197,7 +202,7 @@ function install(version?: ContentVersion): void {
 </script>
 
 <template>
-  <div class="mx-auto grid max-w-5xl content-start gap-5 p-6">
+  <div class="mx-auto grid max-w-7xl content-start gap-5 p-6">
     <StateMessage v-if="failure" alert :icon="PackageX" :title="t('state.failed')" :text="errorText(failure)">
       <UiButton @click="load">{{ t('state.retry') }}</UiButton>
     </StateMessage>
@@ -218,97 +223,74 @@ function install(version?: ContentVersion): void {
             <li class="flex items-center gap-1.5" :title="t('discover.follows')">
               <Heart :size="15" /> {{ compact(project.follows) }}
             </li>
-            <li>{{ t('project.updated', { ago: since(project.updated) }) }}</li>
           </ul>
         </div>
         <div class="grid justify-items-end gap-1.5">
-          <UiButton v-if="kinds.length && !server" variant="primary" :disabled="Boolean(installed)" @click="install()">
-            <Download /> {{ t(installed ? 'content.installed' : 'play.install') }}
-          </UiButton>
-          <UiButton v-else-if="isPack" variant="primary" @click="install()">
-            <Download /> {{ t(linked ? 'content.update' : 'play.install') }}
-          </UiButton>
-          <p v-else-if="!isPlugin" class="max-w-52 text-right text-soft">{{ t('project.not_here') }}</p>
-          <UiButton
-            v-if="isPlugin"
-            :variant="kinds.length && !server ? 'plain' : 'primary'"
-            :disabled="Boolean(inServer)"
-            @click="installPlugin()"
-          >
-            <Server /> {{ t(inServer ? 'content.installed' : 'plugins.install') }}
+          <p v-if="!kinds.length && !isPack && !isPlugin" class="max-w-52 text-right text-soft">{{ t('project.not_here') }}</p>
+          <UiMenu v-else-if="places.length" v-slot="{ toggle, attrs, open }" :items="places" :label="t('play.install')">
+            <UiButton variant="primary" v-bind="attrs" @click="toggle">
+              <Download /> {{ t('play.install') }} <ChevronDown class="arrow" :class="{ open }" />
+            </UiButton>
+          </UiMenu>
+          <UiButton v-else variant="primary" :disabled="done" @click="installHere">
+            <Download /> {{ t(done ? 'content.installed' : linked ? 'content.update' : 'play.install') }}
           </UiButton>
           <p v-if="server" class="text-xs text-soft">{{ server.name }}</p>
           <p v-if="instance && (kinds.length || linked)" class="text-xs text-soft">{{ instance.name }}</p>
         </div>
       </header>
 
-      <dl class="flex flex-wrap gap-x-8 gap-y-3">
-        <div v-if="project.authors.length">
-          <dt class="text-xs font-bold text-soft">{{ t('project.authors') }}</dt>
-          <dd class="text-strong">{{ project.authors.slice(0, 6).join(', ') }}</dd>
-        </div>
-        <div v-if="project.license.name">
-          <dt class="text-xs font-bold text-soft">{{ t('project.license') }}</dt>
-          <dd class="text-strong">{{ project.license.name }}</dd>
-        </div>
-        <div v-if="categories.length">
-          <dt class="text-xs font-bold text-soft">{{ t('category.categories') }}</dt>
-          <dd class="mt-0.5 flex flex-wrap gap-1.5"><CategoryPill v-for="one in categories" :key="one" :name="one" /></dd>
-        </div>
-      </dl>
-      <ul v-if="project.links.length" class="flex flex-wrap gap-2">
-        <li v-for="link in project.links" :key="link.url">
-          <UiButton :title="link.url" @click="visit(link.url)">
-            <component :is="icons[link.kind]" /> {{ t(`project.link.${link.kind}`) }}
-          </UiButton>
-        </li>
-      </ul>
-
-      <UiTabs v-model="tab" :options="tabs" :label="project.title" class="justify-self-start" />
-      <TabPanel :index="names.indexOf(tab)">
-        <RichText v-if="tab === 'about'" :html="project.body" />
-        <ul v-else-if="tab === 'gallery'" class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
-          <li v-for="one in project.gallery" :key="one.url">
-            <button type="button" class="picture" :aria-label="one.title ?? t('project.tab.gallery')" @click="zoom(one)">
-              <img :src="one.url" :alt="one.description ?? ''" loading="lazy" draggable="false">
-            </button>
-            <p v-if="one.title" class="mt-1.5 truncate font-semibold text-strong">{{ one.title }}</p>
-          </li>
-        </ul>
-        <template v-else-if="!versions"><SkeletonBox v-for="i in 5" :key="i" class="mb-2 h-14" /></template>
-        <VersionList
-          v-else-if="tab === 'versions'"
-          :versions
-          :kinds="project.kinds"
-          :instance="isPack ? undefined : instance"
-          :server
-          :current="linked ? linked.pack?.version : (inServer ?? installed)?.version_id"
-          @install="installVersion"
-        />
-        <div v-else class="grid gap-5">
-          <p v-if="chosen" class="text-soft">{{ t('project.of_version', { version: chosen.number }) }}</p>
-          <StateMessage
-            v-if="!needs.length"
-            :icon="PackageCheck"
-            :title="t('project.no_dependencies')"
-            :text="t('project.no_dependencies_help')"
-          />
-          <section v-for="group in needs" :key="group.kind">
-            <h2 class="mb-2 text-base">{{ t(`project.needs.${group.kind}`) }}</h2>
-            <ul class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
-              <li v-for="one in group.items" :key="one.id">
-                <RouterLink
-                  class="need"
-                  draggable="false"
-                  :to="{ name: 'project', params: { source, id: one.id }, query: here }"
-                >
-                  <ProjectIcon :url="one.icon_url" :size="36" /> <span class="truncate">{{ one.title }}</span>
-                </RouterLink>
+      <div class="columns">
+        <div class="grid min-w-0 content-start gap-4">
+          <UiTabs v-model="tab" :options="tabs" :label="project.title" class="justify-self-start" />
+          <TabPanel :index="names.indexOf(tab)" class="min-w-0">
+            <RichText v-if="tab === 'about'" page class="description" :html="project.body" />
+            <ul v-else-if="tab === 'gallery'" class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+              <li v-for="one in project.gallery" :key="one.url">
+                <button type="button" class="picture" :aria-label="one.title ?? t('project.tab.gallery')" @click="zoom(one)">
+                  <img :src="one.url" :alt="one.description ?? ''" loading="lazy" draggable="false">
+                </button>
+                <p v-if="one.title" class="mt-1.5 truncate font-semibold text-strong">{{ one.title }}</p>
               </li>
             </ul>
-          </section>
+            <template v-else-if="!versions"><SkeletonBox v-for="i in 5" :key="i" class="mb-2 h-14" /></template>
+            <ChangeList v-else-if="tab === 'changes'" :versions />
+            <VersionList
+              v-else-if="tab === 'versions'"
+              :versions
+              :kinds="project.kinds"
+              :instance="isPack ? undefined : instance"
+              :server
+              :current="linked ? linked.pack?.version : (inServer ?? installed)?.version_id"
+              @install="installVersion"
+            />
+            <div v-else class="grid gap-5">
+              <p v-if="chosen" class="text-soft">{{ t('project.of_version', { version: chosen.number }) }}</p>
+              <StateMessage
+                v-if="!needs.length"
+                :icon="PackageCheck"
+                :title="t('project.no_dependencies')"
+                :text="t('project.no_dependencies_help')"
+              />
+              <section v-for="group in needs" :key="group.kind">
+                <h2 class="mb-2 text-base">{{ t(`project.needs.${group.kind}`) }}</h2>
+                <ul class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
+                  <li v-for="one in group.items" :key="one.id">
+                    <RouterLink
+                      class="need"
+                      draggable="false"
+                      :to="{ name: 'project', params: { source, id: one.id }, query: here }"
+                    >
+                      <ProjectIcon :url="one.icon_url" :size="36" /> <span class="truncate">{{ one.title }}</span>
+                    </RouterLink>
+                  </li>
+                </ul>
+              </section>
+            </div>
+          </TabPanel>
         </div>
-      </TabPanel>
+        <ProjectSidebar :project />
+      </div>
       <UiModal v-model:open="zoomed" wide :title="picture?.title ?? project.title">
         <img v-if="picture" :src="picture.full_url" :alt="picture.description ?? ''" class="zoom">
         <p v-if="picture?.description" class="mt-3">{{ picture.description }}</p>
@@ -318,6 +300,31 @@ function install(version?: ContentVersion): void {
 </template>
 
 <style scoped>
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 16px;
+}
+/* With a large zoom there is no room for both. What it says goes first, or nobody would reach it. */
+@media (width < 860px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .columns > aside {
+    order: -1;
+  }
+}
+.description {
+  border-radius: var(--r-card);
+  padding: 20px 24px 24px;
+  background: var(--surface-3);
+}
+.arrow {
+  transition: transform 0.2s;
+}
+.arrow.open {
+  transform: rotate(180deg);
+}
 .picture {
   display: block;
   width: 100%;

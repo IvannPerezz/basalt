@@ -49,6 +49,14 @@ pub struct ProjectRef {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct VersionChanges {
+    pub id: String,
+    /// HTML that is safe to show. `None` if the author wrote nothing.
+    pub changelog: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct PlanItem {
     pub project: ProjectRef,
     pub kind: ProjectKind,

@@ -145,6 +145,7 @@ const over = useDrops((paths) => {
     <div class="files">
       <StateMessage
         v-if="failure && errorCode(failure) === 'not_found'"
+        fill
         alert
         :icon="SearchX"
         :title="t('plugins.gone')"
@@ -152,13 +153,13 @@ const over = useDrops((paths) => {
       >
         <UiButton @click="openServer(server.id, load)"><Pencil /> {{ t('plugins.edit') }}</UiButton>
       </StateMessage>
-      <StateMessage v-else-if="failure" alert :icon="SearchX" :title="t('state.failed')" :text="errorText(failure)">
+      <StateMessage v-else-if="failure" fill alert :icon="SearchX" :title="t('state.failed')" :text="errorText(failure)">
         <UiButton @click="load">{{ t('state.retry') }}</UiButton>
       </StateMessage>
       <div v-else-if="!list" class="grid gap-2 p-3" aria-busy="true">
         <SkeletonBox v-for="i in 4" :key="i" class="h-11" />
       </div>
-      <StateMessage v-else-if="!list.items.length" :icon="PackageOpen" :title="t('plugins.empty')" :text="t('content.empty_help')" />
+      <StateMessage v-else-if="!list.items.length" fill :icon="PackageOpen" :title="t('plugins.empty')" :text="t('content.empty_help')" />
       <p v-else-if="!shown.length" class="p-4 text-soft">{{ t('library.nothing') }}</p>
       <VirtualList v-else v-slot="{ item }" :items="shown" :row="58" class="h-full" role="list" aria-label="Plugins">
         <FileRow :key="item.path" :item role="listitem">
