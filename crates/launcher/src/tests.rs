@@ -32,8 +32,15 @@ impl Events for Seen {
 }
 
 pub(crate) fn open(dir: &std::path::Path) -> Arc<Launcher> {
-    let dirs = DataDirs::new(dir.into());
-    Launcher::open(dirs, Box::new(NoKeys), Box::new(Seen::default())).unwrap()
+    // A process that another test is starting has a copy of the lock until it runs its program.
+    for _ in 0..100 {
+        let dirs = DataDirs::new(dir.into());
+        match Launcher::open(dirs, Box::new(NoKeys), Box::new(Seen::default())) {
+            Err(AppError::AlreadyRunning) => std::thread::sleep(Duration::from_millis(20)),
+            opened => return opened.unwrap(),
+        }
+    }
+    panic!("the folder is still in use")
 }
 
 pub(crate) fn create(launcher: &Launcher, name: &str) -> InstanceView {
