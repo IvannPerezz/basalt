@@ -1,3 +1,7 @@
+; The pictures of the installer come from `icons/app-icon.svg`, at twice their size for screens with a high density.
+; The logo goes on the right, so the titles stay where they were.
+!define MUI_HEADERIMAGE_RIGHT
+
 ; The default folder of the installer, %LOCALAPPDATA%\<name>, is where the app keeps its data.
 ; The program goes to %LOCALAPPDATA%\Programs\<name>, so they are never mixed.
 !macro LEAVE_DATA_FOLDER
