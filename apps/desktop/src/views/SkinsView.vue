@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, Check, CircleAlert, Ellipsis, ImageDown, Pencil, Plus, RotateCcw, Search, SearchX, Shirt, Shuffle, Star, Trash2, Upload, UserSearch } from '@lucide/vue'
+import { Ban, Check, CircleAlert, Ellipsis, ImageDown, Pencil, Plus, RotateCcw, Search, SearchX, Shirt, Shuffle, Trash2, Upload, UserSearch } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -89,7 +89,6 @@ const search = ref('')
 const groups = computed(() => groupsOf(saved.value ?? []))
 const shelves = computed(() => [
   { value: 'all' as Shelf, label: t('skins.all') },
-  { value: 'favorites' as Shelf, label: t('skins.favorites') },
   ...groups.value.map((name) => ({ value: `in:${name}` as Shelf, label: name })),
   ...(gameSkins.value.length ? [{ value: 'game' as Shelf, label: t('skins.of_game') }] : []),
 ])
@@ -105,7 +104,6 @@ const shownOfGame = computed(() => {
 const nothing = computed(() => {
   if (shown.value.length || shownOfGame.value.length) return undefined
   if (search.value.trim()) return { icon: SearchX, title: t('library.nothing'), text: t('skins.nothing_help') }
-  if (shelf.value === 'favorites') return { icon: Star, title: t('skins.no_favorites'), text: t('skins.no_favorites_help') }
   return { icon: Shirt, title: t('skins.empty'), text: t('skins.empty_help') }
 })
 const nameOf = (outfit: Outfit) =>
@@ -184,13 +182,6 @@ function surprise(): void {
   const chosen = others[Math.floor(Math.random() * others.length)]
   if (chosen) pick(chosen, chosen.id)
 }
-async function favorite({ id, name, variant, group, favorite }: SavedSkin): Promise<void> {
-  try {
-    saved.value = await commands.editSkin(id, { name, variant, group: group ?? null, favorite: !favorite })
-  } catch (error) {
-    report(error)
-  }
-}
 function keep(list: SavedSkin[]): void {
   // What was just written is what is seen, also if its arms are others.
   const one = draft.value?.id === undefined ? list[0] : list.find(({ id }) => id === draft.value?.id)
@@ -259,10 +250,7 @@ const actions = computed<MenuItem[]>(() => {
         <template v-if="current">
           <div class="h-8"><span v-if="isWorn" class="tag"><Check :size="16" /> {{ t('skins.worn') }}</span></div>
           <div>
-            <div class="flex items-center gap-1">
-              <h1 class="title truncate">{{ title }}</h1>
-              <UiButton v-if="kept" icon variant="quiet" class="star" :class="{ on: kept.favorite }" :aria-label="t('skins.favorite', { name: title })" :aria-pressed="kept.favorite" @click="favorite(kept)"><Star /></UiButton>
-            </div>
+            <h1 class="title truncate">{{ title }}</h1>
             <p v-if="kept?.group" class="mt-1 truncate text-soft">{{ kept.group }}</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -317,7 +305,7 @@ const actions = computed<MenuItem[]>(() => {
       <div v-else-if="!saved" class="tiles" aria-busy="true"><SkeletonBox v-for="i in 6" :key="i" class="h-(--tile) w-33" /></div>
       <StateMessage v-else-if="nothing && (search || shelf !== 'all')" class="m-auto" v-bind="nothing" />
       <FlipGroup v-else class="tiles">
-        <SkinTile v-for="(skin, index) in shown" :key="skin.id" :outfit="skin" :name="skin.name" :picked="isPicked(skin)" :favorite="skin.favorite" :turned="index % 2 === 1" @click="pick(skin, skin.id)" />
+        <SkinTile v-for="(skin, index) in shown" :key="skin.id" :outfit="skin" :name="skin.name" :picked="isPicked(skin)" :turned="index % 2 === 1" @click="pick(skin, skin.id)" />
         <SkinTile v-for="(skin, index) in shownOfGame" :key="`${skin.name}/${skin.variant}`" :outfit="skin" :name="skin.name" :picked="same(current, skin)" :turned="index % 2 === 1" @click="pick(skin)" />
         <button v-if="shelf === 'all' && !search" key="new" v-press type="button" class="drop" @click="browse"><Upload :size="22" /> {{ t('skins.drag') }}</button>
       </FlipGroup>
@@ -373,12 +361,6 @@ const actions = computed<MenuItem[]>(() => {
 }
 .capes {
   margin-top: 14px;
-}
-.star.on {
-  color: var(--warn-text);
-}
-.star.on :deep(svg) {
-  fill: currentcolor;
 }
 .tag {
   display: inline-flex;

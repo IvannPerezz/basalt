@@ -103,7 +103,6 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT;
 ",
     "
-    ALTER TABLE skins ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE skins ADD COLUMN category TEXT;
     -- Each skin once, with the last time that the account wore it.
     CREATE TABLE worn_skins (
@@ -133,7 +132,6 @@ pub(crate) struct SkinRow {
     pub name: String,
     pub slim: bool,
     pub texture: Vec<u8>,
-    pub favorite: bool,
     pub category: Option<String>,
 }
 
@@ -540,7 +538,7 @@ impl Store {
         let db = self.db();
         let mut query = db
             .prepare(
-                "SELECT id, name, slim, texture, favorite, category
+                "SELECT id, name, slim, texture, category
                  FROM skins ORDER BY id DESC",
             )
             .map_err(database)?;
@@ -550,8 +548,7 @@ impl Store {
                 name: row.get(1)?,
                 slim: row.get(2)?,
                 texture: row.get(3)?,
-                favorite: row.get(4)?,
-                category: row.get(5)?,
+                category: row.get(4)?,
             })
         });
         rows.and_then(Iterator::collect).map_err(database)
@@ -560,24 +557,18 @@ impl Store {
     /// The identifier of the row does not matter: it is a new one.
     pub fn add_skin(&self, skin: &SkinRow) -> Result<(), AppError> {
         self.write(
-            "INSERT INTO skins (name, slim, texture, favorite, category)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![
-                skin.name,
-                skin.slim,
-                skin.texture,
-                skin.favorite,
-                skin.category
-            ],
+            "INSERT INTO skins (name, slim, texture, category)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![skin.name, skin.slim, skin.texture, skin.category],
         )
     }
 
     /// Changes everything but its texture. Returns whether it was there.
     pub fn edit_skin(&self, skin: &SkinRow) -> Result<bool, AppError> {
         let changed = self.db().execute(
-            "UPDATE skins SET name = ?2, slim = ?3, favorite = ?4, category = ?5
+            "UPDATE skins SET name = ?2, slim = ?3, category = ?4
              WHERE id = ?1",
-            params![skin.id, skin.name, skin.slim, skin.favorite, skin.category],
+            params![skin.id, skin.name, skin.slim, skin.category],
         );
         Ok(changed.map_err(database)? > 0)
     }

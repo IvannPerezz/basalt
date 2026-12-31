@@ -16,7 +16,6 @@ export interface SkinDraft {
   name: string
   variant: SkinVariant
   texture: string
-  favorite?: boolean
   group?: string | null
 }
 
@@ -49,7 +48,6 @@ watch(open, (isOpen) => {
 const written = computed<SkinDetails>(() => ({
   name: name.value,
   variant: variant.value,
-  favorite: draft?.favorite ?? false,
   group: group.value.trim() || null,
 }))
 async function save(): Promise<boolean> {

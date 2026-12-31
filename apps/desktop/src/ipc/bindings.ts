@@ -910,7 +910,6 @@ export type SavedSkin = {
 	variant: SkinVariant,
 	/**  `data:` address of a PNG of 64×64. */
 	texture: string,
-	favorite: boolean,
 	group?: string | null,
 };
 
@@ -1029,7 +1028,6 @@ export type Skin = {
 export type SkinDetails = {
 	name: string,
 	variant: SkinVariant,
-	favorite: boolean,
 	group?: string | null,
 };
 

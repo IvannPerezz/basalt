@@ -34,7 +34,6 @@ pub struct SavedSkin {
     pub variant: SkinVariant,
     /// `data:` address of a PNG of 64×64.
     pub texture: String,
-    pub favorite: bool,
     pub group: Option<String>,
 }
 
@@ -44,7 +43,6 @@ pub struct SavedSkin {
 pub struct SkinDetails {
     pub name: String,
     pub variant: SkinVariant,
-    pub favorite: bool,
     pub group: Option<String>,
 }
 
@@ -183,7 +181,6 @@ fn row(id: u32, details: SkinDetails, texture: Vec<u8>) -> Result<SkinRow, AppEr
         name: name_of(&details.name)?.to_owned(),
         slim: details.variant == SkinVariant::Slim,
         texture,
-        favorite: details.favorite,
         category: group.filter(|name| !name.is_empty()).map(str::to_owned),
     })
 }
@@ -199,7 +196,6 @@ impl Launcher {
                 name: row.name,
                 variant: variant_of(row.slim),
                 texture: data_url(&row.texture),
-                favorite: row.favorite,
                 group: row.category,
             })
             .collect())
@@ -415,7 +411,6 @@ mod tests {
         SkinDetails {
             name: name.into(),
             variant: SkinVariant::Slim,
-            favorite: false,
             group: None,
         }
     }
@@ -463,19 +458,15 @@ mod tests {
         assert_eq!(&*list[0].name, "Una");
         let list = launcher.add_skin(details("Dos"), &read.texture).unwrap();
         assert_eq!((list.len(), &*list[0].name), (2, "Dos"));
-        for favorite in [true, false] {
-            let changed = SkinDetails {
-                favorite,
-                group: Some(" PvP ".into()),
-                ..details("Tres")
-            };
-            let list = launcher.edit_skin(list[1].id, changed).unwrap();
-            let one = &list[1];
-            assert_eq!((&*one.name, one.variant), ("Tres", SkinVariant::Slim));
-            assert_eq!(one.favorite, favorite);
-            assert_eq!(one.group.as_deref(), Some("PvP"));
-            assert_eq!(one.texture, read.texture);
-        }
+        let changed = SkinDetails {
+            group: Some(" PvP ".into()),
+            ..details("Tres")
+        };
+        let list = launcher.edit_skin(list[1].id, changed).unwrap();
+        let one = &list[1];
+        assert_eq!((&*one.name, one.variant), ("Tres", SkinVariant::Slim));
+        assert_eq!(one.group.as_deref(), Some("PvP"));
+        assert_eq!(one.texture, read.texture);
         assert_eq!(launcher.remove_skin(list[0].id).unwrap().len(), 1);
         let gone = launcher.edit_skin(list[0].id, details("x"));
         assert!(matches!(gone, Err(AppError::NotFound(_))));

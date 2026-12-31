@@ -6,8 +6,8 @@ export interface Outfit {
 }
 export const same = (a?: Outfit, b?: Outfit) => a?.texture === b?.texture && a?.variant === b?.variant
 
-/** 'all', 'favorites', 'game', or a group with 'in:' before its name. */
-export type Shelf = 'all' | 'favorites' | 'game' | `in:${string}`
+/** 'all', 'game', or a group with 'in:' before its name. */
+export type Shelf = 'all' | 'game' | `in:${string}`
 
 /** Groups that have a skin, by their name. */
 export const groupsOf = (skins: readonly SavedSkin[]): string[] =>
@@ -17,7 +17,7 @@ export function onShelf(skins: readonly SavedSkin[], shelf: Shelf, search: strin
   const text = search.trim().toLocaleLowerCase()
   return skins.filter(
     (skin) =>
-      (shelf === 'all' || (shelf === 'favorites' ? skin.favorite : shelf === `in:${skin.group ?? ''}` && skin.group)) &&
+      (shelf === 'all' || (skin.group && shelf === `in:${skin.group}`)) &&
       skin.name.toLocaleLowerCase().includes(text),
   )
 }

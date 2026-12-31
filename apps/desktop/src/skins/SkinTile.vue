@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Star } from '@lucide/vue'
 import { ref, watch } from 'vue'
 
 import { vPress } from '../motion'
@@ -12,7 +11,6 @@ const { outfit } = defineProps<{
   outfit: Outfit
   name: string
   picked: boolean
-  favorite?: boolean
   turned?: boolean
 }>()
 
@@ -31,7 +29,7 @@ watch(
 <template>
   <button v-press type="button" class="tile" :class="{ picked }" :aria-pressed="picked" :aria-label="name" :style="{ '--light': light }">
     <SkinFigure class="figure" :texture="outfit.texture" :variant="outfit.variant" :turned />
-    <span class="name"><span class="min-w-0 flex-1 truncate">{{ name }}</span> <Star v-if="favorite" :size="14" fill="currentColor" class="flex-none text-(--warn-text)" /></span>
+    <span class="name">{{ name }}</span>
   </button>
 </template>
 
@@ -70,14 +68,14 @@ watch(
 .name {
   position: absolute;
   inset: auto 0 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  overflow: hidden;
   padding: 28px 10px 9px;
   background: linear-gradient(transparent, var(--surface-2) 62%);
   color: var(--text-strong);
   font-size: 13px;
   font-weight: 600;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
