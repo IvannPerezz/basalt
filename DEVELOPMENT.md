@@ -222,7 +222,7 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - The Windows installer puts the program in `Programs\<name>`: its own default is our data folder. The box of the uninstaller that
   deletes the data only removes what the web view keeps, not the instances nor the accounts.
 - The settings of an instance are saved by themselves, like those of the app. While its name is empty, the one it had stays.
-- Without an account, the home page shows a statue. It becomes the skin on the whole page for who signs in there, and
+- Without an account, the home page only has the name, the ways to sign in and a statue. It becomes the skin on the whole page for who signs in there, and
   once each time that the app opens with an account. A click or Escape skips it.
 - The home page takes the skin from the last profile that was read: only the page of skins asks for it again.
 - The skins that an account had on are kept with their texture, because the services only say the current one. They are

@@ -32,13 +32,11 @@ const accounts = useAccounts()
 
 const last = computed(() => instances.recent[0])
 const signedOut = computed(() => accounts.loaded && !accounts.active)
-const others = computed(() => (signedOut.value ? instances.recent.slice(0, 5) : instances.recent.slice(1, 6)))
+const others = computed(() => instances.recent.slice(1, 6))
 
 const places = useRecentPlaces()
 /** The one of the instance above goes next to its button. */
-const lastPlace = computed(() =>
-  signedOut.value ? undefined : places.value.find((place) => place.instance === last.value?.id),
-)
+const lastPlace = computed(() => places.value.find((place) => place.instance === last.value?.id))
 const otherPlaces = computed(() => places.value.filter((place) => place !== lastPlace.value))
 
 /** Nothing is shown until it is known who is here, or the page would jump. */
@@ -180,18 +178,27 @@ async function grow(): Promise<void> {
   whole.value = { small, full, width: place.value.offsetWidth }
   await nextTick()
   if (!hero.value || !figure.value || !rest.value) return
-  if (opening.value) {
-    motionOf(hero.value).set({ clipBottom: 0 })
-    motionOf(figure.value).set(figureAt.value)
-    motionOf(rest.value).set({ y: 60, opacity: 0 })
-    return
-  }
-  motionOf(hero.value).set({ clipBottom: full - small })
-  motionOf(figure.value).set({ scale: (start * TALL * small) / full })
-  void motionOf(hero.value).to({ clipBottom: 0 }, 'scene')
+  // The picture had the whole page already, or the app has just opened.
+  motionOf(hero.value).set({ clipBottom: 0 })
+  motionOf(rest.value).set({ y: 60, opacity: 0 })
+  if (opening.value) return motionOf(figure.value).set(figureAt.value)
+  motionOf(figure.value).set({ scale: start * TALL })
   void motionOf(figure.value).to(figureAt.value, 'scene')
-  void motionOf(rest.value).to({ y: 60, opacity: 0 }, 'ui')
 }
+/** After signing out there is only the statue. */
+watch(signedOut, async (out) => {
+  const small = place.value?.offsetHeight
+  if (!out || !small || !hero.value) return
+  whole.value = undefined
+  await nextTick()
+  const full = place.value.offsetHeight
+  if (full <= small) return
+  motionOf(hero.value).set({ clipBottom: full - small })
+  void motionOf(hero.value).to({ clipBottom: 0 }, 'scene')
+  if (!figure.value) return
+  motionOf(figure.value).set({ scale: small / full, y: 0 })
+  void motionOf(figure.value).to(figureAt.value, 'scene')
+})
 /** The picture goes back to its place, and the rest of the page comes with it. */
 async function shrink(): Promise<void> {
   if (!hero.value || !figure.value || !rest.value) return
@@ -212,7 +219,7 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
 <template>
   <div class="flex min-h-full flex-col gap-6 p-6">
     <LoadGate>
-      <div ref="place" class="place" :class="{ alone: !last, invisible: !ready }" :style="whole && { height: `${whole.small}px` }">
+      <div ref="place" class="place" :class="{ alone: !last || signedOut, invisible: !ready }" :style="whole && { height: `${whole.small}px` }">
         <section ref="hero" class="hero" :class="{ whole }" :style="whole && { height: `${whole.full}px` }" data-instance @pointerdown="skip">
           <div class="glow" :class="[birth, { off: whole && greeting }]" :style="glow" />
           <div class="glow large-glow" :class="[birth, { on: whole && greeting }]" />
@@ -277,9 +284,9 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
         </section>
       </div>
 
-      <div ref="rest" class="flex flex-col gap-6" :class="{ invisible: !ready }" :inert="greeting">
+      <div v-show="!signedOut" ref="rest" class="flex flex-col gap-6" :class="{ invisible: !ready }" :inert="greeting">
         <section v-if="last">
-          <h2 class="mb-3 text-lg">{{ t(signedOut ? 'home.recent' : 'home.others') }}</h2>
+          <h2 class="mb-3 text-lg">{{ t('home.others') }}</h2>
           <div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
             <InstanceCard v-for="instance in others" :key="instance.id" :instance />
             <button v-press type="button" class="create" @click="openCreate"><Plus :size="18" /> {{ t('create.title') }}</button>
