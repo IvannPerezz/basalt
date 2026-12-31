@@ -22,16 +22,16 @@ const add = () => openServer('', (id) => void router.push({ name: 'server', para
 </script>
 
 <template>
-  <div class="mx-auto grid max-w-5xl content-start gap-5 p-6">
+  <div class="mx-auto flex min-h-full max-w-5xl flex-col gap-5 p-6">
     <header class="flex items-center justify-between gap-4">
       <h1 class="text-xl">{{ t('nav.servers') }}</h1>
       <UiButton variant="primary" @click="add"><Plus /> {{ t('plugins.add') }}</UiButton>
     </header>
-    <StateMessage v-if="servers.failure" alert :icon="CircleAlert" :title="t('state.failed')" :text="errorText(servers.failure)">
+    <StateMessage v-if="servers.failure" alert class="flex-1 content-center" :icon="CircleAlert" :title="t('state.failed')" :text="errorText(servers.failure)">
       <UiButton @click="servers.load">{{ t('state.retry') }}</UiButton>
     </StateMessage>
     <div v-else-if="!servers.loaded" class="grid gap-3" aria-busy="true"><SkeletonBox v-for="i in 2" :key="i" class="h-20" /></div>
-    <StateMessage v-else-if="!servers.list.length" :icon="Server" :title="t('servers.empty')" :text="t('plugins.none_help')" />
+    <StateMessage v-else-if="!servers.list.length" class="flex-1 content-center" :icon="Server" :title="t('servers.empty')" :text="t('plugins.none_help')" />
     <FlipGroup v-else class="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-3">
       <RouterLink
         v-for="server in servers.list"

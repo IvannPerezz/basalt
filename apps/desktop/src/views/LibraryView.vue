@@ -70,7 +70,7 @@ const shelves = computed(() =>
 </script>
 
 <template>
-  <div class="mx-auto grid max-w-6xl content-start gap-5 p-6">
+  <div class="mx-auto flex min-h-full max-w-6xl flex-col gap-5 p-6">
     <header class="flex items-center justify-between gap-4">
       <h1 class="text-xl">{{ t('nav.library') }}</h1>
       <UiButton variant="primary" @click="openCreate"><Plus /> {{ t('create.title') }}</UiButton>
@@ -78,6 +78,7 @@ const shelves = computed(() =>
     <LoadGate>
       <StateMessage
         v-if="!instances.list.length"
+        class="flex-1 content-center"
         :icon="Box"
         :title="t('library.empty')"
         :text="t('library.empty_help')"
@@ -105,6 +106,7 @@ const shelves = computed(() =>
 
         <StateMessage
           v-if="!shelves.length"
+          class="flex-1 content-center"
           :icon="SearchX"
           :title="t('library.nothing')"
           :text="t('library.nothing_help')"

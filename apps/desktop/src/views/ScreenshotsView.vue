@@ -8,8 +8,8 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl p-6">
+  <div class="mx-auto flex min-h-full max-w-6xl flex-col p-6">
     <h1 class="sr-only">{{ t('nav.screenshots') }}</h1>
-    <LoadGate><ScreenshotsPanel /></LoadGate>
+    <LoadGate><ScreenshotsPanel class="flex flex-1 flex-col" /></LoadGate>
   </div>
 </template>

@@ -16,7 +16,7 @@ const failure = computed(() => (instances.failure ? errorText(instances.failure)
 </script>
 
 <template>
-  <StateMessage v-if="failure" alert :icon="CircleAlert" :title="t('state.failed')" :text="failure">
+  <StateMessage v-if="failure" alert class="flex-1 content-center" :icon="CircleAlert" :title="t('state.failed')" :text="failure">
     <UiButton @click="instances.load()">{{ t('state.retry') }}</UiButton>
   </StateMessage>
   <div v-else-if="!instances.loaded" class="grid gap-3" :aria-label="t('state.loading')" role="status">
