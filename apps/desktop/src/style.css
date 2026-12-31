@@ -237,6 +237,8 @@ main::-webkit-scrollbar-track {
 }
 /* Sections in a column. */
 .side-tab {
+  text-align: left;
+  white-space: nowrap;
   display: flex;
   height: 38px;
   align-items: center;

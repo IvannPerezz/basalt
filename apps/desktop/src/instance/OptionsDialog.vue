@@ -159,7 +159,7 @@ const general = () => router.push({ name: 'settings', params: { section: 'defaul
         <span class="flex-none">{{ t('instance.options') }}</span>
       </span>
     </template>
-    <div class="grid min-h-0 flex-1 grid-cols-[170px_minmax(0,1fr)] gap-6">
+    <div class="grid min-h-0 flex-1 grid-cols-[190px_minmax(0,1fr)] gap-6">
       <SideTabs v-model="tab" :options="tabs" :label="t('instance.options')" />
       <div class="page">
         <p v-if="failure" role="alert" class="mb-4 text-(--danger-text)">{{ failure }}</p>
