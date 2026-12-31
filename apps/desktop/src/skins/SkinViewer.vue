@@ -67,9 +67,11 @@ function pose(name: PartName): Matrix {
 }
 function breath(name: PartName, much: number): Matrix {
   const wave = Math.sin(clock * 1.7) * much
-  const swing = Math.sin(clock * 1.3) * 0.05 * much
-  if (name === 'rightArm') return multiply(turnZ(-0.05 - wave * 0.02), turnX(swing))
-  if (name === 'leftArm') return multiply(turnZ(0.05 + wave * 0.02), turnX(-swing))
+  // The arms swing like those of a player that does nothing in the game.
+  const open = 0.05 + Math.cos(clock * 1.8) * 0.05 * much
+  const swing = Math.sin(clock * 1.34) * 0.05 * much
+  if (name === 'rightArm') return multiply(turnZ(-open), turnX(swing))
+  if (name === 'leftArm') return multiply(turnZ(open), turnX(-swing))
   if (name === 'head') return turnX(wave * 0.015)
   if (name === 'cape') return turnX(0.13 + wave * 0.03)
   return move(0, 0, 0)

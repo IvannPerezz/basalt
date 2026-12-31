@@ -6,8 +6,8 @@ import { numbers } from './stone'
 /** The statue trembles and cracks until here. Then the stone falls. */
 export const CRACK_TIME = 1.2
 const FALL_TIME = 1.5
-/** When the player is free and has greeted. */
-export const BIRTH_TIME = 4.5
+/** When the player is free and stands as always. */
+export const BIRTH_TIME = 3.7
 
 type Keys = readonly (readonly [time: number, value: number])[]
 /** Goes smoothly from each value to the next one. */
@@ -27,13 +27,11 @@ export const fallenAt = (time: number) => Math.min(1, Math.max(0, (time - CRACK_
 const TREMBLE: Keys = [[0, 0], [0.25, 0.06], [CRACK_TIME, 0.42], [1.9, 0.2], [2.3, 0]]
 const JUMP: Keys = [[2.35, 0], [2.68, 2.8], [3, 0], [3.1, 0.4], [3.2, 0]]
 const SPIN: Keys = [[2.3, 0], [3.05, Math.PI * 2]]
-/** Asleep, the head hangs. Then it takes its first breath and looks around. */
-const NOD: Keys = [[0, 0.42], [1.5, 0.46], [1.8, -0.5], [2.3, -0.35], [2.9, 0.18], [3.2, 0]]
+/** The statue looks ahead. Then it takes its first breath and looks around. */
+const NOD: Keys = [[1.5, 0], [1.8, -0.5], [2.3, -0.35], [2.9, 0.18], [3.2, 0]]
 const LOOK: Keys = [[1.65, 0], [1.82, 0.45], [2.02, -0.45], [2.2, 0.2], [2.35, 0]]
-const PUSH: Keys = [[0, -0.22], [1.3, -0.22], [1.95, -0.7], [2.15, 0.25], [2.9, 0]]
+const PUSH: Keys = [[1.4, 0], [1.95, -0.7], [2.15, 0.25], [2.9, 0]]
 const OPEN: Keys = [[1.9, 0], [2.15, 2.5], [2.6, 2.1], [3, 0.4], [3.2, 0]]
-/** Only one arm says hello. */
-const GREET: Keys = [[3.2, 0], [3.45, 2.75], [3.6, 2.3], [3.75, 2.75], [3.9, 2.3], [4.05, 2.7], [BIRTH_TIME, 0]]
 const KICK: Keys = [[2.35, 0], [2.65, 0.6], [2.98, 0]]
 const ALIVE: Keys = [[3.2, 0], [BIRTH_TIME, 1]]
 
@@ -54,7 +52,7 @@ export const placeAt = (time: number): Place => ({
 
 export function turnAt(part: PartName, time: number): Matrix {
   if (part === 'head') return multiply(turnY(between(LOOK, time)), turnX(between(NOD, time)))
-  if (part === 'rightArm') return multiply(turnZ(-between(OPEN, time) - between(GREET, time)), turnX(between(PUSH, time)))
+  if (part === 'rightArm') return multiply(turnZ(-between(OPEN, time)), turnX(between(PUSH, time)))
   if (part === 'leftArm') return multiply(turnZ(between(OPEN, time)), turnX(between(PUSH, time)))
   const kick = between(KICK, time)
   if (part === 'rightLeg') return multiply(turnZ(-kick * 0.4), turnX(-kick))
@@ -106,7 +104,7 @@ function prepare(): Flight[] {
           const force = 9 + next() * 22
           flights.push({
             born: CRACK_TIME + FALL_TIME * ((1 - from[1] / 32) * 0.86 + next() * 0.1),
-            life: 0.9 + next() * 0.7,
+            life: 0.6 + next() * 0.45,
             size: 1 + next() * 1.3,
             hot: next() < 0.28,
             from,
@@ -121,8 +119,8 @@ function prepare(): Flight[] {
   // Sparks go up, also before it breaks.
   for (let i = 0; i < 90; i++) {
     flights.push({
-      born: 0.3 + next() * 2.4,
-      life: 0.8 + next() * 0.9,
+      born: 0.3 + next() * 2.1,
+      life: 0.6 + next() * 0.7,
       size: 0.25 + next() * 0.45,
       hot: true,
       from: [spread(13), next() * 30, 3 + spread(8)],
