@@ -253,7 +253,10 @@ impl AccountManager {
         let Some(skin) = &account.skin else {
             return Ok(None);
         };
-        let file = self.auth.texture(&skin.url, &self.dirs, cancel).await?;
+        let file = self
+            .auth
+            .skin_texture(&skin.url, &self.dirs, cancel)
+            .await?;
         Ok(Some(Texture {
             png: skin::read_skin(&file)?.png,
             variant: skin.variant,
@@ -301,12 +304,15 @@ impl AccountManager {
         };
         if let Some(skin) = &profile.skin {
             look.variant = skin.variant;
-            let file = self.auth.texture(&skin.url, &self.dirs, cancel).await?;
+            let file = self
+                .auth
+                .skin_texture(&skin.url, &self.dirs, cancel)
+                .await?;
             look.skin = Some(data_url(&skin::read_skin(&file)?.png));
         }
         for cape in &profile.capes {
             // One that cannot be drawn can still be chosen by its name.
-            let file = self.auth.texture(&cape.url, &self.dirs, cancel).await;
+            let file = self.auth.cape_texture(&cape.url, &self.dirs, cancel).await;
             look.capes.push(Cape {
                 id: cape.id,
                 name: cape.alias.clone(),
@@ -322,7 +328,7 @@ impl AccountManager {
         let Some(skin) = &account.skin else {
             return skin::default_face();
         };
-        let file = self.auth.texture(&skin.url, &self.dirs, cancel).await;
+        let file = self.auth.skin_texture(&skin.url, &self.dirs, cancel).await;
         match file.and_then(|file| skin::face_from_skin(&file)) {
             Ok(face) => face,
             Err(error) => {

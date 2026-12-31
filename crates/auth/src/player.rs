@@ -82,7 +82,7 @@ impl AuthClient {
             .transpose()?
             .and_then(|textures| textures.textures.skin)
             .ok_or_else(nobody)?;
-        let mut texture = read_skin(&self.texture(&skin.url, dirs, cancel).await?)?;
+        let mut texture = read_skin(&self.skin_texture(&skin.url, dirs, cancel).await?)?;
         let model = skin.metadata.and_then(|meta| meta.model);
         // Here it is known, not guessed.
         texture.variant = if model.as_deref() == Some("slim") {

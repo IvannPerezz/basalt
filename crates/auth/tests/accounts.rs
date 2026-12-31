@@ -544,11 +544,18 @@ async fn an_unreadable_skin_shows_the_neutral_face() {
 async fn the_look_is_read_and_changed_only_once() {
     let world = World::new().await;
     let cape = "11111111-2222-3333-4444-555555555555";
+    let id_of_other = "66666666-2222-3333-4444-555555555555";
     let mut answer = profile(ID, "Steve");
     answer["skins"] = json!([]);
     answer["capes"] = json!([
         { "id": cape, "state": "ACTIVE", "url": "http://elsewhere.example/x", "alias": "Migrator" },
+        { "id": id_of_other, "state": "INACTIVE", "url": "http://textures.minecraft.net/texture/abc", "alias": "Old" },
     ]);
+    // Its name is not the hash of its file, as in some official ones.
+    Mock::given(path("/texture/abc"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(skin_png()))
+        .mount(&world.server)
+        .await;
     // The variant and the file travel in a form, and the cape in JSON.
     Mock::given(method("POST"))
         .and(path("/minecraft/profile/skins"))
@@ -590,11 +597,12 @@ async fn the_look_is_read_and_changed_only_once() {
         .await
         .unwrap();
     assert!(look.skin.is_none());
-    let [one] = &look.capes[..] else {
+    let [one, other] = &look.capes[..] else {
         panic!("{look:?}")
     };
     // Its address is not one of Minecraft, so it is not even asked for.
     assert!(one.active && one.name == "Migrator" && one.texture.is_none());
+    assert!(!other.active && other.texture.is_some());
     assert!(manager.active().unwrap().unwrap().skin.is_none());
 
     change(LookChange::Cape(Some(one.id))).await.unwrap();

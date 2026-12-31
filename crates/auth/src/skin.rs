@@ -14,21 +14,44 @@ const WIDTH: usize = 64;
 type Rgba = [u8; 4];
 
 impl AuthClient {
-    /// File of a skin or a cape, which stays in the cache.
-    pub(crate) async fn texture(
+    /// File of a skin, which stays in the cache.
+    pub(crate) async fn skin_texture(
         &self,
         url: &str,
         dirs: &DataDirs,
         cancel: &CancellationToken,
     ) -> Result<Vec<u8>, AppError> {
-        let hash = texture_hash(url)?;
-        let path = dirs.cache().join("skins").join(format!("{hash}.png"));
+        // Its name is the SHA-256 of the file, without the zeros at the start.
+        let hash = format!("{:0>64}", texture_name(url)?);
+        self.texture(url, Some(Hash::Sha256(hash)), dirs, cancel)
+            .await
+    }
+
+    /// File of a cape, which stays in the cache. The names of some official ones are not the hash
+    /// of their file, so there is nothing to verify them with.
+    pub(crate) async fn cape_texture(
+        &self,
+        url: &str,
+        dirs: &DataDirs,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<u8>, AppError> {
+        self.texture(url, None, dirs, cancel).await
+    }
+
+    async fn texture(
+        &self,
+        url: &str,
+        hash: Option<Hash>,
+        dirs: &DataDirs,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<u8>, AppError> {
+        let name = texture_name(url)?;
+        let path = dirs.cache().join("skins").join(format!("{name}.png"));
         let file = Download {
-            url: format!("{}/texture/{hash}", self.endpoints.textures),
+            url: format!("{}/texture/{name}", self.endpoints.textures),
             path: path.clone(),
             size: None,
-            // The name of a texture is the SHA-256 of its file.
-            hash: Some(Hash::Sha256(hash)),
+            hash,
         };
         self.net
             .download_all(vec![file], Verify::Hash, cancel, &|_, _| {})
@@ -37,18 +60,18 @@ impl AuthClient {
     }
 }
 
-/// Profiles give `http` addresses. Only the hash is used, to build an `https` one.
-fn texture_hash(url: &str) -> Result<String, AppError> {
+/// Profiles give `http` addresses. Only the name is used, to build an `https` one.
+fn texture_name(url: &str) -> Result<String, AppError> {
     let invalid = || AppError::InvalidData("unexpected skin address".into());
     let url = Url::parse(url).map_err(|_| invalid())?;
-    let hash = url.path().strip_prefix("/texture/").ok_or_else(invalid)?;
+    let name = url.path().strip_prefix("/texture/").ok_or_else(invalid)?;
     if url.host_str() != Some("textures.minecraft.net")
-        || hash.len() != 64
-        || !hash.bytes().all(|b| b.is_ascii_hexdigit())
+        || !(1..=64).contains(&name.len())
+        || !name.bytes().all(|b| b.is_ascii_hexdigit())
     {
         return Err(invalid());
     }
-    Ok(hash.to_ascii_lowercase())
+    Ok(name.to_ascii_lowercase())
 }
 
 /// Pixels of a skin of 64×64 or 64×32.
@@ -312,15 +335,19 @@ mod tests {
 
     #[test]
     fn only_official_textures_are_downloaded() {
-        let hash = "a".repeat(64);
-        let good = format!("http://textures.minecraft.net/texture/{hash}");
-        assert_eq!(texture_hash(&good).unwrap(), hash);
+        for length in [62, 63, 64] {
+            let name = "a".repeat(length);
+            let good = format!("http://textures.minecraft.net/texture/{name}");
+            assert_eq!(texture_name(&good).unwrap(), name);
+        }
         for bad in [
-            format!("http://evil.example/texture/{hash}"),
+            format!("http://evil.example/texture/{}", "a".repeat(64)),
+            format!("http://textures.minecraft.net/texture/{}", "a".repeat(65)),
+            "http://textures.minecraft.net/texture/".into(),
             "http://textures.minecraft.net/texture/../x".into(),
             "file:///etc/passwd".into(),
         ] {
-            assert!(texture_hash(&bad).is_err(), "{bad}");
+            assert!(texture_name(&bad).is_err(), "{bad}");
         }
     }
 

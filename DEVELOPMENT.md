@@ -214,7 +214,8 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.
 - Skins are drawn again before saving or sending them, so only their pixels stay. The old ones of 64×32 become
   64×64, with the other arm and leg as a mirror, like in the game.
-- A skin texture is named after the SHA-256 of its file, so it is verified like any download.
+- A skin texture is named after the SHA-256 of its file, without the zeros at the start, so it is verified like any download.
+  The names of some official capes are not their hash, so capes are not verified.
 - Faces of authors follow the same rule as any picture: those of other hosts are not loaded, and their initial is shown.
 - The changes of a project are asked for in groups of 20 versions, and the files of one release that say the same are shown once.
 - Versions of the game are grouped as `26.4.x` only to show them, in the order of the Mojang manifest.
