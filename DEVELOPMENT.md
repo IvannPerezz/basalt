@@ -206,6 +206,9 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - The skins of the game are read from an installed version: they are not ours to distribute.
 - Resource packs that are folders are not shared: people edit them, and a copy in each instance would be different.
 - Java keeps the plugins of a running server open in Windows, so changing them fails with `file_in_use`.
+- On Windows a window does not have the focus while its page has it, so `isFocused` alone is wrong: use `inFront`.
+- `icon.icns` keeps the margin that macOS wants. The other icons are `app-icon.svg` without it (`viewBox="64 64 896 896"`),
+  or they look smaller than the rest in the taskbar.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.
 - Skins are drawn again before saving or sending them, so only their pixels stay. The old ones of 64×32 become

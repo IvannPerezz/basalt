@@ -5,6 +5,7 @@ import { errorCode, errorText, report } from '../errors'
 import { i18n } from '../i18n'
 import { commands, events, type InstanceView, type NewInstance, type PlayTarget } from '../ipc/bindings'
 import type { PlayState } from '../ui/PlayButton.vue'
+import { inFront } from '../window'
 import { useAccounts } from './accounts'
 
 export function playState({ activity, installed }: InstanceView): PlayState {
@@ -56,17 +57,21 @@ export const useInstances = defineStore('instances', () => {
     }
   }
 
-  /** For the user who is looking at something else. The core knows if they are. */
-  function tell(text: string): void {
-    commands.tell(text).catch((error: unknown) => console.warn(errorCode(error)))
+  /** For the user who is looking at something else. */
+  async function tell(text: string): Promise<void> {
+    try {
+      if (!(await inFront())) await commands.tell(text)
+    } catch (error) {
+      console.warn(errorCode(error))
+    }
   }
   function follow(instance: InstanceView): void {
     const before = byId(instance.id)?.activity?.type
     put(instance)
     const { t } = i18n.global
     const { name } = instance
-    if (before === 'installing' && !instance.activity && instance.installed) tell(t('notice.ready', { name }))
-    if (before === 'running' && instance.crash) tell(t('notice.crash', { name }))
+    if (before === 'installing' && !instance.activity && instance.installed) void tell(t('notice.ready', { name }))
+    if (before === 'running' && instance.crash) void tell(t('notice.crash', { name }))
   }
 
   async function start(): Promise<void> {
@@ -77,7 +82,7 @@ export const useInstances = defineStore('instances', () => {
       }),
       events.instanceProblem.listen(({ payload }) => {
         report(payload.error)
-        if (errorCode(payload.error) !== 'cancelled') tell(errorText(payload.error))
+        if (errorCode(payload.error) !== 'cancelled') void tell(errorText(payload.error))
       }),
       events.taskUpdate.listen(({ payload: { task_id, state } }) => {
         if (state.type === 'progress') tasks.set(task_id, state.total ? state.done / state.total : 0)
