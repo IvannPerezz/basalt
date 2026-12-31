@@ -45,9 +45,9 @@ function cape(color: string, mark: string): string {
 
 export function skinAnswers(): Record<string, (values: Record<string, unknown>) => unknown> {
   let saved: SavedSkin[] = [
-    { id: 3, name: 'Exploradora', variant: 'slim', favorite: true, group: 'Survival', cape: { type: 'wear', id: 'c2' }, texture: texture('#c68a5e', '#2f8f6b', '#3b4a63', '#5a2d18', true) },
-    { id: 2, name: 'Minero', variant: 'classic', favorite: false, group: 'Survival', cape: { type: 'keep' }, texture: texture('#e0ac86', '#b5562b', '#4a4038', '#2a2320', false) },
-    { id: 1, name: 'Noche', variant: 'classic', favorite: true, cape: { type: 'none' }, texture: texture('#8a5a3c', '#3c3570', '#1f1d33', '#111', true) },
+    { id: 3, name: 'Exploradora', variant: 'slim', favorite: true, group: 'Survival', texture: texture('#c68a5e', '#2f8f6b', '#3b4a63', '#5a2d18', true) },
+    { id: 2, name: 'Minero', variant: 'classic', favorite: false, group: 'Survival', texture: texture('#e0ac86', '#b5562b', '#4a4038', '#2a2320', false) },
+    { id: 1, name: 'Noche', variant: 'classic', favorite: true, texture: texture('#8a5a3c', '#3c3570', '#1f1d33', '#111', true) },
   ]
   // `?skin=` has the address of another one, to see how it looks.
   const own = new URLSearchParams(location.search).get('skin')

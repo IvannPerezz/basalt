@@ -1,4 +1,4 @@
-import type { OutfitCape, SavedSkin, SkinVariant } from '../ipc/bindings'
+import type { SavedSkin, SkinVariant } from '../ipc/bindings'
 
 export interface Outfit {
   texture: string
@@ -20,10 +20,4 @@ export function onShelf(skins: readonly SavedSkin[], shelf: Shelf, search: strin
       (shelf === 'all' || (shelf === 'favorites' ? skin.favorite : shelf === `in:${skin.group ?? ''}` && skin.group)) &&
       skin.name.toLocaleLowerCase().includes(text),
   )
-}
-
-/** The cape to put on with a skin. Undefined if the one of the account stays, or it no longer has that one. */
-export function capeFor(cape: OutfitCape, capes: readonly { id: string }[]): string | null | undefined {
-  if (cape.type === 'none') return null
-  return cape.type === 'wear' && capes.some(({ id }) => id === cape.id) ? cape.id : undefined
 }

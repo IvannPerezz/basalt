@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Camera, Compass, House, Library, Plus, Server, Settings, Shirt } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import InstanceIcon from '../instance/InstanceIcon.vue'
@@ -11,7 +11,16 @@ import SideLink from './SideLink.vue'
 
 const { t } = useI18n()
 const instances = useInstances()
-const recent = computed(() => instances.recent.slice(0, 5))
+
+/** As many as fit: the links that are always there take 457 px, and each instance 48. */
+const room = ref(5)
+const measure = () => (room.value = Math.min(5, Math.max(0, Math.floor((window.innerHeight - 457) / 48))))
+onMounted(() => {
+  measure()
+  window.addEventListener('resize', measure)
+})
+onUnmounted(() => window.removeEventListener('resize', measure))
+const recent = computed(() => instances.recent.slice(0, room.value))
 </script>
 
 <template>

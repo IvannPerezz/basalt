@@ -53,7 +53,7 @@ onMounted(() => {
   <RouterView v-if="$route.meta.bare" />
   <template v-else>
     <AppBar />
-    <div class="grid h-screen grid-cols-[64px_minmax(0,1fr)]">
+    <div class="grid h-screen grid-rows-[minmax(0,1fr)] grid-cols-[64px_minmax(0,1fr)]">
       <SideBar />
       <PageView />
     </div>

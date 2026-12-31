@@ -1,25 +1,26 @@
 <script setup lang="ts">
-import { Ban, CircleAlert, ImageDown, Pencil, Plus, Search, SearchX, Shirt, Shuffle, Star, Trash2, Upload, UserSearch } from '@lucide/vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { Ban, Check, CircleAlert, Ellipsis, ImageDown, Pencil, Plus, RotateCcw, Search, SearchX, Shirt, Shuffle, Star, Trash2, Upload, UserSearch } from '@lucide/vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { errorText, report } from '../errors'
 import { commands, type Look, type NewLook, type SavedSkin, type SkinFile, type WornSkin } from '../ipc/bindings'
-import { FlipGroup, vPress } from '../motion'
+import { FlipGroup, motionOf, vPress } from '../motion'
 import DropCover from '../shell/DropCover.vue'
 import { useDrops } from '../shell/drops'
 import CapePicture from '../skins/CapePicture.vue'
-import OutfitCard from '../skins/OutfitCard.vue'
 import PlayerDialog from '../skins/PlayerDialog.vue'
 import SkinDialog, { type SkinDraft } from '../skins/SkinDialog.vue'
-import { capeFor, groupsOf, onShelf, same, type Outfit, type Shelf } from '../skins/wardrobe'
+import SkinTile from '../skins/SkinTile.vue'
+import SkinViewer from '../skins/SkinViewer.vue'
+import { groupsOf, onShelf, same, type Outfit, type Shelf } from '../skins/wardrobe'
 import WornList from '../skins/WornList.vue'
 import { useAccounts } from '../stores/accounts'
 import SkeletonBox from '../ui/SkeletonBox.vue'
 import StateMessage from '../ui/StateMessage.vue'
 import { notify } from '../ui/toasts'
 import UiButton from '../ui/UiButton.vue'
-import type { MenuItem } from '../ui/UiMenu.vue'
+import UiMenu, { type MenuItem } from '../ui/UiMenu.vue'
 import UiModal from '../ui/UiModal.vue'
 import UiTabs from '../ui/UiTabs.vue'
 
@@ -38,7 +39,7 @@ const worn = computed<Outfit | undefined>(() =>
   look.value?.skin ? { texture: look.value.skin, variant: look.value.variant } : undefined,
 )
 const capes = computed(() => look.value?.capes ?? [])
-const wornCape = computed(() => capes.value.find(({ active }) => active)?.id ?? null)
+const wornCape = computed(() => capes.value.find(({ active }) => active))
 
 async function loadSaved(): Promise<void> {
   try {
@@ -107,23 +108,55 @@ const nothing = computed(() => {
   if (shelf.value === 'favorites') return { icon: Star, title: t('skins.no_favorites'), text: t('skins.no_favorites_help') }
   return { icon: Shirt, title: t('skins.empty'), text: t('skins.empty_help') }
 })
-const arms = (outfit: Outfit) => t(outfit.variant === 'slim' ? 'skins.slim_arms' : 'skins.classic_arms')
-const capeOf = (skin: SavedSkin) => capes.value.find(({ id }) => skin.cape.type === 'wear' && id === skin.cape.id)
-const detail = (skin: SavedSkin) =>
-  skin.cape.type === 'none' ? t('skins.no_cape') : (capeOf(skin)?.name ?? arms(skin))
 const nameOf = (outfit: Outfit) =>
   [...(saved.value ?? []), ...gameSkins.value].find((skin) => same(skin, outfit))?.name
 
+/** The one that is seen large. Until the user picks another one, it is the one of the account. */
+const picked = ref<Outfit & { id?: number }>()
+const current = computed(() => picked.value ?? worn.value ?? saved.value?.[0])
+/** If it is one that is kept. */
+const kept = computed(() => {
+  const list = saved.value ?? []
+  return list.find(({ id }) => id === picked.value?.id) ?? list.find((skin) => same(skin, current.value))
+})
+const isWorn = computed(() => same(current.value, worn.value))
+const isPicked = (skin: SavedSkin) => (kept.value ? kept.value.id === skin.id : false)
+const title = computed(() => (current.value ? (kept.value?.name ?? nameOf(current.value) ?? (isWorn.value ? accounts.active?.name : undefined) ?? t('skins.unsaved')) : ''))
+function pick({ texture, variant }: Outfit, id?: number): void {
+  picked.value = id === undefined ? { texture, variant } : { texture, variant, id }
+}
+watch(() => accounts.active?.id, () => (picked.value = undefined))
+
+const figure = useTemplateRef('figure')
+watch([() => current.value?.texture, () => current.value?.variant], (_, [before]) => {
+  if (!figure.value || !before) return
+  const motion = motionOf(figure.value)
+  motion.set({ scale: 0.95 })
+  void motion.to({ scale: 1 }, 'ui')
+})
+
+const row = useTemplateRef('row')
+watch(picked, async () => {
+  await nextTick()
+  row.value?.querySelector('.tile.picked')?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+})
+/** A normal wheel also moves the row, which only goes to the sides. */
+function roll(event: WheelEvent): void {
+  if (!row.value || event.deltaX || event.shiftKey || row.value.scrollWidth <= row.value.clientWidth) return
+  event.preventDefault()
+  row.value.scrollLeft += event.deltaY
+}
+
 const wearing = ref(false)
 /** Each change is sent once. The services do not like to be asked often. */
-async function change(...changes: NewLook[]): Promise<void> {
+async function change(what: NewLook): Promise<void> {
   const account = accounts.active?.id
   if (!account) return accounts.askToSignIn()
   if (wearing.value) return
   wearing.value = true
   try {
-    for (const one of changes) look.value = await commands.accountLook(account, one)
-    if (changes.length) notify('success', t('skins.changed'))
+    look.value = await commands.accountLook(account, what)
+    notify('success', t('skins.changed'))
     editing.value = false
   } catch (error) {
     report(error)
@@ -134,12 +167,9 @@ async function change(...changes: NewLook[]): Promise<void> {
     void accounts.load()
   }
 }
-function wear({ texture, variant, cape }: Outfit & Pick<SkinDraft, 'cape'>): void {
-  const id = capeFor(cape ?? { type: 'keep' }, capes.value)
-  void change(
-    ...(same(worn.value, { texture, variant }) ? [] : [{ type: 'skin' as const, texture, variant }]),
-    ...(id === undefined || id === wornCape.value ? [] : [{ type: 'cape' as const, id }]),
-  )
+function wear({ texture, variant }: Outfit): void {
+  if (same(worn.value, { texture, variant })) editing.value = false
+  else void change({ type: 'skin', texture, variant })
 }
 
 const draft = ref<SkinDraft>()
@@ -149,16 +179,23 @@ function edit(what: SkinDraft): void {
   editing.value = true
 }
 function surprise(): void {
-  const others = [...shown.value, ...shownOfGame.value].filter((skin) => !same(skin, worn.value))
+  const all: (Outfit & { id?: number })[] = [...shown.value, ...shownOfGame.value]
+  const others = all.filter((skin) => !same(skin, current.value))
   const chosen = others[Math.floor(Math.random() * others.length)]
-  if (chosen) edit({ ...chosen })
+  if (chosen) pick(chosen, chosen.id)
 }
-async function favorite({ id, name, variant, group, cape, favorite }: SavedSkin): Promise<void> {
+async function favorite({ id, name, variant, group, favorite }: SavedSkin): Promise<void> {
   try {
-    saved.value = await commands.editSkin(id, { name, variant, group: group ?? null, cape, favorite: !favorite })
+    saved.value = await commands.editSkin(id, { name, variant, group: group ?? null, favorite: !favorite })
   } catch (error) {
     report(error)
   }
+}
+function keep(list: SavedSkin[]): void {
+  // What was just written is what is seen, also if its arms are others.
+  const one = draft.value?.id === undefined ? list[0] : list.find(({ id }) => id === draft.value?.id)
+  saved.value = list
+  if (one) pick(one, one.id)
 }
 async function bring(file: string | undefined): Promise<void> {
   if (!file) return
@@ -184,108 +221,111 @@ async function remove(): Promise<void> {
   if (!removing.value) return
   try {
     saved.value = await commands.removeSkin(removing.value.id)
+    picked.value = undefined
   } catch (error) {
     report(error)
   }
   asking.value = false
 }
-const actions = (skin: SavedSkin): MenuItem[] => [
-  { label: t('skins.edit'), icon: Pencil, action: () => edit({ ...skin }) },
-  {
-    label: t('skins.remove'),
-    icon: Trash2,
-    danger: true,
-    separated: true,
-    action: () => {
-      removing.value = skin
-      asking.value = true
-    },
-  },
-]
+const actions = computed<MenuItem[]>(() => {
+  const skin = kept.value
+  return [
+    ...(isWorn.value ? [{ label: t('skins.default'), icon: RotateCcw, disabled: wearing.value, action: () => void change({ type: 'default_skin' }) }] : []),
+    ...(skin
+      ? [
+          {
+            label: t('skins.remove'),
+            icon: Trash2,
+            danger: true,
+            action: () => {
+              removing.value = skin
+              asking.value = true
+            },
+          },
+        ]
+      : []),
+  ]
+})
 </script>
 
 <template>
-  <div class="wardrobe" :aria-label="t('nav.skins')">
-    <header class="flex flex-wrap items-center gap-2">
-      <h1 class="mr-auto text-xl">{{ t('skins.wardrobe') }}</h1>
-      <UiButton :disabled="Boolean(nothing)" @click="surprise"><Shuffle /> {{ t('skins.random') }}</UiButton>
-      <UiButton @click="finding = true"><UserSearch /> {{ t('skins.of_player') }}</UiButton>
-      <UiButton variant="primary" @click="browse"><Plus /> {{ t('skins.add') }}</UiButton>
-    </header>
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="min-w-0 max-w-full overflow-x-auto"><UiTabs v-model="shelf" class="shelves" :options="shelves" :label="t('skins.wardrobe')" role="radiogroup" separate /></div>
-      <label class="field ml-auto w-64">
+  <div class="page" :aria-label="t('nav.skins')">
+    <div class="scene">
+      <section class="side">
+        <div v-if="lookFailure" role="alert" class="grid justify-items-start gap-2 rounded-card bg-(--plain) p-3">
+          <p class="flex gap-2"><CircleAlert :size="18" class="mt-0.5 flex-none text-(--warn-text)" /> {{ lookFailure }}</p>
+          <UiButton @click="loadLook">{{ t('state.retry') }}</UiButton>
+        </div>
+        <template v-if="current">
+          <div class="h-8"><span v-if="isWorn" class="tag"><Check :size="16" /> {{ t('skins.worn') }}</span></div>
+          <div>
+            <div class="flex items-center gap-1">
+              <h1 class="title truncate">{{ title }}</h1>
+              <UiButton v-if="kept" icon variant="quiet" class="star" :class="{ on: kept.favorite }" :aria-label="t('skins.favorite', { name: title })" :aria-pressed="kept.favorite" @click="favorite(kept)"><Star /></UiButton>
+            </div>
+            <p v-if="kept?.group" class="mt-1 truncate text-soft">{{ kept.group }}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <UiButton v-if="!isWorn" variant="primary" :loading="wearing" @click="wear(current)">{{ t('skins.wear') }}</UiButton>
+            <UiButton v-if="kept" @click="edit({ ...kept })"><Pencil /> {{ t('skins.change') }}</UiButton>
+            <UiButton v-else @click="edit({ name: nameOf(current) ?? accounts.active?.name ?? '', ...current })"><ImageDown /> {{ t('skins.keep') }}</UiButton>
+            <UiMenu v-if="actions.length" v-slot="{ toggle, attrs }" :items="actions" :label="t('instance.actions', { name: title })">
+              <UiButton icon v-bind="attrs" :aria-label="t('instance.actions', { name: title })" @click="toggle"><Ellipsis /></UiButton>
+            </UiMenu>
+          </div>
+        </template>
+        <div v-if="capes.length" class="capes">
+          <h2 class="mb-2.5 text-sm">{{ t('skins.capes') }}</h2>
+          <div class="flex flex-wrap gap-2.5">
+            <button v-for="cape in capes" :key="cape.id" v-press type="button" class="cape" :class="{ on: cape.active }" :aria-pressed="cape.active" :aria-label="cape.name || t('skins.cape')" :title="cape.name || t('skins.cape')" :disabled="wearing" @click="!cape.active && change({ type: 'cape', id: cape.id })">
+              <CapePicture v-if="cape.texture" class="h-full" :texture="cape.texture" />
+              <Shirt v-else :size="20" />
+            </button>
+            <button v-press type="button" class="cape" :class="{ on: !wornCape }" :aria-pressed="!wornCape" :aria-label="t('skins.no_cape')" :title="t('skins.no_cape')" :disabled="wearing" @click="wornCape && change({ type: 'cape', id: null })"><Ban :size="20" /></button>
+          </div>
+        </div>
+      </section>
+
+      <div class="relative min-w-0">
+        <div ref="figure" class="absolute inset-0">
+          <SkinViewer :key="current ? 'skin' : 'stone'" :texture="current?.texture" :variant="current?.variant ?? 'classic'" :cape="wornCape?.texture" :stone="!current" :label="t(current ? 'skins.preview' : 'home.statue')" />
+        </div>
+      </div>
+
+      <div class="flex min-h-0 min-w-0 flex-col items-end gap-5">
+        <div class="flex flex-none items-center gap-2">
+          <UiButton icon :disabled="Boolean(nothing)" :aria-label="t('skins.random')" :title="t('skins.random')" @click="surprise"><Shuffle /></UiButton>
+          <UiButton icon :aria-label="t('skins.of_player')" :title="t('skins.of_player')" @click="finding = true"><UserSearch /></UiButton>
+          <UiButton variant="primary" @click="browse"><Plus /> {{ t('skins.add') }}</UiButton>
+        </div>
+        <WornList v-if="history.length" :list="history" :worn :picked="current" :name-of="nameOf" @pick="pick($event)" />
+      </div>
+    </div>
+
+    <div class="flex items-center gap-4">
+      <div class="min-w-0 flex-1 overflow-x-auto"><UiTabs v-model="shelf" class="shelves" :options="shelves" :label="t('nav.skins')" role="radiogroup" separate /></div>
+      <label class="field w-56 flex-none">
         <Search :size="17" />
         <input v-model="search" type="search" :placeholder="t('skins.search')" :aria-label="t('skins.search')">
       </label>
     </div>
-    <div v-if="lookFailure" role="alert" class="flex flex-wrap items-center gap-3 rounded-card bg-surface-2 p-3">
-      <CircleAlert :size="18" class="text-(--warn-text)" />
-      <p class="min-w-48 flex-1">{{ lookFailure }}</p>
-      <UiButton @click="loadLook">{{ t('state.retry') }}</UiButton>
-    </div>
 
-    <div class="columns">
-      <div class="flex min-w-0 flex-col gap-6">
-        <StateMessage v-if="failure" class="flex-1 content-center" alert :icon="CircleAlert" :title="t('state.failed')" :text="failure">
-          <UiButton @click="loadSaved">{{ t('state.retry') }}</UiButton>
-        </StateMessage>
-        <div v-else-if="!saved" class="cards" aria-busy="true"><SkeletonBox v-for="i in 4" :key="i" class="h-76" /></div>
-        <StateMessage v-else-if="nothing" class="flex-1 content-center" v-bind="nothing" />
-        <FlipGroup v-else class="cards">
-          <OutfitCard
-            v-for="skin in shown"
-            :key="skin.id"
-            :outfit="skin"
-            :name="skin.name"
-            :detail="detail(skin)"
-            :pose="skin.id"
-            :cape="capeOf(skin)?.texture"
-            :worn="same(worn, skin)"
-            :favorite="skin.favorite"
-            :actions="actions(skin)"
-            :busy="wearing"
-            @open="edit({ ...skin })"
-            @wear="wear(skin)"
-            @favorite="favorite(skin)"
-          />
-          <OutfitCard
-            v-for="(skin, index) in shownOfGame"
-            :key="`${skin.name}/${skin.variant}`"
-            :outfit="skin"
-            :name="skin.name"
-            :detail="arms(skin)"
-            :pose="index"
-            :worn="same(worn, skin)"
-            :busy="wearing"
-            @open="edit({ ...skin })"
-            @wear="wear(skin)"
-          />
-          <button v-if="shelf === 'all' && !search" key="new" v-press type="button" class="drop" @click="browse">
-            <Upload :size="26" /> {{ t('skins.drag') }}
-          </button>
-        </FlipGroup>
-
-        <section v-if="capes.length">
-          <h2 class="mb-3 text-lg">{{ t('skins.capes') }}</h2>
-          <div class="flex flex-wrap gap-3">
-            <button v-press type="button" class="cape" :class="{ on: wornCape === null }" :aria-pressed="wornCape === null" :disabled="wearing" @click="wornCape !== null && change({ type: 'cape', id: null })">
-              <Ban class="picture text-soft" :size="24" /> <span>{{ t('skins.no_cape') }}</span>
-            </button>
-            <button v-for="cape in capes" :key="cape.id" v-press type="button" class="cape" :class="{ on: cape.active }" :aria-pressed="cape.active" :disabled="wearing" @click="!cape.active && change({ type: 'cape', id: cape.id })">
-              <CapePicture v-if="cape.texture" class="picture" :texture="cape.texture" />
-              <Shirt v-else class="picture text-soft" :size="24" />
-              <span>{{ cape.name || t('skins.cape') }}</span>
-            </button>
-          </div>
-        </section>
-      </div>
-      <WornList :list="history" :worn :name-of="nameOf" :busy="wearing" @wear="wear" @keep="edit({ name: accounts.active?.name ?? '', ...$event })" @reset="change({ type: 'default_skin' })" />
+    <div ref="row" class="row" @wheel="roll">
+      <StateMessage v-if="failure" class="m-auto" alert :icon="CircleAlert" :title="t('state.failed')" :text="failure">
+        <UiButton @click="loadSaved">{{ t('state.retry') }}</UiButton>
+      </StateMessage>
+      <div v-else-if="!saved" class="tiles" aria-busy="true"><SkeletonBox v-for="i in 6" :key="i" class="h-(--tile) w-33" /></div>
+      <StateMessage v-else-if="nothing && (search || shelf !== 'all')" class="m-auto" v-bind="nothing" />
+      <FlipGroup v-else class="tiles">
+        <SkinTile v-for="(skin, index) in shown" :key="skin.id" :outfit="skin" :name="skin.name" :picked="isPicked(skin)" :favorite="skin.favorite" :turned="index % 2 === 1" @click="pick(skin, skin.id)" />
+        <SkinTile v-for="(skin, index) in shownOfGame" :key="`${skin.name}/${skin.variant}`" :outfit="skin" :name="skin.name" :picked="same(current, skin)" :turned="index % 2 === 1" @click="pick(skin)" />
+        <button v-if="shelf === 'all' && !search" key="new" v-press type="button" class="drop" @click="browse"><Upload :size="22" /> {{ t('skins.drag') }}</button>
+      </FlipGroup>
     </div>
 
     <DropCover v-if="over" :icon="ImageDown" :text="t('skins.drop')" />
     <PlayerDialog v-model:open="finding" @found="edit" />
-    <SkinDialog v-model:open="editing" :draft :groups :capes :worn-cape="wornCape" :busy="wearing" @saved="saved = $event" @wear="wear" />
+    <SkinDialog v-model:open="editing" :draft :groups :cape="wornCape?.texture" :busy="wearing" @saved="keep" @wear="wear" />
     <UiModal v-model:open="asking" :title="t('worlds.remove_title', { name: removing?.name ?? '' })">
       <p>{{ t('skins.remove_help') }}</p>
       <template #actions>
@@ -297,78 +337,119 @@ const actions = (skin: SavedSkin): MenuItem[] => [
 </template>
 
 <style scoped>
-.wardrobe {
+.page {
+  --tile: 156px;
+
   position: relative;
-  display: flex;
-  min-height: 100%;
-  flex-direction: column;
-  gap: 16px;
-  padding: 24px;
-}
-.columns {
   display: grid;
-  flex: 1;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr) 264px;
+  height: 100%;
+  min-height: 500px;
+  gap: 14px;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  padding: 28px 32px 20px;
+  background: radial-gradient(ellipse 46% 56% at 50% 40%, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
+}
+.scene {
+  display: grid;
+  min-height: 0;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.side {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 14px;
+}
+.title {
+  font-size: clamp(26px, 3vw, 44px);
+  line-height: 1.15;
+}
+.capes {
+  margin-top: 14px;
+}
+.star.on {
+  color: var(--warn-text);
+}
+.star.on :deep(svg) {
+  fill: currentcolor;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: var(--r-pill);
+  padding: 6px 14px;
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.cape {
+  display: grid;
+  width: 44px;
+  height: 62px;
+  place-items: center;
+  border-radius: var(--r-area);
+  padding: 5px;
+  background: var(--plain);
+  color: var(--text-soft);
+}
+.cape:hover {
+  background: var(--plain-hover);
+}
+.cape.on {
+  box-shadow: 0 0 0 2px var(--accent-text);
 }
 /* As wide as their names, because the user writes them. */
-.wardrobe .shelves.separate {
+.page .shelves.separate {
   width: max-content;
   max-width: none;
   grid-auto-columns: auto;
 }
-.wardrobe .shelves.separate :deep(button) {
+.page .shelves.separate :deep(button) {
   padding-inline: 16px;
 }
-.cards {
-  display: grid;
+.row {
+  display: flex;
+  height: calc(var(--tile) + 12px);
+  overflow: auto hidden;
+}
+.tiles {
+  display: flex;
+  height: var(--tile);
   gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
 }
 .drop {
   display: grid;
-  min-height: 240px;
+  width: 132px;
+  height: var(--tile);
+  flex: none;
   place-content: center;
   justify-items: center;
-  gap: 12px;
+  gap: 10px;
   border: 2px dashed var(--plain-line);
   border-radius: var(--r-panel);
-  color: var(--text-strong);
-  font-weight: 600;
-}
-.drop:hover {
-  background: var(--surface-2);
-}
-.cape {
-  display: grid;
-  width: 104px;
-  justify-items: center;
-  gap: 8px;
-  border-radius: var(--r-card);
-  padding: 12px 8px 10px;
-  background: var(--surface-2);
   color: var(--text-strong);
   font-size: 13px;
   font-weight: 600;
 }
-.cape:hover {
-  background: var(--surface-3);
+.drop:hover {
+  background: var(--plain);
 }
-.cape.on {
-  box-shadow: inset 0 0 0 2px var(--accent-text);
-}
-.cape span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.picture {
-  height: 72px;
-}
-@media (max-width: 1040px) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-height: 660px) {
+  .page {
+    --tile: 118px;
+
+    gap: 10px;
+    padding-block: 18px 12px;
+  }
+  .side {
+    gap: 8px;
+  }
+  .capes {
+    margin-top: 2px;
   }
 }
 </style>

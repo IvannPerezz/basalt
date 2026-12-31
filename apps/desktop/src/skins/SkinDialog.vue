@@ -3,11 +3,10 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { errorText } from '../errors'
-import { commands, type Cape, type OutfitCape, type SavedSkin, type SkinDetails, type SkinVariant } from '../ipc/bindings'
+import { commands, type SavedSkin, type SkinDetails, type SkinVariant } from '../ipc/bindings'
 import UiButton from '../ui/UiButton.vue'
 import UiChip from '../ui/UiChip.vue'
 import UiModal from '../ui/UiModal.vue'
-import UiSelect from '../ui/UiSelect.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import SkinViewer from './SkinViewer.vue'
 
@@ -19,16 +18,14 @@ export interface SkinDraft {
   texture: string
   favorite?: boolean
   group?: string | null
-  cape?: OutfitCape
 }
 
 /** A skin from all its sides, and what the user can write about it. */
-const { draft, capes, wornCape } = defineProps<{
+const { draft, cape } = defineProps<{
   draft: SkinDraft | undefined
   groups: readonly string[]
-  /** Those of the account. */
-  capes: readonly Cape[]
-  wornCape: string | null
+  /** The one that the account wears. */
+  cape?: string | null | undefined
   busy: boolean
 }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -38,34 +35,15 @@ const { t } = useI18n()
 const name = ref('')
 const group = ref('')
 const variant = ref<SkinVariant>('classic')
-/** 'keep', 'none' or the identifier of a cape. */
-const cape = ref('keep')
 const saving = ref(false)
 const problem = ref('')
 const variants = computed(() => (['classic', 'slim'] as const).map((value) => ({ value, label: t(`skins.${value}`) })))
-const choices = computed(() => {
-  const all = [
-    { value: 'keep', label: t('skins.any_cape') },
-    { value: 'none', label: t('skins.no_cape') },
-    ...capes.map(({ id, name }) => ({ value: id, label: name })),
-  ]
-  // One of another account is not lost when saving.
-  return all.some(({ value }) => value === cape.value) ? all : [...all, { value: cape.value, label: t('skins.other_cape') }]
-})
-const outfitCape = computed<OutfitCape>(() =>
-  cape.value === 'keep' || cape.value === 'none' ? { type: cape.value } : { type: 'wear', id: cape.value },
-)
-const shownCape = computed(() => {
-  const id = cape.value === 'keep' ? wornCape : cape.value
-  return capes.find((one) => one.id === id)?.texture
-})
 
 watch(open, (isOpen) => {
   if (!isOpen || !draft) return
   name.value = draft.name
   group.value = draft.group ?? ''
   variant.value = draft.variant
-  cape.value = draft.cape?.type === 'wear' ? draft.cape.id : (draft.cape?.type ?? 'keep')
   problem.value = ''
 })
 const written = computed<SkinDetails>(() => ({
@@ -73,7 +51,6 @@ const written = computed<SkinDetails>(() => ({
   variant: variant.value,
   favorite: draft?.favorite ?? false,
   group: group.value.trim() || null,
-  cape: outfitCape.value,
 }))
 async function save(): Promise<boolean> {
   if (!draft || !name.value.trim()) return false
@@ -105,7 +82,7 @@ async function wear(): Promise<void> {
   <UiModal v-model:open="open" wide :title="t(draft?.id === undefined ? 'skins.add' : 'skins.edit')">
     <form v-if="draft" id="skin" class="flex gap-6" @submit.prevent="saveAndClose">
       <div class="h-88 w-56 flex-none">
-        <SkinViewer :texture="draft.texture" :variant :cape="shownCape" :label="t('skins.preview')" />
+        <SkinViewer :texture="draft.texture" :variant :cape :label="t('skins.preview')" />
       </div>
       <div class="grid min-w-0 flex-1 content-center gap-4">
         <label class="grid gap-1.5">
@@ -115,10 +92,6 @@ async function wear(): Promise<void> {
         <div class="grid gap-1.5">
           <span class="font-semibold text-strong">{{ t('skins.arms') }}</span>
           <UiTabs v-model="variant" :options="variants" :label="t('skins.arms')" role="radiogroup" separate />
-        </div>
-        <div v-if="capes.length || cape !== 'keep'" class="grid justify-items-start gap-1.5">
-          <span class="font-semibold text-strong">{{ t('skins.cape') }}</span>
-          <UiSelect v-model="cape" :options="choices" :label="t('skins.cape')" />
         </div>
         <div class="grid gap-1.5">
           <label class="grid gap-1.5">

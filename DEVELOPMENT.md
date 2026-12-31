@@ -223,8 +223,8 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   deletes the data only removes what the web view keeps, not the instances nor the accounts.
 - The settings of an instance are saved by themselves, like those of the app. While its name is empty, the one it had stays.
 - Without an account, the home page shows a statue. It becomes the skin only for who signs in there, not each time the app opens.
-- The home page takes the skin from the last profile that was read: only the wardrobe asks for it again.
+- The home page takes the skin from the last profile that was read: only the page of skins asks for it again.
 - The skins that an account had on are kept with their texture, because the services only say the current one. They are
   deleted with the account.
-- A kept skin can choose a cape. If the account does not have it, the one that is worn stays.
+- The capes are only the official ones of the account, and they do not depend on the skin.
 - In development, `?signed-out` starts the invented data without an account.

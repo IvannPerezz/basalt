@@ -773,11 +773,6 @@ export type OtherLauncher =
 /**  Or MultiMC, which has the same files. */
 "prism" | "modrinth_app" | "curse_forge" | "at_launcher" | "official";
 
-/**  What happens with the cape when a skin is put on. */
-export type OutfitCape = 
-/**  The one that the account has on stays. */
-{ type: "keep" } | { type: "none" } | { type: "wear"; id: string };
-
 export type PackAction = "add" | "update" | "remove";
 
 /**  A mod or a pack that would change. */
@@ -917,7 +912,6 @@ export type SavedSkin = {
 	texture: string,
 	favorite: boolean,
 	group?: string | null,
-	cape: OutfitCape,
 };
 
 export type Screenshot = {
@@ -1037,7 +1031,6 @@ export type SkinDetails = {
 	variant: SkinVariant,
 	favorite: boolean,
 	group?: string | null,
-	cape: OutfitCape,
 };
 
 /**  A skin of a file, before keeping it. */

@@ -36,21 +36,6 @@ pub struct SavedSkin {
     pub texture: String,
     pub favorite: bool,
     pub group: Option<String>,
-    pub cape: OutfitCape,
-}
-
-/// What happens with the cape when a skin is put on.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum OutfitCape {
-    /// The one that the account has on stays.
-    #[default]
-    Keep,
-    None,
-    Wear {
-        id: Uuid,
-    },
 }
 
 /// What the user writes about a skin.
@@ -61,7 +46,6 @@ pub struct SkinDetails {
     pub variant: SkinVariant,
     pub favorite: bool,
     pub group: Option<String>,
-    pub cape: OutfitCape,
 }
 
 /// A skin that an account had on.
@@ -201,11 +185,6 @@ fn row(id: u32, details: SkinDetails, texture: Vec<u8>) -> Result<SkinRow, AppEr
         texture,
         favorite: details.favorite,
         category: group.filter(|name| !name.is_empty()).map(str::to_owned),
-        cape: match details.cape {
-            OutfitCape::Keep => None,
-            OutfitCape::None => Some(String::new()),
-            OutfitCape::Wear { id } => Some(id.to_string()),
-        },
     })
 }
 
@@ -222,13 +201,6 @@ impl Launcher {
                 texture: data_url(&row.texture),
                 favorite: row.favorite,
                 group: row.category,
-                cape: match row.cape.as_deref() {
-                    None => OutfitCape::Keep,
-                    Some("") => OutfitCape::None,
-                    Some(id) => {
-                        Uuid::parse_str(id).map_or(OutfitCape::Keep, |id| OutfitCape::Wear { id })
-                    }
-                },
             })
             .collect())
     }
@@ -445,7 +417,6 @@ mod tests {
             variant: SkinVariant::Slim,
             favorite: false,
             group: None,
-            cape: OutfitCape::Keep,
         }
     }
 
@@ -489,21 +460,19 @@ mod tests {
         assert!(!bytes.windows(8).any(|part| part == b"somebody"));
 
         let list = launcher.add_skin(details(" Una "), &read.texture).unwrap();
-        assert_eq!((&*list[0].name, list[0].cape), ("Una", OutfitCape::Keep));
+        assert_eq!(&*list[0].name, "Una");
         let list = launcher.add_skin(details("Dos"), &read.texture).unwrap();
         assert_eq!((list.len(), &*list[0].name), (2, "Dos"));
-        let id = Uuid::new_v4();
-        for cape in [OutfitCape::None, OutfitCape::Wear { id }, OutfitCape::Keep] {
+        for favorite in [true, false] {
             let changed = SkinDetails {
-                favorite: true,
+                favorite,
                 group: Some(" PvP ".into()),
-                cape,
                 ..details("Tres")
             };
             let list = launcher.edit_skin(list[1].id, changed).unwrap();
             let one = &list[1];
             assert_eq!((&*one.name, one.variant), ("Tres", SkinVariant::Slim));
-            assert_eq!((one.favorite, one.cape), (true, cape));
+            assert_eq!(one.favorite, favorite);
             assert_eq!(one.group.as_deref(), Some("PvP"));
             assert_eq!(one.texture, read.texture);
         }

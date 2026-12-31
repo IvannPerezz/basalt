@@ -105,8 +105,6 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE skins ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE skins ADD COLUMN category TEXT;
-    -- The cape that goes with it: empty for none, and NULL to leave the one that is worn.
-    ALTER TABLE skins ADD COLUMN cape TEXT;
     -- Each skin once, with the last time that the account wore it.
     CREATE TABLE worn_skins (
         account TEXT NOT NULL,
@@ -137,7 +135,6 @@ pub(crate) struct SkinRow {
     pub texture: Vec<u8>,
     pub favorite: bool,
     pub category: Option<String>,
-    pub cape: Option<String>,
 }
 
 pub(crate) struct WornRow {
@@ -543,7 +540,7 @@ impl Store {
         let db = self.db();
         let mut query = db
             .prepare(
-                "SELECT id, name, slim, texture, favorite, category, cape
+                "SELECT id, name, slim, texture, favorite, category
                  FROM skins ORDER BY id DESC",
             )
             .map_err(database)?;
@@ -555,7 +552,6 @@ impl Store {
                 texture: row.get(3)?,
                 favorite: row.get(4)?,
                 category: row.get(5)?,
-                cape: row.get(6)?,
             })
         });
         rows.and_then(Iterator::collect).map_err(database)
@@ -564,15 +560,14 @@ impl Store {
     /// The identifier of the row does not matter: it is a new one.
     pub fn add_skin(&self, skin: &SkinRow) -> Result<(), AppError> {
         self.write(
-            "INSERT INTO skins (name, slim, texture, favorite, category, cape)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO skins (name, slim, texture, favorite, category)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
                 skin.name,
                 skin.slim,
                 skin.texture,
                 skin.favorite,
-                skin.category,
-                skin.cape
+                skin.category
             ],
         )
     }
@@ -580,16 +575,9 @@ impl Store {
     /// Changes everything but its texture. Returns whether it was there.
     pub fn edit_skin(&self, skin: &SkinRow) -> Result<bool, AppError> {
         let changed = self.db().execute(
-            "UPDATE skins SET name = ?2, slim = ?3, favorite = ?4, category = ?5, cape = ?6
+            "UPDATE skins SET name = ?2, slim = ?3, favorite = ?4, category = ?5
              WHERE id = ?1",
-            params![
-                skin.id,
-                skin.name,
-                skin.slim,
-                skin.favorite,
-                skin.category,
-                skin.cape
-            ],
+            params![skin.id, skin.name, skin.slim, skin.favorite, skin.category],
         );
         Ok(changed.map_err(database)? > 0)
     }
