@@ -566,7 +566,7 @@ export const es: Messages = {
     remove_help: 'Se quitará de tus skins guardadas. Si la llevas puesta, seguirás llevándola.',
     worn: 'Seleccionada',
     wear: 'Ponérmela',
-    changed: 'Aspecto cambiado. En el juego se verá al volver a entrar.',
+    changed: 'Aspecto cambiado. Reinicia el juego para aplicar los cambios.',
     preview: 'Vista en 3D. Arrastra o usa las flechas para girarla.',
     empty: 'Aún no hay skins',
     empty_help: 'Añade un archivo PNG o arrástralo a la ventana.',

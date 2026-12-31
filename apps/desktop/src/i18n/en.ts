@@ -567,7 +567,7 @@ export const en = {
     remove_help: 'It will be removed from your skins. If you are wearing it, you will still wear it.',
     worn: 'Selected',
     wear: 'Wear',
-    changed: 'Look changed. The game shows it after joining again.',
+    changed: 'Look changed. Restart the game to apply the changes.',
     preview: '3D view. Drag or use the arrow keys to turn it.',
     empty: 'No skins yet',
     empty_help: 'Add a PNG file or drop it on the window.',
