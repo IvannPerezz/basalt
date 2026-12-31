@@ -10,13 +10,15 @@ import SkinFront from './SkinFront.vue'
 import { blend } from './stone'
 
 /** The player in 3D. It turns with the pointer, or with the arrow keys. */
-const { texture = null, variant, cape = null, stone = false } = defineProps<{
+const { texture = null, variant, cape = null, stone = false, column = false } = defineProps<{
   texture?: string | null | undefined
   variant: SkinVariant
   cape?: string | null | undefined
   label: string
   /** Made of stone. When it stops being so, the stone breaks and the skin appears. */
   stone?: boolean
+  /** Stands on a column of basalt. */
+  column?: boolean
 }>()
 const emit = defineEmits<{ waking: []; breaking: []; revealed: [] }>()
 
@@ -83,6 +85,7 @@ function draw(): void {
     yaw: yaw.value,
     pitch: pitch.value,
     pose,
+    column,
     place: age < BIRTH_TIME ? placeAt(age) : undefined,
     chips: age > 0 && age < BIRTH_TIME ? chipsAt(age) : undefined,
   })

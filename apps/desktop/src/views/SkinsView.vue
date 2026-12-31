@@ -287,8 +287,8 @@ const actions = computed<MenuItem[]>(() => {
       </section>
 
       <div class="relative min-w-0">
-        <div ref="figure" class="absolute inset-0">
-          <SkinViewer :key="current ? 'skin' : 'stone'" :texture="current?.texture" :variant="current?.variant ?? 'classic'" :cape="wornCape?.texture" :stone="!current" :label="t(current ? 'skins.preview' : 'home.statue')" />
+        <div ref="figure" class="figure">
+          <SkinViewer :key="current ? 'skin' : 'stone'" :texture="current?.texture" :variant="current?.variant ?? 'classic'" :cape="wornCape?.texture" :stone="!current" column :label="t(current ? 'skins.preview' : 'home.statue')" />
         </div>
       </div>
 
@@ -302,7 +302,7 @@ const actions = computed<MenuItem[]>(() => {
       </div>
     </div>
 
-    <div class="flex items-center gap-4">
+    <div class="relative flex items-center gap-4">
       <div class="min-w-0 flex-1 overflow-x-auto"><UiTabs v-model="shelf" class="shelves" :options="shelves" :label="t('nav.skins')" role="radiogroup" separate /></div>
       <label class="field w-56 flex-none">
         <Search :size="17" />
@@ -310,7 +310,7 @@ const actions = computed<MenuItem[]>(() => {
       </label>
     </div>
 
-    <div ref="row" class="row" @wheel="roll">
+    <div ref="row" class="row relative" @wheel="roll">
       <StateMessage v-if="failure" class="m-auto" alert :icon="CircleAlert" :title="t('state.failed')" :text="failure">
         <UiButton @click="loadSaved">{{ t('state.retry') }}</UiButton>
       </StateMessage>
@@ -361,6 +361,11 @@ const actions = computed<MenuItem[]>(() => {
   min-height: 0;
   flex-direction: column;
   gap: 14px;
+}
+/* The column goes on behind the names of the groups. */
+.figure {
+  position: absolute;
+  inset: 0 0 -76px;
 }
 .title {
   font-size: clamp(26px, 3vw, 44px);

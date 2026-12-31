@@ -1,5 +1,6 @@
 import type { SkinVariant } from '../ipc/bindings'
 import type { Chip, Place } from './birth'
+import { COLUMN_VERTICES, columnPicture, columnShape } from './column'
 import { box, CAPE, move, multiply, parts, perspective, STRIDE, turnX, turnY, type Matrix, type PartName } from './model'
 import { chipColors } from './stone'
 
@@ -32,6 +33,8 @@ export interface View {
   /** Only while it leaves the stone. */
   place?: Place | undefined
   chips?: readonly Chip[] | undefined
+  /** Stands on a column of basalt. */
+  column?: boolean
 }
 /** A canvas with a player. Each one takes a part of the GPU, and there can only be a few. */
 export interface Scene {
@@ -89,6 +92,8 @@ export function createScene(canvas: HTMLCanvasElement): Scene | undefined {
   const has = { skin: false, cape: false }
   let chipPicture: WebGLTexture | undefined
   let firstChip = 0
+  let columnTexture: WebGLTexture | undefined
+  let firstColumn = 0
   let shapes: { name: PartName; pivot: readonly [number, number, number]; first: number }[] = []
 
   return {
@@ -107,6 +112,8 @@ export function createScene(canvas: HTMLCanvasElement): Scene | undefined {
       for (const row of [0, 2]) {
         data.push(...box({ name: 'body', pivot: [0, 0, 0], corner: [-0.5, -0.5, -0.5], size: [1, 1, 1], inner: [0, row], grow: 0 }, 'inner', [4, 4]))
       }
+      firstColumn = data.length / STRIDE
+      data.push(...columnShape())
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW)
     },
     paint(target, image) {
@@ -115,15 +122,16 @@ export function createScene(canvas: HTMLCanvasElement): Scene | undefined {
       gl.bindTexture(gl.TEXTURE_2D, pictures[target])
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
     },
-    draw(width, height, { yaw, pitch, pose, place, chips }) {
+    draw(width, height, { yaw, pitch, pose, place, chips, column = false }) {
       gl.viewport(0, 0, width, height)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       if (!has.skin || !width || !height) return
       const ratio = width / height
       // Far enough for the player to fit also in a narrow place.
-      const far = 58 * Math.max(1, 0.62 / ratio)
-      const view = multiply(move(0, 0, -far), turnX(pitch + 0.08))
+      const far = column ? 67 * Math.max(1, 0.76 / ratio) : 58 * Math.max(1, 0.62 / ratio)
+      // With the column, the player leaves room under the feet.
+      const view = multiply(move(0, column ? 3.6 : 0, -far), turnX(pitch + 0.08))
       gl.uniformMatrix4fv(camera, false, multiply(perspective(0.68, ratio, 1, 400), view))
       const floor = multiply(turnY(yaw), move(0, -16, 0))
       const player = place ? multiply(multiply(move(place.x, place.lift, 0), turnY(place.spin)), floor) : floor
@@ -132,6 +140,19 @@ export function createScene(canvas: HTMLCanvasElement): Scene | undefined {
         gl.bindTexture(gl.TEXTURE_2D, name === 'cape' ? pictures.cape : pictures.skin)
         gl.uniformMatrix4fv(model, false, multiply(multiply(player, move(...pivot)), pose(name)))
         gl.drawArrays(gl.TRIANGLES, first, 36)
+      }
+      if (column) {
+        if (!columnTexture) {
+          columnTexture = picture(gl)
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, columnPicture())
+        }
+        gl.bindTexture(gl.TEXTURE_2D, columnTexture)
+        // The player starts a bit turned, and the column with a side to the front.
+        gl.uniformMatrix4fv(model, false, multiply(floor, turnY(0.45)))
+        // It fades, so its far sides would be seen through the near ones.
+        gl.enable(gl.CULL_FACE)
+        gl.drawArrays(gl.TRIANGLES, firstColumn, COLUMN_VERTICES)
+        gl.disable(gl.CULL_FACE)
       }
       if (!chips?.length) return
       if (!chipPicture) {

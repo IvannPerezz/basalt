@@ -228,3 +228,4 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   deleted with the account.
 - The capes are only the official ones of the account, and they do not depend on the skin.
 - In development, `?signed-out` starts the invented data without an account.
+- In the page of skins the player stands on a column of basalt, drawn in the same 3D scene. In the home page it floats.
