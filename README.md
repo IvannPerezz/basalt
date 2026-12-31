@@ -12,7 +12,7 @@
   Rust, Tauri and Vue. Windows, Linux and macOS.
 </p>
 
-![Mods of an instance](docs/images/instance.png)
+![Home page, with the player and the last instance](docs/images/home.png)
 
 > [!NOTE]
 > **Status: pre-release (0.x), in active development.** The core and the interface are implemented and covered by
@@ -53,13 +53,15 @@
 
 ## Screenshots
 
-| Library | Discover |
+| Greeting | Skins |
 |---|---|
-| ![Instances in groups](docs/images/library.png) | ![Search of mods with filters](docs/images/discover.png) |
-| **Project** | **Settings of an instance** |
-| ![Page of a project](docs/images/project.png) | ![Java and memory of an instance](docs/images/settings.png) |
-| **Skins** | **The other design** |
-| ![Skins in 3D, with those of other players](docs/images/skins.png) | ![The same instance in the Basalt design](docs/images/design.png) |
+| ![The player leaves the stone when the launcher opens](docs/images/greeting.png) | ![Skins in 3D, with those of other players](docs/images/skins.png) |
+| **Library** | **Instance** |
+| ![Instances in groups](docs/images/library.png) | ![Mods of an instance](docs/images/instance.png) |
+| **Discover** | **Project** |
+| ![Search of mods with filters](docs/images/discover.png) | ![Page of a project](docs/images/project.png) |
+| **Settings of an instance** | **The other design** |
+| ![Java and memory of an instance](docs/images/settings.png) | ![The same instance in the Basalt design](docs/images/design.png) |
 
 ## Install it
 
