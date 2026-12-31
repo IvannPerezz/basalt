@@ -6,7 +6,7 @@ let greeted = false
 <script setup lang="ts">
 import { Earth, LogIn, Plus, Server, Settings } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { I18nT, useI18n } from 'vue-i18n'
 
 import { useFormat } from '../format'
 import InstanceCard from '../instance/InstanceCard.vue'
@@ -22,6 +22,7 @@ import LoadGate from '../shell/LoadGate.vue'
 import SkinViewer from '../skins/SkinViewer.vue'
 import { useAccounts } from '../stores/accounts'
 import { useInstances } from '../stores/instances'
+import PixelText from '../ui/PixelText.vue'
 import UiButton from '../ui/UiButton.vue'
 import WordMark from '../ui/WordMark.vue'
 
@@ -153,7 +154,8 @@ const size = computed(() => (scene.value === 'play' ? 1 : 0.62))
 const figureAt = computed(() => {
   if (!whole.value) return { scale: size.value, y: 0 }
   const { small, full } = whole.value
-  if (scene.value === 'hello') return { scale: 0.92, y: full * 0.04 }
+  // As tall as the page, or the pieces that fly would be cut before its edge.
+  if (scene.value === 'hello') return { scale: 1, y: 0 }
   return { scale: (size.value * TALL * small) / full, y: 0 }
 })
 watch(figure, (element) => element && motionOf(element).set(figureAt.value))
@@ -239,7 +241,7 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
             </div>
           </div>
 
-          <div ref="words" class="words" :class="{ out: scene === 'out' }" :style="whole && !greeting && { height: `${whole.small}px`, alignSelf: 'start' }">
+          <div ref="words" class="words" :class="{ middle: scene === 'out' || scene === 'hello', out: scene === 'out' }" :style="whole && !greeting && { height: `${whole.small}px`, alignSelf: 'start' }">
             <template v-if="scene === 'out'">
               <h1><WordMark class="w-full" /></h1>
               <div class="flex flex-wrap justify-center gap-4">
@@ -247,7 +249,9 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
                 <UiButton class="large" @click="accounts.askToSignIn(undefined, true)">{{ t('account.use_code') }}</UiButton>
               </div>
             </template>
-            <h1 v-else-if="scene === 'hello'" class="text-5xl" role="status">{{ t('account.welcome', { name: accounts.active?.name ?? '' }) }}</h1>
+            <I18nT v-else-if="scene === 'hello'" keypath="account.welcome" tag="h1" scope="global" class="hello" role="status">
+              <template #name><PixelText :text="accounts.active?.name ?? ''" /></template>
+            </I18nT>
             <template v-else-if="scene === 'empty'">
               <h1 class="text-4xl">{{ accounts.active ? t('account.welcome', { name: accounts.active.name }) : t('library.empty') }}</h1>
               <p>{{ t('library.empty_help') }}</p>
@@ -445,10 +449,17 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
   padding: 40px 0 40px clamp(28px, 5%, 72px);
 }
 /* The name is the largest thing, over the ways to sign in. */
-.words.out {
+.words.middle {
   justify-items: center;
   gap: clamp(24px, 4%, 40px);
   padding-inline: 24px;
+}
+/* A bit smaller than the name of the app, which was there before. */
+.hello {
+  font-size: clamp(36px, 3.6vw, 84px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 .words.out h1 {
   width: max(384px, 56%);
