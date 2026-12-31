@@ -9,7 +9,7 @@
 </p>
 <p align="center">
   Free and open source launcher for Minecraft: Java Edition.<br>
-  Rust, Tauri and Vue. Windows, Linux and macOS, in English and Spanish.
+  Rust, Tauri and Vue. Windows, Linux and macOS.
 </p>
 
 ![Mods of an instance](docs/images/instance.png)
@@ -50,9 +50,6 @@
 | Back up a world | Yes | Yes | No |
 | Restore that backup from the launcher | Yes | No | No |
 | Hosting, friends and shared instances | No | Yes | No |
-| Published and used for years | No | Yes | Yes |
-
-Compared with their source code of December 2026. If something changed, please open an issue.
 
 ## Screenshots
 
