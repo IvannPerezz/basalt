@@ -102,6 +102,20 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (instance, item)
     ) STRICT;
 ",
+    "
+    ALTER TABLE skins ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE skins ADD COLUMN category TEXT;
+    -- The cape that goes with it: empty for none, and NULL to leave the one that is worn.
+    ALTER TABLE skins ADD COLUMN cape TEXT;
+    -- Each skin once, with the last time that the account wore it.
+    CREATE TABLE worn_skins (
+        account TEXT NOT NULL,
+        slim INTEGER NOT NULL,
+        texture BLOB NOT NULL,
+        worn_at INTEGER NOT NULL,
+        PRIMARY KEY (account, slim, texture)
+    ) STRICT;
+",
 ];
 
 const COLUMNS: &str = "id, name, icon, category, game, loader, loader_version, options, installed,
@@ -121,6 +135,15 @@ pub(crate) struct SkinRow {
     pub name: String,
     pub slim: bool,
     pub texture: Vec<u8>,
+    pub favorite: bool,
+    pub category: Option<String>,
+    pub cape: Option<String>,
+}
+
+pub(crate) struct WornRow {
+    pub slim: bool,
+    pub texture: Vec<u8>,
+    pub at: u64,
 }
 
 pub(crate) struct Store {
@@ -519,7 +542,10 @@ impl Store {
     pub fn skins(&self) -> Result<Vec<SkinRow>, AppError> {
         let db = self.db();
         let mut query = db
-            .prepare("SELECT id, name, slim, texture FROM skins ORDER BY id DESC")
+            .prepare(
+                "SELECT id, name, slim, texture, favorite, category, cape
+                 FROM skins ORDER BY id DESC",
+            )
             .map_err(database)?;
         let rows = query.query_map([], |row| {
             Ok(SkinRow {
@@ -527,23 +553,76 @@ impl Store {
                 name: row.get(1)?,
                 slim: row.get(2)?,
                 texture: row.get(3)?,
+                favorite: row.get(4)?,
+                category: row.get(5)?,
+                cape: row.get(6)?,
             })
         });
         rows.and_then(Iterator::collect).map_err(database)
     }
 
-    pub fn add_skin(&self, name: &str, slim: bool, texture: &[u8]) -> Result<(), AppError> {
+    /// The identifier of the row does not matter: it is a new one.
+    pub fn add_skin(&self, skin: &SkinRow) -> Result<(), AppError> {
         self.write(
-            "INSERT INTO skins (name, slim, texture) VALUES (?1, ?2, ?3)",
-            params![name, slim, texture],
+            "INSERT INTO skins (name, slim, texture, favorite, category, cape)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                skin.name,
+                skin.slim,
+                skin.texture,
+                skin.favorite,
+                skin.category,
+                skin.cape
+            ],
         )
     }
 
-    /// Returns whether it was there.
-    pub fn edit_skin(&self, id: u32, name: &str, slim: bool) -> Result<bool, AppError> {
-        let sql = "UPDATE skins SET name = ?2, slim = ?3 WHERE id = ?1";
-        let changed = self.db().execute(sql, params![id, name, slim]);
+    /// Changes everything but its texture. Returns whether it was there.
+    pub fn edit_skin(&self, skin: &SkinRow) -> Result<bool, AppError> {
+        let changed = self.db().execute(
+            "UPDATE skins SET name = ?2, slim = ?3, favorite = ?4, category = ?5, cape = ?6
+             WHERE id = ?1",
+            params![
+                skin.id,
+                skin.name,
+                skin.slim,
+                skin.favorite,
+                skin.category,
+                skin.cape
+            ],
+        );
         Ok(changed.map_err(database)? > 0)
+    }
+
+    /// The last one first.
+    pub fn worn_skins(&self, account: &str) -> Result<Vec<WornRow>, AppError> {
+        let db = self.db();
+        let mut query = db
+            .prepare(
+                "SELECT slim, texture, worn_at FROM worn_skins WHERE account = ?1
+                 ORDER BY worn_at DESC, rowid DESC",
+            )
+            .map_err(database)?;
+        let rows = query.query_map([account], |row| {
+            Ok(WornRow {
+                slim: row.get(0)?,
+                texture: row.get(1)?,
+                at: row.get::<_, i64>(2)?.cast_unsigned(),
+            })
+        });
+        rows.and_then(Iterator::collect).map_err(database)
+    }
+
+    pub fn forget_worn_skins(&self, account: &str) -> Result<(), AppError> {
+        self.write("DELETE FROM worn_skins WHERE account = ?1", [account])
+    }
+
+    pub fn wore_skin(&self, account: &str, skin: &WornRow) -> Result<(), AppError> {
+        self.write(
+            "INSERT INTO worn_skins (account, slim, texture, worn_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT DO UPDATE SET worn_at = excluded.worn_at",
+            params![account, skin.slim, skin.texture, skin.at.cast_signed()],
+        )
     }
 
     pub fn remove_skin(&self, id: u32) -> Result<(), AppError> {

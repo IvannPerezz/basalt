@@ -160,9 +160,13 @@ export const commands = {
 	readSkin: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<SkinFile>("read_skin", { file }, options),
 	playerSkin: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<SkinFile>("player_skin", { name }, options),
 	gameSkins: (options?: InvokeOptions) => __TAURI_INVOKE<SkinFile[]>("game_skins", undefined, options),
-	addSkin: (name: string, variant: SkinVariant, texture: string, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("add_skin", { name, variant, texture }, options),
-	editSkin: (id: number, name: string, variant: SkinVariant, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("edit_skin", { id, name, variant }, options),
+	addSkin: (details: SkinDetails, texture: string, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("add_skin", { details, texture }, options),
+	editSkin: (id: number, details: SkinDetails, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("edit_skin", { id, details }, options),
 	removeSkin: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("remove_skin", { id }, options),
+	/** Skins that an account had on, the last one first. */
+	wornSkins: (account: string, options?: InvokeOptions) => __TAURI_INVOKE<WornSkin[]>("worn_skins", { account }, options),
+	/** The skin that an account had the last time. It does not ask for the profile. */
+	accountSkin: (account: string, options?: InvokeOptions) => __TAURI_INVOKE<SkinFile | null>("account_skin", { account }, options),
 	/** Reads how an account looks, or changes it first. */
 	accountLook: (account: string, change: NewLook | null, options?: InvokeOptions) => __TAURI_INVOKE<Look>("account_look", { account, change }, options),
 	removeAccount: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_account", { id }, options),
@@ -769,6 +773,11 @@ export type OtherLauncher =
 /**  Or MultiMC, which has the same files. */
 "prism" | "modrinth_app" | "curse_forge" | "at_launcher" | "official";
 
+/**  What happens with the cape when a skin is put on. */
+export type OutfitCape = 
+/**  The one that the account has on stays. */
+{ type: "keep" } | { type: "none" } | { type: "wear"; id: string };
+
 export type PackAction = "add" | "update" | "remove";
 
 /**  A mod or a pack that would change. */
@@ -906,6 +915,9 @@ export type SavedSkin = {
 	variant: SkinVariant,
 	/**  `data:` address of a PNG of 64×64. */
 	texture: string,
+	favorite: boolean,
+	group?: string | null,
+	cape: OutfitCape,
 };
 
 export type Screenshot = {
@@ -1019,6 +1031,15 @@ export type Skin = {
 	variant: SkinVariant,
 };
 
+/**  What the user writes about a skin. */
+export type SkinDetails = {
+	name: string,
+	variant: SkinVariant,
+	favorite: boolean,
+	group?: string | null,
+	cape: OutfitCape,
+};
+
 /**  A skin of a file, before keeping it. */
 export type SkinFile = {
 	name: string,
@@ -1130,6 +1151,14 @@ export type Worlds = {
 	list: World[],
 	/**  Whether this version of the game can open one directly. */
 	direct: boolean,
+};
+
+/**  A skin that an account had on. */
+export type WornSkin = {
+	variant: SkinVariant,
+	texture: string,
+	/**  Unix time in seconds. */
+	at: number,
 };
 
 /* Tauri Specta runtime */

@@ -59,7 +59,15 @@ export function startExamples(): void {
     }),
   ]
   let curseforgeKey: CurseForgeKey = 'missing'
-  let accounts: Account[] = [{ id: 'a', name: 'Ejemplo', verified_at: now - 3600, active: true }]
+  const options = new URLSearchParams(location.search)
+  const player: Account = { id: 'a', name: options.get('name') ?? 'Ejemplo', verified_at: now - 3600, active: true }
+  // With `?signed-out` the page starts without an account.
+  let accounts: Account[] = options.has('signed-out') ? [] : [player]
+  const signIn = async (ms: number) => {
+    await new Promise((done) => setTimeout(done, ms))
+    accounts = [player]
+    return player
+  }
   let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false }, discord: false, notices: true }
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
@@ -284,6 +292,10 @@ export function startExamples(): void {
     accounts: () => accounts,
     account_face: () => FACE,
     use_account: () => undefined,
+    cancel_sign_in: () => undefined,
+    sign_in: () => signIn(900),
+    start_device_sign_in: () => ({ code: 'ABCD1234', address: 'https://microsoft.com/link' }),
+    finish_device_sign_in: () => signIn(4000),
     open_place: () => undefined,
     ...contentAnswers,
     ...serverAnswers(),

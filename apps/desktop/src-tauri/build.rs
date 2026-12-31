@@ -114,6 +114,8 @@ const COMMANDS: &[&str] = &[
     "add_skin",
     "edit_skin",
     "remove_skin",
+    "worn_skins",
+    "account_skin",
     "account_look",
     "remove_account",
     "sign_in",

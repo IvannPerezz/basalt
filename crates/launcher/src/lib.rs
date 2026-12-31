@@ -71,7 +71,7 @@ pub use recent::RecentPlace;
 pub use settings::{GameOptions, Hooks, OnPlay, Resolution, Settings, Variable};
 pub use sharing::Share;
 pub use shortcut::read_shortcut;
-pub use skins::{NewLook, SavedSkin, SkinFile};
+pub use skins::{NewLook, OutfitCape, SavedSkin, SkinDetails, SkinFile, WornSkin};
 pub use storage::{JavaRuntime, StorageUse};
 pub use upload::{LogPlace, SharedLog};
 

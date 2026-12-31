@@ -5,7 +5,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use basalt_auth::{Account, DeviceLogin, Look, MicrosoftTokens, SkinVariant};
+use basalt_auth::{Account, DeviceLogin, Look, MicrosoftTokens};
 use basalt_content::{Category, Project, SearchPage, SearchQuery, Source, Version};
 use basalt_core::{
     error::{AppError, IpcError},
@@ -19,8 +19,8 @@ use basalt_launcher::{
     Launcher, LoaderVersionId, LogFile, LogKind, LogPlace, ManualFile, NewInstance, NewLook,
     OtherInstances, PackPlan, PackSource, PlayTarget, PluginServer, ProjectRef, RecentPlace,
     SavedSkin, Screenshot, Server, ServerForm, ServerGuess, ServerPlace, ServerStatus, Settings,
-    SharedLog, SkinFile, StorageUse, TextFile, Update, VersionChanges, Worlds, has_discord,
-    total_memory_mb,
+    SharedLog, SkinDetails, SkinFile, StorageUse, TextFile, Update, VersionChanges, Worlds,
+    WornSkin, has_discord, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -999,26 +999,36 @@ pub async fn read_skin(core: State<'_, Core>, file: PathBuf) -> Result<SkinFile>
 #[tauri::command]
 pub async fn add_skin(
     core: State<'_, Core>,
-    name: String,
-    variant: SkinVariant,
+    details: SkinDetails,
     texture: String,
 ) -> Result<Vec<SavedSkin>> {
-    Ok(core.get()?.add_skin(&name, variant, &texture)?)
+    Ok(core.get()?.add_skin(details, &texture)?)
 }
 
 #[tauri::command]
 pub async fn edit_skin(
     core: State<'_, Core>,
     id: u32,
-    name: String,
-    variant: SkinVariant,
+    details: SkinDetails,
 ) -> Result<Vec<SavedSkin>> {
-    Ok(core.get()?.edit_skin(id, &name, variant)?)
+    Ok(core.get()?.edit_skin(id, details)?)
 }
 
 #[tauri::command]
 pub async fn remove_skin(core: State<'_, Core>, id: u32) -> Result<Vec<SavedSkin>> {
     Ok(core.get()?.remove_skin(id)?)
+}
+
+/// Skins that an account had on, the last one first.
+#[tauri::command]
+pub async fn worn_skins(core: State<'_, Core>, account: Uuid) -> Result<Vec<WornSkin>> {
+    Ok(core.get()?.worn_skins(account)?)
+}
+
+/// The skin that an account had the last time. It does not ask for the profile.
+#[tauri::command]
+pub async fn account_skin(core: State<'_, Core>, account: Uuid) -> Result<Option<SkinFile>> {
+    Ok(core.get()?.account_skin(account).await?)
 }
 
 /// Reads how an account looks, or changes it first.
@@ -1038,7 +1048,7 @@ pub async fn use_account(core: State<'_, Core>, id: Uuid) -> Result<()> {
 
 #[tauri::command]
 pub async fn remove_account(core: State<'_, Core>, id: Uuid) -> Result<()> {
-    Ok(core.get()?.accounts().remove(id).await?)
+    Ok(core.get()?.remove_account(id).await?)
 }
 
 /// Which key of CurseForge is used, never the key.

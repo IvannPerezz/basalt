@@ -16,7 +16,10 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::{Launcher, blocking};
+use crate::{
+    Launcher, blocking, now,
+    store::{SkinRow, WornRow},
+};
 
 /// Much more than what 64×64 pixels need.
 const MAX_FILE: u64 = 1 << 20;
@@ -31,6 +34,44 @@ pub struct SavedSkin {
     pub variant: SkinVariant,
     /// `data:` address of a PNG of 64×64.
     pub texture: String,
+    pub favorite: bool,
+    pub group: Option<String>,
+    pub cape: OutfitCape,
+}
+
+/// What happens with the cape when a skin is put on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum OutfitCape {
+    /// The one that the account has on stays.
+    #[default]
+    Keep,
+    None,
+    Wear {
+        id: Uuid,
+    },
+}
+
+/// What the user writes about a skin.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SkinDetails {
+    pub name: String,
+    pub variant: SkinVariant,
+    pub favorite: bool,
+    pub group: Option<String>,
+    pub cape: OutfitCape,
+}
+
+/// A skin that an account had on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct WornSkin {
+    pub variant: SkinVariant,
+    pub texture: String,
+    /// Unix time in seconds.
+    pub at: u64,
 }
 
 /// A skin of a file, before keeping it.
@@ -139,6 +180,35 @@ fn name_of(name: &str) -> Result<&str, AppError> {
     Ok(name)
 }
 
+fn variant_of(slim: bool) -> SkinVariant {
+    if slim {
+        SkinVariant::Slim
+    } else {
+        SkinVariant::Classic
+    }
+}
+
+/// Checks what the user wrote.
+fn row(id: u32, details: SkinDetails, texture: Vec<u8>) -> Result<SkinRow, AppError> {
+    let group = details.group.as_deref().map(str::trim);
+    if group.is_some_and(|name| name.chars().count() > MAX_NAME) {
+        return Err(AppError::InvalidInput("name of the group".into()));
+    }
+    Ok(SkinRow {
+        id,
+        name: name_of(&details.name)?.to_owned(),
+        slim: details.variant == SkinVariant::Slim,
+        texture,
+        favorite: details.favorite,
+        category: group.filter(|name| !name.is_empty()).map(str::to_owned),
+        cape: match details.cape {
+            OutfitCape::Keep => None,
+            OutfitCape::None => Some(String::new()),
+            OutfitCape::Wear { id } => Some(id.to_string()),
+        },
+    })
+}
+
 impl Launcher {
     /// # Errors
     /// Database errors.
@@ -148,12 +218,17 @@ impl Launcher {
             .map(|row| SavedSkin {
                 id: row.id,
                 name: row.name,
-                variant: if row.slim {
-                    SkinVariant::Slim
-                } else {
-                    SkinVariant::Classic
-                },
+                variant: variant_of(row.slim),
                 texture: data_url(&row.texture),
+                favorite: row.favorite,
+                group: row.category,
+                cape: match row.cape.as_deref() {
+                    None => OutfitCape::Keep,
+                    Some("") => OutfitCape::None,
+                    Some(id) => {
+                        Uuid::parse_str(id).map_or(OutfitCape::Keep, |id| OutfitCape::Wear { id })
+                    }
+                },
             })
             .collect())
     }
@@ -210,26 +285,17 @@ impl Launcher {
     /// An empty or very long name, something that is not a skin, or database errors.
     pub fn add_skin(
         &self,
-        name: &str,
-        variant: SkinVariant,
+        details: SkinDetails,
         address: &str,
     ) -> Result<Vec<SavedSkin>, AppError> {
-        let slim = variant == SkinVariant::Slim;
-        self.store
-            .add_skin(name_of(name)?, slim, &texture(address)?)?;
+        self.store.add_skin(&row(0, details, texture(address)?)?)?;
         self.skins()
     }
 
     /// # Errors
     /// [`AppError::NotFound`] if it is no longer there, a name that is not valid, or database errors.
-    pub fn edit_skin(
-        &self,
-        id: u32,
-        name: &str,
-        variant: SkinVariant,
-    ) -> Result<Vec<SavedSkin>, AppError> {
-        let slim = variant == SkinVariant::Slim;
-        if !self.store.edit_skin(id, name_of(name)?, slim)? {
+    pub fn edit_skin(&self, id: u32, details: SkinDetails) -> Result<Vec<SavedSkin>, AppError> {
+        if !self.store.edit_skin(&row(id, details, Vec::new())?)? {
             return Err(AppError::NotFound(format!("skin {id}")));
         }
         self.skins()
@@ -240,6 +306,49 @@ impl Launcher {
     pub fn remove_skin(&self, id: u32) -> Result<Vec<SavedSkin>, AppError> {
         self.store.remove_skin(id)?;
         self.skins()
+    }
+
+    /// Skins that an account had on, the last one first.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub fn worn_skins(&self, account: Uuid) -> Result<Vec<WornSkin>, AppError> {
+        let rows = self.store.worn_skins(&account.to_string())?.into_iter();
+        Ok(rows
+            .map(|row| WornSkin {
+                variant: variant_of(row.slim),
+                texture: data_url(&row.texture),
+                at: row.at,
+            })
+            .collect())
+    }
+
+    /// Removes an account and what is known about its skins.
+    ///
+    /// # Errors
+    /// Database errors, or if its tokens cannot be deleted.
+    pub async fn remove_account(&self, account: Uuid) -> Result<(), AppError> {
+        self.accounts.remove(account).await?;
+        self.store.forget_worn_skins(&account.to_string())
+    }
+
+    /// The skin that an account had the last time, without asking for its profile.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] if the account is not here, or network errors the first time.
+    pub async fn account_skin(&self, account: Uuid) -> Result<Option<SkinFile>, AppError> {
+        let list = self.accounts.list()?;
+        let account = list.into_iter().find(|one| one.id == account);
+        let account = account.ok_or_else(|| AppError::NotFound("account".into()))?;
+        let skin = self
+            .accounts
+            .skin(&account, &CancellationToken::new())
+            .await?;
+        Ok(skin.map(|skin| SkinFile {
+            name: account.name,
+            variant: skin.variant,
+            texture: data_url(&skin.png),
+        }))
     }
 
     /// Reads how an account looks, or changes it first.
@@ -263,9 +372,19 @@ impl Launcher {
                 })
             })
             .transpose()?;
-        self.accounts
+        let look = self
+            .accounts
             .look(account, change, &CancellationToken::new())
-            .await
+            .await?;
+        if let Some(address) = &look.skin {
+            let worn = WornRow {
+                slim: look.variant == SkinVariant::Slim,
+                texture: texture(address)?,
+                at: now(),
+            };
+            self.store.wore_skin(&account.to_string(), &worn)?;
+        }
+        Ok(look)
     }
 }
 
@@ -320,6 +439,39 @@ mod tests {
         );
     }
 
+    fn details(name: &str) -> SkinDetails {
+        SkinDetails {
+            name: name.into(),
+            variant: SkinVariant::Slim,
+            favorite: false,
+            group: None,
+            cape: OutfitCape::Keep,
+        }
+    }
+
+    #[test]
+    fn each_worn_skin_is_there_once_and_only_for_its_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let launcher = open(dir.path());
+        let (one, other) = (Uuid::new_v4(), Uuid::new_v4());
+        for (texture, at) in [(1, 10), (2, 20), (1, 30)] {
+            let skin = WornRow {
+                slim: false,
+                texture: vec![texture],
+                at,
+            };
+            launcher.store.wore_skin(&one.to_string(), &skin).unwrap();
+        }
+        let times = |id| -> Vec<u64> {
+            let list = launcher.worn_skins(id).unwrap();
+            list.iter().map(|skin| skin.at).collect()
+        };
+        assert_eq!(times(one), [30, 20]);
+        assert!(times(other).is_empty());
+        launcher.store.forget_worn_skins(&one.to_string()).unwrap();
+        assert!(times(one).is_empty());
+    }
+
     #[tokio::test]
     async fn skins_are_kept_changed_and_removed() {
         let dir = tempfile::tempdir().unwrap();
@@ -336,21 +488,27 @@ mod tests {
         // What the file said about its author does not stay.
         assert!(!bytes.windows(8).any(|part| part == b"somebody"));
 
-        let list = launcher.add_skin(" Una ", read.variant, &read.texture);
-        assert_eq!(list.unwrap()[0].name, "Una");
-        let list = launcher
-            .add_skin("Dos", SkinVariant::Slim, &read.texture)
-            .unwrap();
+        let list = launcher.add_skin(details(" Una "), &read.texture).unwrap();
+        assert_eq!((&*list[0].name, list[0].cape), ("Una", OutfitCape::Keep));
+        let list = launcher.add_skin(details("Dos"), &read.texture).unwrap();
         assert_eq!((list.len(), &*list[0].name), (2, "Dos"));
-        let list = launcher
-            .edit_skin(list[1].id, "Tres", SkinVariant::Slim)
-            .unwrap();
-        assert_eq!(
-            (&*list[1].name, list[1].variant),
-            ("Tres", SkinVariant::Slim)
-        );
+        let id = Uuid::new_v4();
+        for cape in [OutfitCape::None, OutfitCape::Wear { id }, OutfitCape::Keep] {
+            let changed = SkinDetails {
+                favorite: true,
+                group: Some(" PvP ".into()),
+                cape,
+                ..details("Tres")
+            };
+            let list = launcher.edit_skin(list[1].id, changed).unwrap();
+            let one = &list[1];
+            assert_eq!((&*one.name, one.variant), ("Tres", SkinVariant::Slim));
+            assert_eq!((one.favorite, one.cape), (true, cape));
+            assert_eq!(one.group.as_deref(), Some("PvP"));
+            assert_eq!(one.texture, read.texture);
+        }
         assert_eq!(launcher.remove_skin(list[0].id).unwrap().len(), 1);
-        let gone = launcher.edit_skin(list[0].id, "x", SkinVariant::Slim);
+        let gone = launcher.edit_skin(list[0].id, details("x"));
         assert!(matches!(gone, Err(AppError::NotFound(_))));
 
         for bad in [
@@ -358,13 +516,9 @@ mod tests {
             "data:image/png;base64,AAAA",
             "https://example.com/a.png",
         ] {
-            assert!(launcher.add_skin("x", SkinVariant::Slim, bad).is_err());
+            assert!(launcher.add_skin(details("x"), bad).is_err());
         }
-        assert!(
-            launcher
-                .add_skin(" ", SkinVariant::Slim, &read.texture)
-                .is_err()
-        );
+        assert!(launcher.add_skin(details(" "), &read.texture).is_err());
         fs::write(&file, png(16)).unwrap();
         let wrong = launcher.read_skin(file).await;
         assert!(matches!(wrong, Err(AppError::InvalidData(_))));

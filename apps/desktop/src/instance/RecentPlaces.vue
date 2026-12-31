@@ -1,49 +1,26 @@
 <script setup lang="ts">
 import { Earth, Play, Server } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '../format'
-import { commands, type RecentPlace } from '../ipc/bindings'
 import { useInstances } from '../stores/instances'
 import UiButton from '../ui/UiButton.vue'
 import PlaceRow from './PlaceRow.vue'
+import type { ShownPlace } from './recentPlaces'
 
 /** Worlds and servers of any instance, to go back to them in one click. */
+defineProps<{ places: readonly ShownPlace[] }>()
 const { t } = useI18n()
 const { ago } = useFormat()
 const instances = useInstances()
-
-const places = ref<RecentPlace[]>([])
-const shown = computed(() =>
-  places.value.flatMap((place) => {
-    const instance = instances.byId(place.instance)
-    return instance ? [{ ...place, of: instance }] : []
-  }),
-)
-async function load(): Promise<void> {
-  try {
-    places.value = await commands.recentPlaces()
-  } catch (error) {
-    // Everything here is also in its instance.
-    console.error(error)
-  }
-}
-const refresh = () => void load()
-onMounted(() => {
-  refresh()
-  addEventListener('focus', refresh)
-})
-onBeforeUnmount(() => removeEventListener('focus', refresh))
-watch(() => instances.running.length, refresh)
 </script>
 
 <template>
-  <section v-if="shown.length">
+  <section v-if="places.length">
     <h2 class="mb-3 text-lg">{{ t('home.places') }}</h2>
     <ul class="overflow-hidden rounded-card bg-surface-2">
       <PlaceRow
-        v-for="place in shown"
+        v-for="place in places"
         :key="`${place.instance}/${Object.values(place.target).join('/')}`"
         :icon="place.icon"
         :fallback="place.target.type === 'world' ? Earth : Server"

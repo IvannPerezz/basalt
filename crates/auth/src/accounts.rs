@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::{
-    AuthClient, KeyStore, LookChange, MicrosoftTokens, Skin, SkinVariant,
+    AuthClient, KeyStore, LookChange, MicrosoftTokens, Skin, SkinVariant, Texture,
     chain::Profile,
     skin,
     store::{Store, Tokens},
@@ -239,6 +239,25 @@ impl AccountManager {
             self.save_profile(id, &profile)?;
         }
         self.store.get(id)
+    }
+
+    /// The skin of the last time the profile was read. Its file stays in the cache.
+    ///
+    /// # Errors
+    /// Network errors if the file is not here, or a file that is not a skin.
+    pub async fn skin(
+        &self,
+        account: &Account,
+        cancel: &CancellationToken,
+    ) -> Result<Option<Texture>, AppError> {
+        let Some(skin) = &account.skin else {
+            return Ok(None);
+        };
+        let file = self.auth.texture(&skin.url, &self.dirs, cancel).await?;
+        Ok(Some(Texture {
+            png: skin::read_skin(&file)?.png,
+            variant: skin.variant,
+        }))
     }
 
     fn save_profile(&self, id: Uuid, profile: &Profile) -> Result<(), AppError> {

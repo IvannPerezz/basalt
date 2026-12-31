@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-worn-skins"
+description = "Enables the worn_skins command without any pre-configured scope."
+commands.allow = ["worn_skins"]
+
+[[permission]]
+identifier = "deny-worn-skins"
+description = "Denies the worn_skins command without any pre-configured scope."
+commands.deny = ["worn_skins"]

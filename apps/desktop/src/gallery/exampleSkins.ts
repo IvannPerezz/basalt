@@ -1,4 +1,4 @@
-import type { Look, NewLook, SavedSkin, SkinFile } from '../ipc/bindings'
+import type { Look, NewLook, SavedSkin, SkinDetails, SkinFile, WornSkin } from '../ipc/bindings'
 
 /** Drawn here: not the skin of anybody. */
 function texture(skin: string, shirt: string, legs: string, hair: string, hat: boolean): string {
@@ -45,18 +45,23 @@ function cape(color: string, mark: string): string {
 
 export function skinAnswers(): Record<string, (values: Record<string, unknown>) => unknown> {
   let saved: SavedSkin[] = [
-    { id: 3, name: 'Exploradora', variant: 'slim', texture: texture('#c68a5e', '#2f8f6b', '#3b4a63', '#5a2d18', true) },
-    { id: 2, name: 'Minero', variant: 'classic', texture: texture('#e0ac86', '#b5562b', '#4a4038', '#2a2320', false) },
-    { id: 1, name: 'Noche', variant: 'classic', texture: texture('#8a5a3c', '#3c3570', '#1f1d33', '#111', true) },
+    { id: 3, name: 'Exploradora', variant: 'slim', favorite: true, group: 'Survival', cape: { type: 'wear', id: 'c2' }, texture: texture('#c68a5e', '#2f8f6b', '#3b4a63', '#5a2d18', true) },
+    { id: 2, name: 'Minero', variant: 'classic', favorite: false, group: 'Survival', cape: { type: 'keep' }, texture: texture('#e0ac86', '#b5562b', '#4a4038', '#2a2320', false) },
+    { id: 1, name: 'Noche', variant: 'classic', favorite: true, cape: { type: 'none' }, texture: texture('#8a5a3c', '#3c3570', '#1f1d33', '#111', true) },
   ]
+  // `?skin=` has the address of another one, to see how it looks.
+  const own = new URLSearchParams(location.search).get('skin')
   let look: Look = {
-    skin: texture('#d8a47c', '#c9403a', '#2d4d7a', '#d9b04a', false),
+    skin: own ?? texture('#d8a47c', '#c9403a', '#2d4d7a', '#d9b04a', false),
     variant: 'classic',
     capes: [
       { id: 'c1', name: 'Migrator', active: true, texture: cape('#8f2d2d', '#e8c04a') },
       { id: 'c2', name: 'Vanilla', active: false, texture: cape('#2d6b3a', '#d8e8d0') },
     ],
   }
+  const now = Math.floor(Date.now() / 1000)
+  const remember = () => ({ texture: look.skin ?? '', variant: look.variant, at: Math.floor(Date.now() / 1000) })
+  let worn: WornSkin[] = [remember(), ...saved.slice(0, 2).map(({ texture, variant }, i) => ({ texture, variant, at: now - 86400 * (i + 1) }))]
   const wait = () => new Promise((resolve) => setTimeout(resolve, 400))
   const game: SkinFile[] = ['Alex', 'Ari', 'Steve'].flatMap((name, i) =>
     (['classic', 'slim'] as const).map((variant) => ({
@@ -73,15 +78,18 @@ export function skinAnswers(): Record<string, (values: Record<string, unknown>) 
     },
     skins: () => saved,
     read_skin: () => ({ name: 'nueva', variant: 'slim', texture: texture('#f0c8a0', '#d070a0', '#503050', '#803020', true) }),
-    add_skin: (values) => (saved = [{ ...(values as Omit<SavedSkin, 'id'>), id: Date.now() }, ...saved]),
-    edit_skin: ({ id, name, variant }) =>
-      (saved = saved.map((one) => (one.id === id ? { ...one, name: name as string, variant: variant as 'slim' } : one))),
+    add_skin: ({ details, texture }) => (saved = [{ ...(details as SkinDetails), texture: texture as string, id: Date.now() }, ...saved]),
+    edit_skin: ({ id, details }) =>
+      (saved = saved.map((one) => (one.id === id ? { ...one, ...(details as SkinDetails) } : one))),
     remove_skin: ({ id }) => (saved = saved.filter((one) => one.id !== id)),
+    worn_skins: () => worn,
+    account_skin: () => (look.skin ? { name: '', texture: look.skin, variant: look.variant } : null),
     account_look: async ({ change }) => {
       await wait()
       const wanted = change as NewLook | null
       if (wanted?.type === 'skin') look = { ...look, skin: wanted.texture, variant: wanted.variant }
       if (wanted?.type === 'cape') look = { ...look, capes: look.capes.map((one) => ({ ...one, active: one.id === wanted.id })) }
+      worn = [remember(), ...worn.filter(({ texture }) => texture !== look.skin)]
       return look
     },
   }

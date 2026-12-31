@@ -10,6 +10,8 @@ export const useAccounts = defineStore('accounts', () => {
   /** Pictures of the faces, by account. */
   const faces = reactive(new Map<string, string>())
   const signingIn = ref(false)
+  /** The dialog starts with a code, not with the browser. */
+  const byCode = ref(false)
   let afterwards: (() => void) | undefined
 
   const active = computed(() => list.value.find((account) => account.active))
@@ -53,8 +55,9 @@ export const useAccounts = defineStore('accounts', () => {
   }
 
   /** Opens the sign-in dialog. `then` runs only if it ends well. */
-  function askToSignIn(then?: () => void): void {
+  function askToSignIn(then?: () => void, code = false): void {
     afterwards = then
+    byCode.value = code
     signingIn.value = true
   }
 
@@ -66,5 +69,5 @@ export const useAccounts = defineStore('accounts', () => {
     next?.()
   }
 
-  return { list, loaded, faces, active, signingIn, load, use, remove, askToSignIn, signedIn }
+  return { list, loaded, faces, active, signingIn, byCode, load, use, remove, askToSignIn, signedIn }
 })

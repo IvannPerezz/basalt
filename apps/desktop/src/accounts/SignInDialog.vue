@@ -2,6 +2,7 @@
 import { Copy, ExternalLink, LoaderCircle } from '@lucide/vue'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
 import { errorCode, errorText, report } from '../errors'
 import { commands, type DeviceCode } from '../ipc/bindings'
@@ -12,6 +13,7 @@ import UiModal from '../ui/UiModal.vue'
 
 const { t } = useI18n()
 const accounts = useAccounts()
+const route = useRoute()
 
 const waiting = ref(false)
 const device = ref<DeviceCode>()
@@ -28,7 +30,8 @@ async function run(sign: (mine: () => boolean) => Promise<{ name: string }>): Pr
   try {
     const { name } = await sign(mine)
     if (!mine()) return
-    notify('success', t('account.welcome', { name }))
+    // The home page already greets.
+    if (route.name !== 'home') notify('success', t('account.welcome', { name }))
     await accounts.signedIn()
   } catch (error) {
     if (mine() && errorCode(error) !== 'cancelled') failure.value = errorText(error)
@@ -58,6 +61,7 @@ watch(
     if (open) {
       failure.value = ''
       device.value = undefined
+      if (accounts.byCode) void withCode()
     } else {
       attempt++
       if (waiting.value) void commands.cancelSignIn().catch(report)

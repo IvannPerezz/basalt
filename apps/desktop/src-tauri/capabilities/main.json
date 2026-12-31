@@ -114,6 +114,8 @@
     "allow-add-skin",
     "allow-edit-skin",
     "allow-remove-skin",
+    "allow-worn-skins",
+    "allow-account-skin",
     "allow-account-look",
     "allow-remove-account",
     "allow-sign-in",

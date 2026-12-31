@@ -60,7 +60,8 @@ about 10 events per second.
   `apps/desktop/src/servers` has their screens.
 - `crates/launcher/src/skins.rs`: skins that the user keeps, in `launcher.db`, and how an account looks. `auth/src/skin.rs`
   reads the textures. `apps/desktop/src/skins` has the 3D view, which is our own WebGL: `model.ts` has the shape of the
-  player.
+  player, `scene.ts` draws it, and `snapshot.ts` makes all the still pictures with one part of the GPU, because a browser
+  only gives a few. `birth.ts` is how it leaves the stone: everything there depends only on the time.
 - `crates/launcher/src/files.rs`: files and screenshots of an instance. `inside` is the only way to a path there: it
   refuses what leaves the game folder, also through links.
 - `crates/launcher/src/sharing.rs`: `options.txt` and resource packs that instances share. The shared settings are in
@@ -221,3 +222,10 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - The Windows installer puts the program in `Programs\<name>`: its own default is our data folder. The box of the uninstaller that
   deletes the data only removes what the web view keeps, not the instances nor the accounts.
 - The settings of an instance are saved by themselves, like those of the app. While its name is empty, the one it had stays.
+- Without an account, the home page shows a statue. It becomes the skin only for who signs in there, not each time the app opens.
+- The home page takes the skin from the last profile that was read: only the wardrobe asks for it again.
+- The home page has the last instance and the recent worlds and servers. The other instances are only in the library.
+- The skins that an account had on are kept with their texture, because the services only say the current one. They are
+  deleted with the account.
+- A kept skin can choose a cape. If the account does not have it, the one that is worn stays.
+- In development, `?signed-out` starts the invented data without an account.
