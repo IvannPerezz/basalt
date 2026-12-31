@@ -239,10 +239,10 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
             </div>
           </div>
 
-          <div ref="words" class="words" :style="whole && !greeting && { height: `${whole.small}px`, alignSelf: 'start' }">
+          <div ref="words" class="words" :class="{ out: scene === 'out' }" :style="whole && !greeting && { height: `${whole.small}px`, alignSelf: 'start' }">
             <template v-if="scene === 'out'">
-              <h1><WordMark class="w-full max-w-86" /></h1>
-              <div class="flex flex-wrap gap-3">
+              <h1><WordMark class="w-full" /></h1>
+              <div class="flex flex-wrap justify-center gap-4">
                 <UiButton variant="primary" class="large" @click="accounts.askToSignIn()"><LogIn /> {{ t('account.sign_in') }}</UiButton>
                 <UiButton class="large" @click="accounts.askToSignIn(undefined, true)">{{ t('account.use_code') }}</UiButton>
               </div>
@@ -443,6 +443,20 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
   justify-items: start;
   gap: 20px;
   padding: 40px 0 40px clamp(28px, 5%, 72px);
+}
+/* The name is the largest thing, over the ways to sign in. */
+.words.out {
+  justify-items: center;
+  gap: clamp(24px, 4%, 40px);
+  padding-inline: 24px;
+}
+.words.out h1 {
+  width: max(384px, 56%);
+}
+.words.out .large {
+  height: 54px;
+  padding-inline: 28px;
+  font-size: 16px;
 }
 .words > * {
   max-width: 100%;
