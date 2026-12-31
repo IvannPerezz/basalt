@@ -49,7 +49,6 @@
 | Undo changes to the content | Yes, the last 10 | No | No |
 | Back up a world | Yes | Yes | No |
 | Restore that backup from the launcher | Yes | No | No |
-| Hosting, friends and shared instances | No | Yes | No |
 
 ## Screenshots
 
