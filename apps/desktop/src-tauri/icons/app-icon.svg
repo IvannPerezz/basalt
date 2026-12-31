@@ -10,7 +10,7 @@
   </defs>
   <rect x="64" y="64" width="896" height="896" rx="206" fill="url(#stone)" />
   <path
-    transform="translate(59.52 64) scale(8.96)"
+    transform="translate(-23.3 -18) scale(10.6)"
     fill="url(#lava)" stroke="url(#lava)" stroke-width="3" stroke-linejoin="round" fill-rule="evenodd"
     d="M27 19H59L74 29V42L66 50L74 58V71L59 81H27ZM42 33V43H55L60 39.5V36.5L55 33ZM42 57V67H55L60 63.5V60.5L55 57Z"
   />
