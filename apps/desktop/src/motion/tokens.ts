@@ -4,6 +4,8 @@ import type { SpringConfig } from './spring'
 export const springs = {
   /** Layout changes, panels, reordering. */
   ui: { damping: 1, response: 0.3 },
+  /** What takes the whole page. */
+  scene: { damping: 1, response: 0.62 },
   /** Pointer down on a button. */
   down: { damping: 1, response: 0.12 },
   /** Release of a button. */
@@ -21,6 +23,7 @@ export const springs = {
 /** Same names for the `basalt` design: short and without bounce. */
 const firm: Record<keyof typeof springs, SpringConfig> = {
   ui: { damping: 1, response: 0.2 },
+  scene: { damping: 1, response: 0.45 },
   down: { damping: 1, response: 0.06 },
   press: { damping: 1, response: 0.12 },
   pop: { damping: 1, response: 0.18 },

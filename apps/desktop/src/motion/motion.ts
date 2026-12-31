@@ -11,6 +11,7 @@ const REST = {
   opacity: 1,
   clipLeft: 0,
   clipRight: 0,
+  clipBottom: 0,
   /** Only for small panels: they move the layout. At rest the size is the natural one. */
   width: 0,
   height: 0,
@@ -27,6 +28,7 @@ const PRECISION: Record<Channel, number> = {
   opacity: 0.004,
   clipLeft: 0.1,
   clipRight: 0.1,
+  clipBottom: 0.1,
   width: 0.1,
   height: 0.1,
 }
@@ -186,11 +188,11 @@ export class Motion {
     for (const size of ['width', 'height'] as const) {
       if (has(size)) style[size] = this.tracks.get(size)?.moving ? `${this.get(size)}px` : ''
     }
-    if (has('clipLeft') || has('clipRight')) {
+    if (has('clipLeft') || has('clipRight') || has('clipBottom')) {
       const inset = 'var(--clip-inset, 0px)'
       // Past its box the shape would be cut flat: it is squeezed against the edge instead.
-      const edge = (name: 'clipLeft' | 'clipRight') => `${Math.max(0, this.get(name))}px`
-      style.clipPath = `inset(${inset} ${edge('clipRight')} ${inset} ${edge('clipLeft')} round var(--clip-round, 999px))`
+      const edge = (name: 'clipLeft' | 'clipRight' | 'clipBottom') => `${Math.max(0, this.get(name))}px`
+      style.clipPath = `inset(${inset} ${edge('clipRight')} ${has('clipBottom') ? edge('clipBottom') : inset} ${edge('clipLeft')} round var(--clip-round, 999px))`
     }
   }
 }

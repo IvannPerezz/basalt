@@ -10,13 +10,15 @@ import SkinFront from './SkinFront.vue'
 import { blend } from './stone'
 
 /** The player in 3D. It turns with the pointer, or with the arrow keys. */
-const { texture = null, variant, cape = null, stone = false, column = false } = defineProps<{
+const { texture = null, variant, cape = null, stone = false, eager = false, column = false } = defineProps<{
   texture?: string | null | undefined
   variant: SkinVariant
   cape?: string | null | undefined
   label: string
   /** Made of stone. When it stops being so, the stone breaks and the skin appears. */
   stone?: boolean
+  /** Leaves the stone also while the window does not have the focus. */
+  eager?: boolean
   /** Stands on a column of basalt. */
   column?: boolean
 }>()
@@ -102,7 +104,7 @@ function step(now: number): void {
   if (breathing) clock += dt
   // It waits until somebody looks: the window comes back from the browser.
   const leaving = !stone && age < BIRTH_TIME && picture !== undefined
-  if (leaving && (breathing || motionLevel() !== 'full')) {
+  if (leaving && (breathing || eager || motionLevel() !== 'full')) {
     const before = age
     age = motionLevel() === 'full' ? Math.min(BIRTH_TIME, age + dt) : BIRTH_TIME
     if (fallenAt(before) < 1) paintBirth()
@@ -115,7 +117,7 @@ function step(now: number): void {
   draw()
   const still = Math.abs(yaw.value - rest) < 0.001 && Math.abs(pitch.value) < 0.001 && Math.abs(yaw.velocity) < 0.01
   // Nothing moves while nobody looks.
-  frame = held || breathing || !still ? requestAnimationFrame(step) : 0
+  frame = held || breathing || !still || (leaving && eager) ? requestAnimationFrame(step) : 0
 }
 function wake(): void {
   if (frame || !scene) return

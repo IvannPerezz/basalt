@@ -1,6 +1,11 @@
+<script lang="ts">
+/** The player is born again each time that the app opens, but only once. */
+let greeted = false
+</script>
+
 <script setup lang="ts">
 import { Earth, LogIn, Plus, Server, Settings } from '@lucide/vue'
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '../format'
@@ -36,21 +41,46 @@ const lastPlace = computed(() =>
 )
 const otherPlaces = computed(() => places.value.filter((place) => place !== lastPlace.value))
 
+/** Nothing is shown until it is known who is here, or the page would jump. */
+const ready = ref(greeted)
 const skin = ref<SkinFile>()
 /** Without a skin to show, the statue stays. */
 const stone = ref(signedOut.value)
-/** From the moment that somebody signs in here until the stone has fallen. */
+/** From the moment that somebody signs in here, or opens the app, until the stone has fallen. */
 const greeting = ref(false)
+/** The app has just been opened. */
+const opening = ref(false)
 const birth = ref<'waking' | 'breaking'>()
 let timer: ReturnType<typeof setTimeout> | undefined
 
-async function loadSkin(id: string): Promise<void> {
-  let found: SkinFile | null = null
+async function skinOf(id: string): Promise<SkinFile | null> {
   try {
-    found = await commands.accountSkin(id)
+    return await commands.accountSkin(id)
   } catch (error) {
     console.warn(error)
+    return null
   }
+}
+/** The app opens with somebody signed in. */
+async function open(id: string): Promise<void> {
+  greeted = true
+  const found = await skinOf(id)
+  if (!instances.loaded) {
+    await new Promise<void>((resolve) => {
+      watch(() => instances.loaded, () => resolve(), { once: true })
+    })
+  }
+  if (accounts.active?.id === id) {
+    skin.value = found ?? undefined
+    stone.value = true
+    greeting.value = opening.value = found !== null && motionLevel() === 'full'
+  }
+  ready.value = true
+  await nextTick()
+  if (accounts.active?.id === id) stone.value = !found
+}
+async function loadSkin(id: string): Promise<void> {
+  const found = await skinOf(id)
   if (accounts.active?.id !== id) return
   skin.value = found ?? undefined
   await nextTick()
@@ -65,7 +95,8 @@ function finish(): void {
 watch(
   () => accounts.active,
   (now, before) => {
-    if (now) {
+    if (now && !greeted) void open(now.id)
+    else if (now) {
       // Only who signs in here, not the start of the app.
       if (stone.value && !before) greeting.value = true
       void loadSkin(now.id)
@@ -77,8 +108,23 @@ watch(
   },
   { immediate: true },
 )
-watch(signedOut, (out) => out && (stone.value = true))
-onBeforeUnmount(() => clearTimeout(timer))
+watch(
+  signedOut,
+  (out) => {
+    if (out) stone.value = greeted = ready.value = true
+  },
+  { immediate: true },
+)
+/** Who has already seen it does not have to wait. */
+function skip(): void {
+  greeting.value = false
+}
+const onKey = (event: KeyboardEvent) => event.key === 'Escape' && skip()
+onMounted(() => addEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  removeEventListener('keydown', onKey)
+})
 
 /** What the left side says. */
 const scene = computed(() => {
@@ -95,107 +141,202 @@ watch(scene, async () => {
   void motion.to({ y: 0, opacity: 1 }, 'ui')
 })
 
-/** The player comes closer when it stops being the only thing here. */
+const place = useTemplateRef('place')
+const hero = useTemplateRef('hero')
+const rest = useTemplateRef('rest')
 const figure = useTemplateRef('figure')
+/** Heights of the picture, while it takes the whole page: the one that it had and the one of the page. */
+const whole = ref<{ small: number; full: number; width: number }>()
+/** Height of the player, compared to the one of the picture. The same as in the style. */
+const TALL = 1.61
+
+/** The player comes closer when it stops being the only thing here. */
 const size = computed(() => (scene.value === 'play' ? 1 : 0.62))
-watch(figure, (element) => element && motionOf(element).set({ scale: size.value }))
-watch(size, (scale) => figure.value && void motionOf(figure.value).to({ scale }, 'ui'))
+const figureAt = computed(() => {
+  if (!whole.value) return { scale: size.value, y: 0 }
+  const { small, full } = whole.value
+  if (scene.value === 'hello') return { scale: 0.92, y: full * 0.04 }
+  return { scale: (size.value * TALL * small) / full, y: 0 }
+})
+watch(figure, (element) => element && motionOf(element).set(figureAt.value))
+/** The light of its place, which in a taller picture would be larger. */
+const glow = computed(() => {
+  if (!whole.value) return undefined
+  const { small, width } = whole.value
+  const radius = Math.hypot(width * 0.76, small * 0.62)
+  return { '--glow': `${radius}px at 76% ${small * 0.62}px` }
+})
+
+async function grow(): Promise<void> {
+  const page = place.value?.closest('main')
+  if (!place.value || !page || !last.value || motionLevel() !== 'full') return
+  const small = place.value.offsetHeight
+  const { paddingTop } = getComputedStyle(page)
+  // Without the margins of this page.
+  const full = page.clientHeight - parseFloat(paddingTop) - 48
+  if (full <= small) return
+  page.scrollTop = 0
+  const start = figure.value ? motionOf(figure.value).get('scale') : 1
+  whole.value = { small, full, width: place.value.offsetWidth }
+  await nextTick()
+  if (!hero.value || !figure.value || !rest.value) return
+  if (opening.value) {
+    motionOf(hero.value).set({ clipBottom: 0 })
+    motionOf(figure.value).set(figureAt.value)
+    motionOf(rest.value).set({ y: 60, opacity: 0 })
+    return
+  }
+  motionOf(hero.value).set({ clipBottom: full - small })
+  motionOf(figure.value).set({ scale: (start * TALL * small) / full })
+  void motionOf(hero.value).to({ clipBottom: 0 }, 'scene')
+  void motionOf(figure.value).to(figureAt.value, 'scene')
+  void motionOf(rest.value).to({ y: 60, opacity: 0 }, 'ui')
+}
+/** The picture goes back to its place, and the rest of the page comes with it. */
+async function shrink(): Promise<void> {
+  if (!hero.value || !figure.value || !rest.value) return
+  if (!whole.value) return void motionOf(figure.value).to(figureAt.value, 'ui')
+  const { small, full } = whole.value
+  void motionOf(figure.value).to(figureAt.value, 'scene')
+  void motionOf(rest.value).to({ y: 0, opacity: 1 }, 'scene')
+  if (!(await motionOf(hero.value).to({ clipBottom: full - small }, 'scene'))) return
+  whole.value = undefined
+  await nextTick()
+  if (hero.value) motionOf(hero.value).set({ clipBottom: 0 })
+  if (figure.value) motionOf(figure.value).set(figureAt.value)
+}
+watch(greeting, (on) => void (on ? grow() : shrink()), { flush: 'post' })
+watch(size, () => !whole.value && !greeting.value && figure.value && void motionOf(figure.value).to(figureAt.value, 'ui'))
 </script>
 
 <template>
   <div class="flex min-h-full flex-col gap-6 p-6">
     <LoadGate>
-      <section class="hero" :class="{ alone: !last }" data-instance>
-        <div class="glow" :class="birth" />
-        <template v-if="birth === 'breaking'"><div class="flash" /><div class="ring" /></template>
-        <div v-if="accounts.loaded" class="stage">
-          <div ref="figure" class="figure">
-            <SkinViewer
-              :texture="skin?.texture"
-              :variant="skin?.variant ?? 'classic'"
-              :stone
-              :label="t(stone ? 'home.statue' : 'skins.preview')"
-              @waking="birth = 'waking'"
-              @breaking="birth = 'breaking'"
-              @revealed="finish"
-            />
+      <div ref="place" class="place" :class="{ alone: !last, invisible: !ready }" :style="whole && { height: `${whole.small}px` }">
+        <section ref="hero" class="hero" :class="{ whole }" :style="whole && { height: `${whole.full}px` }" data-instance @pointerdown="skip">
+          <div class="glow" :class="[birth, { off: whole && greeting }]" :style="glow" />
+          <div class="glow large-glow" :class="[birth, { on: whole && greeting }]" />
+          <template v-if="birth === 'breaking'"><div class="flash" /><div class="ring" /></template>
+          <div v-if="ready" class="stage">
+            <div ref="figure" class="figure">
+              <SkinViewer
+                :texture="skin?.texture"
+                :variant="skin?.variant ?? 'classic'"
+                :stone
+                :eager="opening"
+                :label="t(stone ? 'home.statue' : 'skins.preview')"
+                @waking="birth = 'waking'"
+                @breaking="birth = 'breaking'"
+                @revealed="finish"
+              />
+            </div>
           </div>
-        </div>
 
-        <div ref="words" class="words">
-          <template v-if="scene === 'out'">
-            <h1><WordMark class="w-full max-w-86" /></h1>
-            <div class="flex flex-wrap gap-3">
-              <UiButton variant="primary" class="large" @click="accounts.askToSignIn()"><LogIn /> {{ t('account.sign_in') }}</UiButton>
-              <UiButton class="large" @click="accounts.askToSignIn(undefined, true)">{{ t('account.use_code') }}</UiButton>
-            </div>
-          </template>
-          <h1 v-else-if="scene === 'hello'" class="text-4xl" role="status">{{ t('account.welcome', { name: accounts.active?.name ?? '' }) }}</h1>
-          <template v-else-if="scene === 'empty'">
-            <h1 class="text-4xl">{{ accounts.active ? t('account.welcome', { name: accounts.active.name }) : t('library.empty') }}</h1>
-            <p>{{ t('library.empty_help') }}</p>
-            <UiButton variant="primary" class="large" @click="openCreate"><Plus /> {{ t('create.title') }}</UiButton>
-          </template>
-          <template v-else-if="last">
-            <p v-if="accounts.active" class="text-base">{{ t('account.welcome', { name: accounts.active.name }) }}</p>
-            <div class="flex items-center gap-5">
-              <InstanceIcon :instance="last" :size="84" />
-              <div class="min-w-0">
-                <h1 class="truncate text-3xl">
-                  <RouterLink :to="{ name: 'instance', params: { id: last.id } }">{{ last.name }}</RouterLink>
-                </h1>
-                <p class="mt-1">{{ describe(last) }}</p>
-                <p class="text-soft">
-                  {{ last.last_played ? t('home.played', { ago: ago(last.last_played), time: duration(last.played_seconds) }) : t('instance.never') }}
-                </p>
+          <div ref="words" class="words" :style="whole && !greeting && { height: `${whole.small}px`, alignSelf: 'start' }">
+            <template v-if="scene === 'out'">
+              <h1><WordMark class="w-full max-w-86" /></h1>
+              <div class="flex flex-wrap gap-3">
+                <UiButton variant="primary" class="large" @click="accounts.askToSignIn()"><LogIn /> {{ t('account.sign_in') }}</UiButton>
+                <UiButton class="large" @click="accounts.askToSignIn(undefined, true)">{{ t('account.use_code') }}</UiButton>
               </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <InstancePlay :instance="last" />
-              <UiButton
-                v-if="lastPlace"
-                :disabled="Boolean(last.activity)"
-                :aria-label="t(lastPlace.target.type === 'world' ? 'worlds.play' : 'servers.play', { name: lastPlace.name })"
-                @click="instances.play(last.id, lastPlace.target)"
-              >
-                <Earth v-if="lastPlace.target.type === 'world'" /><Server v-else /> <span class="max-w-52 truncate">{{ lastPlace.name }}</span>
-              </UiButton>
-              <UiButton icon :aria-label="t('instance.options')" @click="openOptions(last.id)"><Settings /></UiButton>
-            </div>
-          </template>
-        </div>
-      </section>
+            </template>
+            <h1 v-else-if="scene === 'hello'" class="text-5xl" role="status">{{ t('account.welcome', { name: accounts.active?.name ?? '' }) }}</h1>
+            <template v-else-if="scene === 'empty'">
+              <h1 class="text-4xl">{{ accounts.active ? t('account.welcome', { name: accounts.active.name }) : t('library.empty') }}</h1>
+              <p>{{ t('library.empty_help') }}</p>
+              <UiButton variant="primary" class="large" @click="openCreate"><Plus /> {{ t('create.title') }}</UiButton>
+            </template>
+            <template v-else-if="last">
+              <p v-if="accounts.active" class="text-base">{{ t('account.welcome', { name: accounts.active.name }) }}</p>
+              <div class="flex items-center gap-5">
+                <InstanceIcon :instance="last" :size="84" />
+                <div class="min-w-0">
+                  <h1 class="truncate text-3xl">
+                    <RouterLink :to="{ name: 'instance', params: { id: last.id } }">{{ last.name }}</RouterLink>
+                  </h1>
+                  <p class="mt-1">{{ describe(last) }}</p>
+                  <p class="text-soft">
+                    {{ last.last_played ? t('home.played', { ago: ago(last.last_played), time: duration(last.played_seconds) }) : t('instance.never') }}
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <InstancePlay :instance="last" />
+                <UiButton
+                  v-if="lastPlace"
+                  :disabled="Boolean(last.activity)"
+                  :aria-label="t(lastPlace.target.type === 'world' ? 'worlds.play' : 'servers.play', { name: lastPlace.name })"
+                  @click="instances.play(last.id, lastPlace.target)"
+                >
+                  <Earth v-if="lastPlace.target.type === 'world'" /><Server v-else /> <span class="max-w-52 truncate">{{ lastPlace.name }}</span>
+                </UiButton>
+                <UiButton icon :aria-label="t('instance.options')" @click="openOptions(last.id)"><Settings /></UiButton>
+              </div>
+            </template>
+          </div>
+        </section>
+      </div>
 
-      <section v-if="last">
-        <h2 class="mb-3 text-lg">{{ t(signedOut ? 'home.recent' : 'home.others') }}</h2>
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
-          <InstanceCard v-for="instance in others" :key="instance.id" :instance />
-          <button v-press type="button" class="create" @click="openCreate"><Plus :size="18" /> {{ t('create.title') }}</button>
-        </div>
-      </section>
-      <RecentPlaces :places="otherPlaces" />
+      <div ref="rest" class="flex flex-col gap-6" :class="{ invisible: !ready }" :inert="greeting">
+        <section v-if="last">
+          <h2 class="mb-3 text-lg">{{ t(signedOut ? 'home.recent' : 'home.others') }}</h2>
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
+            <InstanceCard v-for="instance in others" :key="instance.id" :instance />
+            <button v-press type="button" class="create" @click="openCreate"><Plus :size="18" /> {{ t('create.title') }}</button>
+          </div>
+        </section>
+        <RecentPlaces :places="otherPlaces" />
+      </div>
     </LoadGate>
   </div>
 </template>
 
 <style scoped>
-.hero {
+.place {
   position: relative;
   display: flex;
   min-height: 380px;
   flex: none;
+}
+.hero {
+  --clip-round: var(--r-panel);
+
+  position: relative;
+  display: flex;
+  width: 100%;
   align-items: center;
   overflow: hidden;
   border-radius: var(--r-panel);
   background: var(--surface-2);
 }
-.hero.alone {
+.place.alone {
   flex: 1;
+}
+/* Over the rest of the page. */
+.hero.whole {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+}
+.hero.whole .figure {
+  height: 100%;
 }
 .glow {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 76% 62%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 46%);
+  background: radial-gradient(circle var(--glow, at 76% 62%), color-mix(in srgb, var(--accent) 34%, transparent), transparent 46%);
+}
+/* The light of the whole page leaves while the one of its place comes. */
+.glow {
+  transition: opacity 0.45s ease-out;
+}
+.glow.off,
+.large-glow {
+  opacity: 0;
+}
+.large-glow.on {
+  opacity: 1;
 }
 .glow::after {
   position: absolute;
@@ -291,6 +432,7 @@ watch(size, (scale) => figure.value && void motionOf(figure.value).to({ scale },
   position: relative;
   display: grid;
   width: 56%;
+  align-content: center;
   justify-items: start;
   gap: 20px;
   padding: 40px 0 40px clamp(28px, 5%, 72px);
