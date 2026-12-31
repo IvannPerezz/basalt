@@ -19,7 +19,7 @@
   --on-accent: #1f0d02;
   /* The accent of what can be pressed: lighter at the top. */
   --slab: linear-gradient(color-mix(in srgb, var(--accent), white 22%), var(--accent) 65%);
-  --danger: #c8083d;
+  --danger: #dc1010;
   --danger-text: #ff9fae;
   --good-text: #42e686;
   --warn-text: #ffa347;

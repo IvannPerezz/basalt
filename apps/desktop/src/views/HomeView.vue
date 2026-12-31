@@ -132,10 +132,13 @@ const scene = computed(() => {
   return last.value ? 'play' : 'empty'
 })
 const words = useTemplateRef('words')
-watch(scene, async () => {
+const first = useTemplateRef('first')
+watch(scene, async (now, before) => {
   await nextTick()
-  if (!words.value) return
-  const motion = motionOf(words.value)
+  // The greeting stays, and only the button comes.
+  const element = now === 'empty' && before === 'hello' ? first.value : words.value
+  if (!element) return
+  const motion = motionOf(element)
   motion.set({ y: 14, opacity: 0 })
   void motion.to({ y: 0, opacity: 1 }, 'ui')
 })
@@ -149,8 +152,10 @@ const whole = ref<{ small: number; full: number; width: number }>()
 /** Height of the player, compared to the one of the picture. The same as in the style. */
 const TALL = 1.61
 
+/** There is nothing under the picture, which takes the whole page. */
+const alone = computed(() => !last.value || signedOut.value)
 /** The player comes closer when it stops being the only thing here. */
-const size = computed(() => (scene.value === 'play' ? 1 : 0.62))
+const size = computed(() => (alone.value || scene.value === 'play' ? 1 : 0.62))
 const figureAt = computed(() => {
   if (!whole.value) return { scale: size.value, y: 0 }
   const { small, full } = whole.value
@@ -159,6 +164,17 @@ const figureAt = computed(() => {
   return { scale: (size.value * TALL * small) / full, y: 0 }
 })
 watch(figure, (element) => element && motionOf(element).set(figureAt.value))
+/** The figure is then as tall as the picture, so the player has to look the same. */
+watch(
+  alone,
+  (on) => {
+    if (!figure.value) return
+    const motion = motionOf(figure.value)
+    motion.set({ scale: on ? motion.get('scale') * TALL : motion.get('scale') / TALL })
+    if (!whole.value && !greeting.value) void motion.to(figureAt.value, 'ui')
+  },
+  { flush: 'post' },
+)
 /** The light of its place, which in a taller picture would be larger. */
 const glow = computed(() => {
   if (!whole.value) return undefined
@@ -176,16 +192,13 @@ async function grow(): Promise<void> {
   const full = page.clientHeight - parseFloat(paddingTop) - 48
   if (full <= small) return
   page.scrollTop = 0
-  const start = figure.value ? motionOf(figure.value).get('scale') : 1
   whole.value = { small, full, width: place.value.offsetWidth }
   await nextTick()
   if (!hero.value || !figure.value || !rest.value) return
   // The picture had the whole page already, or the app has just opened.
   motionOf(hero.value).set({ clipBottom: 0 })
   motionOf(rest.value).set({ y: 60, opacity: 0 })
-  if (opening.value) return motionOf(figure.value).set(figureAt.value)
-  motionOf(figure.value).set({ scale: start * TALL })
-  void motionOf(figure.value).to(figureAt.value, 'scene')
+  motionOf(figure.value).set(figureAt.value)
 }
 /** After signing out there is only the statue. */
 watch(signedOut, async (out) => {
@@ -198,7 +211,7 @@ watch(signedOut, async (out) => {
   motionOf(hero.value).set({ clipBottom: full - small })
   void motionOf(hero.value).to({ clipBottom: 0 }, 'scene')
   if (!figure.value) return
-  motionOf(figure.value).set({ scale: small / full, y: 0 })
+  motionOf(figure.value).set({ scale: (TALL * small) / full, y: 0 })
   void motionOf(figure.value).to(figureAt.value, 'scene')
 })
 /** The picture goes back to its place, and the rest of the page comes with it. */
@@ -221,7 +234,7 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
 <template>
   <div class="flex min-h-full flex-col gap-6 p-6">
     <LoadGate>
-      <div ref="place" class="place" :class="{ alone: !last || signedOut, invisible: !ready }" :style="whole && { height: `${whole.small}px` }">
+      <div ref="place" class="place" :class="{ alone, invisible: !ready }" :style="whole && { height: `${whole.small}px` }">
         <section ref="hero" class="hero" :class="{ whole }" :style="whole && { height: `${whole.full}px` }" data-instance @pointerdown="skip">
           <div class="glow" :class="[birth, { off: whole && greeting }]" :style="glow" />
           <div class="glow large-glow" :class="[birth, { on: whole && greeting }]" />
@@ -241,7 +254,7 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
             </div>
           </div>
 
-          <div ref="words" class="words" :class="{ middle: scene === 'out' || scene === 'hello', out: scene === 'out' }" :style="whole && !greeting && { height: `${whole.small}px`, alignSelf: 'start' }">
+          <div ref="words" class="words" :class="{ middle: scene !== 'play', out: scene === 'out' }" :style="whole && !greeting && { height: `${whole.small}px`, alignSelf: 'start' }">
             <template v-if="scene === 'out'">
               <h1><WordMark class="w-full" /></h1>
               <div class="flex flex-wrap justify-center gap-4">
@@ -249,13 +262,14 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
                 <UiButton class="large" @click="accounts.askToSignIn(undefined, true)">{{ t('account.use_code') }}</UiButton>
               </div>
             </template>
-            <I18nT v-else-if="scene === 'hello'" keypath="account.welcome" tag="h1" scope="global" class="hello" role="status">
-              <template #name><PixelText :text="accounts.active?.name ?? ''" /></template>
-            </I18nT>
-            <template v-else-if="scene === 'empty'">
-              <h1 class="text-4xl">{{ accounts.active ? t('account.welcome', { name: accounts.active.name }) : t('library.empty') }}</h1>
-              <p>{{ t('library.empty_help') }}</p>
-              <UiButton variant="primary" class="large" @click="openCreate"><Plus /> {{ t('create.title') }}</UiButton>
+            <template v-else-if="scene !== 'play'">
+              <I18nT keypath="account.welcome" tag="h1" scope="global" class="hello" role="status">
+                <template #name><PixelText :text="accounts.active?.name ?? ''" /></template>
+              </I18nT>
+              <!-- Its room is kept while the stone breaks, so the greeting does not move. -->
+              <div v-if="!last" ref="first" :class="{ invisible: greeting }">
+                <UiButton variant="primary" class="large" @click="openCreate"><Plus /> {{ t('create.title') }}</UiButton>
+              </div>
             </template>
             <template v-else-if="last">
               <p v-if="accounts.active" class="text-base">{{ t('account.welcome', { name: accounts.active.name }) }}</p>
@@ -288,7 +302,7 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
         </section>
       </div>
 
-      <div v-show="!signedOut" ref="rest" class="flex flex-col gap-6" :class="{ invisible: !ready }" :inert="greeting">
+      <div v-show="!alone" ref="rest" class="flex flex-col gap-6" :class="{ invisible: !ready }" :inert="greeting">
         <section v-if="last">
           <h2 class="mb-3 text-lg">{{ t('home.others') }}</h2>
           <div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
@@ -330,7 +344,8 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
   top: 0;
   left: 0;
 }
-.hero.whole .figure {
+.hero.whole .figure,
+.place.alone .figure {
   height: 100%;
 }
 .glow {
@@ -430,13 +445,16 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
 .stage {
   position: absolute;
   inset: 0 3% 0 auto;
+  display: flex;
   width: 42%;
+  align-items: flex-start;
+  justify-content: center;
 }
-/* Wider than its place, so the pieces have where to fly. */
+/* Wider than its place: the pieces fly up to 0.8 times its height to each side. */
 .figure {
-  position: absolute;
-  inset: 0 -43% auto;
   height: 161%;
+  flex: none;
+  aspect-ratio: 1.64;
   transform-origin: top;
 }
 .words {
@@ -464,7 +482,7 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
 .words.out h1 {
   width: max(384px, 56%);
 }
-.words.out .large {
+.words.middle .large {
   height: 54px;
   padding-inline: 28px;
   font-size: 16px;

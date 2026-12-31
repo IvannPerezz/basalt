@@ -60,6 +60,8 @@ export function startExamples(): void {
   ]
   let curseforgeKey: CurseForgeKey = 'missing'
   const options = new URLSearchParams(location.search)
+  // With `?no-instances` there is none.
+  if (options.has('no-instances')) list = []
   const player: Account = { id: 'a', name: options.get('name') ?? 'Ejemplo', verified_at: now - 3600, active: true }
   // With `?signed-out` the page starts without an account.
   let accounts: Account[] = options.has('signed-out') ? [] : [player]
