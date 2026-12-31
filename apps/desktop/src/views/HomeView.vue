@@ -4,13 +4,14 @@ import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 
 import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '../format'
+import InstanceCard from '../instance/InstanceCard.vue'
 import InstanceIcon from '../instance/InstanceIcon.vue'
 import InstancePlay from '../instance/InstancePlay.vue'
 import { describe } from '../instance/loaders'
 import { useRecentPlaces } from '../instance/recentPlaces'
 import RecentPlaces from '../instance/RecentPlaces.vue'
 import { commands, type SkinFile } from '../ipc/bindings'
-import { motionLevel, motionOf } from '../motion'
+import { motionLevel, motionOf, vPress } from '../motion'
 import { openCreate, openOptions } from '../shell/dialogs'
 import LoadGate from '../shell/LoadGate.vue'
 import SkinViewer from '../skins/SkinViewer.vue'
@@ -26,6 +27,7 @@ const accounts = useAccounts()
 
 const last = computed(() => instances.recent[0])
 const signedOut = computed(() => accounts.loaded && !accounts.active)
+const others = computed(() => (signedOut.value ? instances.recent.slice(0, 5) : instances.recent.slice(1, 6)))
 
 const places = useRecentPlaces()
 /** The one of the instance above goes next to its button. */
@@ -103,7 +105,7 @@ watch(size, (scale) => figure.value && void motionOf(figure.value).to({ scale },
 <template>
   <div class="flex min-h-full flex-col gap-6 p-6">
     <LoadGate>
-      <section class="hero" :class="{ alone: !otherPlaces.length }" data-instance>
+      <section class="hero" :class="{ alone: !last }" data-instance>
         <div class="glow" :class="birth" />
         <template v-if="birth === 'breaking'"><div class="flash" /><div class="ring" /></template>
         <div v-if="accounts.loaded" class="stage">
@@ -164,6 +166,13 @@ watch(size, (scale) => figure.value && void motionOf(figure.value).to({ scale },
         </div>
       </section>
 
+      <section v-if="last">
+        <h2 class="mb-3 text-lg">{{ t(signedOut ? 'home.recent' : 'home.others') }}</h2>
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
+          <InstanceCard v-for="instance in others" :key="instance.id" :instance />
+          <button v-press type="button" class="create" @click="openCreate"><Plus :size="18" /> {{ t('create.title') }}</button>
+        </div>
+      </section>
       <RecentPlaces :places="otherPlaces" />
     </LoadGate>
   </div>
@@ -292,5 +301,19 @@ watch(size, (scale) => figure.value && void motionOf(figure.value).to({ scale },
 .large {
   height: 46px;
   padding-inline: 22px;
+}
+.create {
+  display: flex;
+  min-height: 80px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.create:hover {
+  background: var(--surface-3);
 }
 </style>

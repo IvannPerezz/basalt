@@ -74,6 +74,8 @@ export const es: Messages = {
   home: {
     places: 'Mundos y servidores recientes',
     played: '{ago} · {time} de juego',
+    recent: 'Recientes',
+    others: 'Tus otras instancias',
     statue: 'Una estatua de piedra',
   },
   library: {

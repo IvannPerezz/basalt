@@ -224,7 +224,6 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - The settings of an instance are saved by themselves, like those of the app. While its name is empty, the one it had stays.
 - Without an account, the home page shows a statue. It becomes the skin only for who signs in there, not each time the app opens.
 - The home page takes the skin from the last profile that was read: only the wardrobe asks for it again.
-- The home page has the last instance and the recent worlds and servers. The other instances are only in the library.
 - The skins that an account had on are kept with their texture, because the services only say the current one. They are
   deleted with the account.
 - A kept skin can choose a cape. If the account does not have it, the one that is worn stays.

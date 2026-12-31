@@ -75,6 +75,8 @@ export const en = {
   home: {
     places: 'Recent worlds and servers',
     played: '{ago} · {time} played',
+    recent: 'Recent',
+    others: 'Your other instances',
     statue: 'A statue of stone',
   },
   library: {
