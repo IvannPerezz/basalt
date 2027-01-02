@@ -212,6 +212,9 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   or they look smaller than the rest in the taskbar.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.
+  It is seen at once and goes back if it is refused. Of the capes chosen meanwhile, only the last one is sent.
+- All the skins look to the left. Their canvases have twice the pixels that are seen, or they look blurry in a small window.
+- The game has each of its skins with both kinds of arms: only its own one is listed.
 - Skins are drawn again before saving or sending them, so only their pixels stay. The old ones of 64×32 become
   64×64, with the other arm and leg as a mirror, like in the game.
 - A skin texture is named after the SHA-256 of its file, without the zeros at the start, so it is verified like any download.

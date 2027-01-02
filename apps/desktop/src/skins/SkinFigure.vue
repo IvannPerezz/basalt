@@ -2,17 +2,13 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import type { SkinVariant } from '../ipc/bindings'
+import { fit, START } from './looks'
 import { multiply, turnX, turnZ, type PartName } from './model'
 import SkinFront from './SkinFront.vue'
 import { shoot } from './snapshot'
 
 /** A player in 3D that does not move. There can be many. */
-const { texture, variant, turned = false } = defineProps<{
-  texture: string
-  variant: SkinVariant
-  /** Looks to the other side. */
-  turned?: boolean
-}>()
+const { texture, variant } = defineProps<{ texture: string; variant: SkinVariant }>()
 const canvas = useTemplateRef('canvas')
 const pose = (part: PartName) =>
   part === 'rightArm' ? multiply(turnZ(-0.08), turnX(0.05)) : part === 'leftArm' ? multiply(turnZ(0.08), turnX(-0.05)) : turnX(0)
@@ -25,7 +21,7 @@ async function draw(): Promise<void> {
   const mine = ++attempt
   const wanted = () => mine === attempt
   try {
-    const shot = { texture, variant, cape: null, yaw: turned ? 0.45 : -0.45, pose }
+    const shot = { texture, variant, cape: null, yaw: START, pose }
     if (!(await shoot(element, shot, wanted)) && wanted()) flat.value = true
   } catch (error) {
     // The picture cannot be read. Its name is still there.
@@ -33,21 +29,14 @@ async function draw(): Promise<void> {
   }
 }
 const sizes = new ResizeObserver(() => {
-  const element = canvas.value
-  if (!element) return
-  const scale = Math.min(devicePixelRatio, 2)
-  const [width, height] = [Math.round(element.clientWidth * scale), Math.round(element.clientHeight * scale)]
-  if (element.width === width && element.height === height) return
-  element.width = width
-  element.height = height
-  void draw()
+  if (canvas.value && fit(canvas.value)) void draw()
 })
 onMounted(() => canvas.value && sizes.observe(canvas.value))
 onBeforeUnmount(() => {
   attempt++
   sizes.disconnect()
 })
-watch(() => [texture, variant, turned], draw)
+watch(() => [texture, variant], draw)
 </script>
 
 <template>

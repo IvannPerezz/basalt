@@ -1,3 +1,8 @@
+<script lang="ts">
+/** How each account looked the last time, so that coming back to the page does not wait. */
+const looks = new Map<string, Look>()
+</script>
+
 <script setup lang="ts">
 import { Ban, Check, CircleAlert, Ellipsis, ImageDown, Pencil, Plus, RotateCcw, Search, SearchX, Shirt, Shuffle, Trash2, Upload, UserSearch } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
@@ -13,7 +18,7 @@ import PlayerDialog from '../skins/PlayerDialog.vue'
 import SkinDialog, { type SkinDraft } from '../skins/SkinDialog.vue'
 import SkinTile from '../skins/SkinTile.vue'
 import SkinViewer from '../skins/SkinViewer.vue'
-import { groupsOf, onShelf, same, type Outfit, type Shelf } from '../skins/wardrobe'
+import { dressed, groupsOf, onShelf, same, type Outfit, type Shelf } from '../skins/wardrobe'
 import WornList from '../skins/WornList.vue'
 import { useAccounts } from '../stores/accounts'
 import SkeletonBox from '../ui/SkeletonBox.vue'
@@ -35,9 +40,11 @@ const lookFailure = ref('')
 const history = ref<WornSkin[]>([])
 const gameSkins = ref<SkinFile[]>([])
 
-const worn = computed<Outfit | undefined>(() =>
-  look.value?.skin ? { texture: look.value.skin, variant: look.value.variant } : undefined,
-)
+const worn = computed<Outfit | undefined>(() => {
+  // Until the services answer, the last one that is known.
+  if (!look.value) return lookFailure.value ? undefined : history.value[0]
+  return look.value.skin ? { texture: look.value.skin, variant: look.value.variant } : undefined
+})
 const capes = computed(() => look.value?.capes ?? [])
 const wornCape = computed(() => capes.value.find(({ active }) => active))
 
@@ -57,9 +64,12 @@ async function loadHistory(account: string): Promise<void> {
     console.error(error)
   }
 }
+/** An answer that was asked for before a change says how it was then. */
+let asked = 0
 async function loadLook(): Promise<void> {
   const account = accounts.active?.id
-  look.value = undefined
+  const mine = ++asked
+  look.value = account ? looks.get(account) : undefined
   lookFailure.value = ''
   history.value = []
   if (!account) return
@@ -67,11 +77,12 @@ async function loadLook(): Promise<void> {
   void loadHistory(account)
   try {
     const answer = await commands.accountLook(account, null)
-    if (account !== accounts.active?.id) return
+    if (mine !== asked) return
     look.value = answer
+    looks.set(account, answer)
     await loadHistory(account)
   } catch (error) {
-    if (account === accounts.active?.id) lookFailure.value = errorText(error)
+    if (mine === asked) lookFailure.value = errorText(error)
   }
 }
 onMounted(loadSaved)
@@ -111,7 +122,7 @@ const nameOf = (outfit: Outfit) =>
 
 /** The one that is seen large. Until the user picks another one, it is the one of the account. */
 const picked = ref<Outfit & { id?: number }>()
-const current = computed(() => picked.value ?? worn.value ?? saved.value?.[0])
+const current = computed(() => picked.value ?? worn.value ?? (look.value ? undefined : history.value[0]) ?? saved.value?.[0])
 /** If it is one that is kept. */
 const kept = computed(() => {
   const list = saved.value ?? []
@@ -146,19 +157,45 @@ function roll(event: WheelEvent): void {
 }
 
 const wearing = ref(false)
+/** What was chosen while another change was on its way. Only the last one is sent. */
+let next: NewLook | undefined
 /** Each change is sent once. The services do not like to be asked often. */
 async function change(what: NewLook): Promise<void> {
   const account = accounts.active?.id
   if (!account) return accounts.askToSignIn()
-  if (wearing.value) return
+  const here = () => account === accounts.active?.id
+  if (wearing.value && what.type !== 'cape') return
+  // It is seen at once, and it goes back if the services refuse it.
+  let real = look.value
+  if (look.value) look.value = dressed(look.value, what)
+  if (wearing.value) {
+    next = what
+    return
+  }
   wearing.value = true
+  asked++
+  editing.value = false
   try {
-    look.value = await commands.accountLook(account, what)
+    for (let one: NewLook | undefined = what; one; ) {
+      next = undefined
+      real = await commands.accountLook(account, one)
+      looks.set(account, real)
+      one = here() ? next : undefined
+    }
+    if (here()) {
+      look.value = real
+      lookFailure.value = ''
+    }
     notify('success', t('skins.changed'))
-    editing.value = false
   } catch (error) {
+    if (here()) {
+      look.value = real
+      // It was not known how it was.
+      if (!real) void loadLook()
+    }
     report(error)
   } finally {
+    next = undefined
     wearing.value = false
     void loadHistory(account)
     // Also the face in the account card.
@@ -186,7 +223,14 @@ function keep(list: SavedSkin[]): void {
   // What was just written is what is seen, also if its arms are others.
   const one = draft.value?.id === undefined ? list[0] : list.find(({ id }) => id === draft.value?.id)
   saved.value = list
-  if (one) pick(one, one.id)
+  if (!one) return
+  pick(one, one.id)
+  // If it is put on and that fails, trying again does not keep it twice.
+  draft.value = { ...one }
+  if (!onShelf([one], shelf.value, search.value).length) {
+    shelf.value = 'all'
+    search.value = ''
+  }
 }
 async function bring(file: string | undefined): Promise<void> {
   if (!file) return
@@ -262,14 +306,18 @@ const actions = computed<MenuItem[]>(() => {
             </UiMenu>
           </div>
         </template>
+        <div v-if="accounts.active && !look && !lookFailure" class="capes" aria-busy="true">
+          <h2 class="mb-2.5 text-sm">{{ t('skins.capes') }}</h2>
+          <div class="flex gap-2.5"><SkeletonBox v-for="i in 3" :key="i" class="h-15.5 w-11" /></div>
+        </div>
         <div v-if="capes.length" class="capes">
           <h2 class="mb-2.5 text-sm">{{ t('skins.capes') }}</h2>
           <div class="flex flex-wrap gap-2.5">
-            <button v-for="cape in capes" :key="cape.id" v-press type="button" class="cape" :class="{ on: cape.active }" :aria-pressed="cape.active" :aria-label="cape.name || t('skins.cape')" :title="cape.name || t('skins.cape')" :disabled="wearing" @click="!cape.active && change({ type: 'cape', id: cape.id })">
+            <button v-for="cape in capes" :key="cape.id" v-press type="button" class="cape" :class="{ on: cape.active }" :aria-pressed="cape.active" :aria-label="cape.name || t('skins.cape')" :title="cape.name || t('skins.cape')" @click="!cape.active && change({ type: 'cape', id: cape.id })">
               <CapePicture v-if="cape.texture" class="h-full" :texture="cape.texture" />
               <Shirt v-else :size="20" />
             </button>
-            <button v-press type="button" class="cape" :class="{ on: !wornCape }" :aria-pressed="!wornCape" :aria-label="t('skins.no_cape')" :title="t('skins.no_cape')" :disabled="wearing" @click="wornCape && change({ type: 'cape', id: null })"><Ban :size="20" /></button>
+            <button v-press type="button" class="cape" :class="{ on: !wornCape }" :aria-pressed="!wornCape" :aria-label="t('skins.no_cape')" :title="t('skins.no_cape')" @click="wornCape && change({ type: 'cape', id: null })"><Ban :size="20" /></button>
           </div>
         </div>
       </section>
@@ -305,15 +353,15 @@ const actions = computed<MenuItem[]>(() => {
       <div v-else-if="!saved" class="tiles" aria-busy="true"><SkeletonBox v-for="i in 6" :key="i" class="h-(--tile) w-33" /></div>
       <StateMessage v-else-if="nothing && (search || shelf !== 'all')" class="m-auto" v-bind="nothing" />
       <FlipGroup v-else class="tiles">
-        <SkinTile v-for="(skin, index) in shown" :key="skin.id" :outfit="skin" :name="skin.name" :picked="isPicked(skin)" :turned="index % 2 === 1" @click="pick(skin, skin.id)" />
-        <SkinTile v-for="(skin, index) in shownOfGame" :key="`${skin.name}/${skin.variant}`" :outfit="skin" :name="skin.name" :picked="same(current, skin)" :turned="index % 2 === 1" @click="pick(skin)" />
+        <SkinTile v-for="skin in shown" :key="skin.id" :outfit="skin" :name="skin.name" :picked="isPicked(skin)" @click="pick(skin, skin.id)" />
+        <SkinTile v-for="skin in shownOfGame" :key="skin.name" :outfit="skin" :name="skin.name" :picked="same(current, skin)" @click="pick(skin)" />
         <button v-if="shelf === 'all' && !search" key="new" v-press type="button" class="drop" @click="browse"><Upload :size="22" /> {{ t('skins.drag') }}</button>
       </FlipGroup>
     </div>
 
     <DropCover v-if="over" :icon="ImageDown" :text="t('skins.drop')" />
     <PlayerDialog v-model:open="finding" @found="edit" />
-    <SkinDialog v-model:open="editing" :draft :groups :cape="wornCape?.texture" :busy="wearing" @saved="keep" @wear="wear" />
+    <SkinDialog v-model:open="editing" :draft :groups :cape="wornCape?.texture" :worn :busy="wearing" @saved="keep" @wear="wear" />
     <UiModal v-model:open="asking" :title="t('worlds.remove_title', { name: removing?.name ?? '' })">
       <p>{{ t('skins.remove_help') }}</p>
       <template #actions>

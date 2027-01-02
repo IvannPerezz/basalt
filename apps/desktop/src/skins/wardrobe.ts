@@ -1,10 +1,18 @@
-import type { SavedSkin, SkinVariant } from '../ipc/bindings'
+import type { Look, NewLook, SavedSkin, SkinVariant } from '../ipc/bindings'
 
 export interface Outfit {
   texture: string
   variant: SkinVariant
 }
 export const same = (a?: Outfit, b?: Outfit) => a?.texture === b?.texture && a?.variant === b?.variant
+
+/** What an account will look like if a change is accepted. */
+export function dressed(look: Look, change: NewLook): Look {
+  if (change.type === 'skin') return { ...look, skin: change.texture, variant: change.variant }
+  if (change.type === 'cape') return { ...look, capes: look.capes.map((cape) => ({ ...cape, active: cape.id === change.id })) }
+  // Only the services know which one they give.
+  return look
+}
 
 /** 'all', 'game', or a group with 'in:' before its name. */
 export type Shelf = 'all' | 'game' | `in:${string}`

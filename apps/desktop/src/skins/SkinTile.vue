@@ -11,7 +11,6 @@ const { outfit } = defineProps<{
   outfit: Outfit
   name: string
   picked: boolean
-  turned?: boolean
 }>()
 
 const light = ref<string>()
@@ -28,7 +27,7 @@ watch(
 
 <template>
   <button v-press type="button" class="tile" :class="{ picked }" :aria-pressed="picked" :aria-label="name" :style="{ '--light': light }">
-    <SkinFigure class="figure" :texture="outfit.texture" :variant="outfit.variant" :turned />
+    <SkinFigure class="figure" :texture="outfit.texture" :variant="outfit.variant" />
     <span class="name">{{ name }}</span>
   </button>
 </template>

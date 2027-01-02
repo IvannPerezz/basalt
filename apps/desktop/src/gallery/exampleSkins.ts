@@ -63,13 +63,11 @@ export function skinAnswers(): Record<string, (values: Record<string, unknown>) 
   const remember = () => ({ texture: look.skin ?? '', variant: look.variant, at: Math.floor(Date.now() / 1000) })
   let worn: WornSkin[] = [remember(), ...saved.slice(0, 2).map(({ texture, variant }, i) => ({ texture, variant, at: now - 86400 * (i + 1) }))]
   const wait = () => new Promise((resolve) => setTimeout(resolve, 400))
-  const game: SkinFile[] = ['Alex', 'Ari', 'Steve'].flatMap((name, i) =>
-    (['classic', 'slim'] as const).map((variant) => ({
-      name,
-      variant,
-      texture: texture('#d8a47c', ['#5f8f3a', '#8f3a6b', '#2f8f9f'][i] ?? '', '#3b3f63', '#5a3a1d', false),
-    })),
-  )
+  const game: SkinFile[] = ['Alex', 'Ari', 'Steve'].map((name, i) => ({
+    name,
+    variant: name === 'Alex' ? 'slim' : 'classic',
+    texture: texture('#d8a47c', ['#5f8f3a', '#8f3a6b', '#2f8f9f'][i] ?? '', '#3b3f63', '#5a3a1d', false),
+  }))
   return {
     game_skins: () => game,
     player_skin: async ({ name }) => {

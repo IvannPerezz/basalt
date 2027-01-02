@@ -84,6 +84,8 @@ pub enum NewLook {
 
 /// Where the versions since 1.19.3 have the skins that they give to everybody.
 const GAME_SKINS: &str = "assets/minecraft/textures/entity/player/";
+/// Those that the game draws with slim arms. It has both forms of each one.
+const SLIM: [&str; 4] = ["Alex", "Efe", "Makena", "Noor"];
 /// Some folders of versions belong to loaders, and have no pictures.
 const LOOKED_AT: usize = 8;
 
@@ -130,7 +132,12 @@ fn game_skins(versions: &Path) -> Vec<SkinFile> {
         if let Err(error) = read {
             tracing::warn!(%error, "the skins of the game were not read");
         }
-        skins.sort_by(|a, b| a.name.cmp(&b.name));
+        // Each one only once, with its own arms.
+        let other = |skin: &SkinFile| {
+            SLIM.contains(&skin.name.as_str()) != (skin.variant == SkinVariant::Slim)
+        };
+        skins.sort_by(|a, b| a.name.cmp(&b.name).then(other(a).cmp(&other(b))));
+        skins.dedup_by(|next, kept| next.name == kept.name);
         skins
     });
     found
@@ -397,7 +404,12 @@ mod tests {
         };
         let skin = |place: &str| format!("{GAME_SKINS}{place}.png");
         let (steve, alex) = (skin("wide/steve"), skin("slim/alex"));
-        jar("1.21.4", &[&steve, &alex, &skin("other"), "a.png"]);
+        // The other form of each one is left out.
+        let (thin, thick) = (skin("slim/steve"), skin("wide/alex"));
+        jar(
+            "1.21.4",
+            &[&thin, &thick, &steve, &alex, &skin("other"), "a.png"],
+        );
         jar("1.8.9", &["assets/minecraft/textures/entity/steve.png"]);
         let skins = launcher.game_skins().await.unwrap();
         let seen: Vec<_> = skins.iter().map(|s| (s.name.as_str(), s.variant)).collect();

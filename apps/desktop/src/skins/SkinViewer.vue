@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { SkinVariant } from '../ipc/bindings'
 import { motionLevel, resist, springs, trackVelocity, advance } from '../motion'
 import { aliveAt, BIRTH_TIME, chipsAt, CRACK_TIME, fallenAt, placeAt, turnAt } from './birth'
+import { fit, START } from './looks'
 import { load, move, multiply, turnX, turnZ, type Matrix, type PartName } from './model'
 import { createScene, type Scene } from './scene'
 import SkinFront from './SkinFront.vue'
@@ -27,7 +28,6 @@ const emit = defineEmits<{ waking: []; breaking: []; revealed: [] }>()
 /** Radians for each pixel that the pointer moves. */
 const TURN = 0.011
 const TILT = 0.45
-const START = -0.45
 
 const canvas = useTemplateRef('canvas')
 const flat = ref(false)
@@ -164,11 +164,8 @@ function key(event: KeyboardEvent): void {
 const sizes = new ResizeObserver(() => {
   const element = canvas.value
   if (!element) return
-  const scale = Math.min(devicePixelRatio, 2)
-  element.width = Math.round(element.clientWidth * scale)
-  element.height = Math.round(element.clientHeight * scale)
   // At once: changing the size erases it.
-  draw()
+  if (fit(element)) draw()
   wake()
 })
 function start(): void {
@@ -197,7 +194,11 @@ onMounted(() => {
 })
 watch(
   () => texture,
-  (address) => void paintSkin(address),
+  (address) => {
+    // Another skin is seen from the front, by the shortest way.
+    if (!held) rest = START + Math.round((yaw.value - START) / (2 * Math.PI)) * 2 * Math.PI
+    void paintSkin(address)
+  },
 )
 watch(
   () => cape,

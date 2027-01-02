@@ -9,6 +9,7 @@ import UiChip from '../ui/UiChip.vue'
 import UiModal from '../ui/UiModal.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import SkinViewer from './SkinViewer.vue'
+import { same, type Outfit } from './wardrobe'
 
 export interface SkinDraft {
   /** Only if it is already kept. */
@@ -20,11 +21,13 @@ export interface SkinDraft {
 }
 
 /** A skin from all its sides, and what the user can write about it. */
-const { draft, cape } = defineProps<{
+const { draft, cape, worn } = defineProps<{
   draft: SkinDraft | undefined
   groups: readonly string[]
   /** The one that the account wears. */
   cape?: string | null | undefined
+  /** What the account already has on. */
+  worn: Outfit | undefined
   busy: boolean
 }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -36,6 +39,7 @@ const group = ref('')
 const variant = ref<SkinVariant>('classic')
 const saving = ref(false)
 const problem = ref('')
+const isWorn = computed(() => draft !== undefined && same({ texture: draft.texture, variant: variant.value }, worn))
 const variants = computed(() => (['classic', 'slim'] as const).map((value) => ({ value, label: t(`skins.${value}`) })))
 
 watch(open, (isOpen) => {
@@ -70,9 +74,9 @@ async function saveAndClose(): Promise<void> {
 }
 async function wear(): Promise<void> {
   if (!draft) return
-  // What was written about a skin that is kept is not lost. One that is not kept can also be put on.
-  if (draft.id !== undefined && !(await save())) return
-  emit('wear', { ...draft, ...written.value })
+  const wanted = { ...draft, ...written.value }
+  // It is also kept: what was written is not lost.
+  if (await save()) emit('wear', wanted)
 }
 </script>
 
@@ -104,8 +108,8 @@ async function wear(): Promise<void> {
       </div>
     </form>
     <template #actions>
-      <UiButton type="submit" form="skin" :disabled="!name.trim() || busy" :loading="saving">{{ t('state.save') }}</UiButton>
-      <UiButton variant="primary" :disabled="!name.trim() || saving" :loading="busy" @click="wear">{{ t('skins.wear') }}</UiButton>
+      <UiButton type="submit" form="skin" :variant="isWorn ? 'primary' : 'plain'" :disabled="!name.trim() || busy" :loading="saving">{{ t('state.save') }}</UiButton>
+      <UiButton v-if="!isWorn" variant="primary" :disabled="!name.trim() || saving" :loading="busy" @click="wear">{{ t('skins.wear') }}</UiButton>
     </template>
   </UiModal>
 </template>

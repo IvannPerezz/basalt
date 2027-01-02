@@ -302,17 +302,28 @@ impl AccountManager {
             variant: SkinVariant::Classic,
             capes: Vec::new(),
         };
-        if let Some(skin) = &profile.skin {
-            look.variant = skin.variant;
-            let file = self
-                .auth
-                .skin_texture(&skin.url, &self.dirs, cancel)
-                .await?;
+        // All at once: nobody waits for the sum of them.
+        let capes = profile
+            .capes
+            .iter()
+            .map(|cape| self.auth.cape_texture(&cape.url, &self.dirs, cancel));
+        let skin = async {
+            match &profile.skin {
+                Some(skin) => self
+                    .auth
+                    .skin_texture(&skin.url, &self.dirs, cancel)
+                    .await
+                    .map(|file| Some((skin.variant, file))),
+                None => Ok(None),
+            }
+        };
+        let (skin, capes) = futures::join!(skin, futures::future::join_all(capes));
+        if let Some((variant, file)) = skin? {
+            look.variant = variant;
             look.skin = Some(data_url(&skin::read_skin(&file)?.png));
         }
-        for cape in &profile.capes {
+        for (cape, file) in profile.capes.iter().zip(capes) {
             // One that cannot be drawn can still be chosen by its name.
-            let file = self.auth.cape_texture(&cape.url, &self.dirs, cancel).await;
             look.capes.push(Cape {
                 id: cape.id,
                 name: cape.alias.clone(),
