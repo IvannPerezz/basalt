@@ -12,6 +12,7 @@ import PackDialog from './content/PackDialog.vue'
 import CreateDialog from './instance/CreateDialog.vue'
 import GameDialog from './instance/GameDialog.vue'
 import GroupDialog from './instance/GroupDialog.vue'
+import ImportDialog from './instance/ImportDialog.vue'
 import OptionsDialog from './instance/OptionsDialog.vue'
 import RemoveDialog from './instance/RemoveDialog.vue'
 import { listenToOpenings } from './shell/openings'
@@ -58,6 +59,7 @@ onMounted(() => {
       <PageView />
     </div>
     <CreateDialog />
+    <ImportDialog />
     <OptionsDialog />
     <GroupDialog />
     <RemoveDialog />

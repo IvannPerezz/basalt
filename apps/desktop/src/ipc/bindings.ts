@@ -759,6 +759,8 @@ export type OtherInstance = {
 	loader?: LoaderVersionId | null,
 	/**  Picture as a `data:` address, of any size. */
 	icon?: string | null,
+	/**  How many mods it has, also those that are disabled. */
+	mods: number,
 	/**  Memory, and commands that must be accepted. */
 	options: GameOptions,
 };

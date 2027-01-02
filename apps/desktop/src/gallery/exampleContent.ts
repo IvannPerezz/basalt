@@ -350,16 +350,17 @@ export const contentAnswers: Record<string, (values: Values) => unknown> = {
       launcher: 'prism',
       folder: 'C:\\Prism',
       items: [
-        { id: 'a', name: 'Torre de magia', game: '1.20.1', loader: { kind: 'forge', version: '47.2.0' }, options: {} },
+        { id: 'a', name: 'Torre de magia', game: '1.20.1', loader: { kind: 'forge', version: '47.2.0' }, mods: 112, options: {} },
         {
           id: 'b',
           name: 'Pruebas',
           game: '1.21.11',
           loader: { kind: 'fabric', version: '0.20.1' },
+          mods: 1,
           options: { hooks: { before: 'copia.exe --mundos', wrapper: '', after: '' } },
         },
       ],
     },
-    { launcher: 'official', folder: 'C:\\Minecraft', items: [{ id: 'c', name: 'Minecraft', game: '26.4.1', options: {} }] },
+    { launcher: 'official', folder: 'C:\\Minecraft', items: [{ id: 'c', name: 'Minecraft', game: '26.4.1', mods: 0, options: {} }] },
   ],
 }

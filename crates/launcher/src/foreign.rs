@@ -48,6 +48,8 @@ pub struct OtherInstance {
     pub loader: Option<LoaderVersionId>,
     /// Picture as a `data:` address, of any size.
     pub icon: Option<String>,
+    /// How many mods it has, also those that are disabled.
+    pub mods: u32,
     /// Memory, and commands that must be accepted.
     pub options: GameOptions,
 }
@@ -63,6 +65,18 @@ pub struct OtherInstances {
 struct Found {
     shown: OtherInstance,
     game_folder: PathBuf,
+}
+
+fn count_mods(game: &Path) -> u32 {
+    let files = fs::read_dir(game.join("mods"))
+        .into_iter()
+        .flatten()
+        .flatten();
+    let mods = files.filter(|file| {
+        let name = file.file_name().to_string_lossy().to_lowercase();
+        name.trim_end_matches(".disabled").ends_with(".jar") && file.path().is_file()
+    });
+    u32::try_from(mods.count()).unwrap_or(u32::MAX)
 }
 
 fn invalid(why: impl std::fmt::Display) -> AppError {
@@ -186,6 +200,7 @@ fn prism(root: &Path, id: &str, folder: &Path) -> Result<Found, AppError> {
             game: version("net.minecraft").ok_or_else(|| invalid("no version of the game"))?,
             loader: found,
             icon,
+            mods: 0,
             options: GameOptions {
                 memory_mb: value("MaxMemAlloc")
                     .filter(|_| on("OverrideMemory"))
@@ -240,6 +255,7 @@ fn curseforge(id: &str, folder: &Path) -> Result<Found, AppError> {
             game,
             loader,
             icon: read.profile_image_path.as_deref().and_then(picture),
+            mods: 0,
             options: GameOptions {
                 memory_mb: read.allocated_memory.filter(|_| read.is_memory_override),
                 jvm_args: read.java_args_override.filter(|args| !args.is_empty()),
@@ -284,6 +300,7 @@ fn atlauncher(id: &str, folder: &Path) -> Result<Found, AppError> {
             game: read.id,
             loader,
             icon: picture(&folder.join("instance.png")),
+            mods: 0,
             options: GameOptions {
                 memory_mb: details.maximum_memory,
                 jvm_args: details.java_arguments.filter(|args| !args.is_empty()),
@@ -352,7 +369,9 @@ fn modrinth_app(root: &Path) -> Result<Vec<Found>, AppError> {
                 name,
                 game,
                 loader,
-                icon: icon.and_then(|icon| picture(Path::new(&icon))),
+                // An absolute one replaces the root.
+                icon: icon.and_then(|icon| picture(&root.join(icon))),
+                mods: 0,
                 options: GameOptions::default(),
             },
             game_folder: folder,
@@ -462,6 +481,7 @@ fn official(root: &Path, latest: Option<&(String, String)>) -> Result<Vec<Found>
                 game,
                 loader,
                 icon: icon.filter(|icon| icon.len() as u64 <= MAX_ICON * 2),
+                mods: 0,
                 options: GameOptions {
                     jvm_args: one.java_args.filter(|args| !args.is_empty()),
                     ..GameOptions::default()
@@ -528,7 +548,7 @@ fn read(
         }
         found
     };
-    Ok(match launcher {
+    let mut found = match launcher {
         OtherLauncher::ModrinthApp => modrinth_app(root)?,
         OtherLauncher::Official => official(root, latest)?,
         OtherLauncher::CurseForge => each(root.into(), &curseforge),
@@ -543,11 +563,24 @@ fn read(
             let folder = root.join(place.unwrap_or_else(|| "instances".into()));
             each(folder, &|id, path| prism(root, id, path))
         }
-    })
+    };
+    for one in &mut found {
+        one.shown.mods = count_mods(&one.game_folder);
+    }
+    Ok(found)
 }
 
 /// Where each launcher keeps its files, if nobody moved them.
 fn usual_places() -> Vec<PathBuf> {
+    // To look at invented ones during development.
+    if cfg!(debug_assertions)
+        && let Some(root) = std::env::var_os("BASALT_OTHER_LAUNCHERS")
+    {
+        return folders(Path::new(&root))
+            .into_iter()
+            .map(|(_, p)| p)
+            .collect();
+    }
     let mut places = Vec::new();
     if let Some(data) = dirs::data_dir() {
         for name in ["PrismLauncher", "multimc", "ModrinthApp", "ATLauncher"] {
@@ -804,6 +837,9 @@ mod tests {
             {"uid":"net.minecraftforge","version":"47.2.0"}]}"#,
         );
         put(root, "mine/a/.minecraft/options.txt", "");
+        for name in ["a.jar", "b.JAR.disabled", "notes.txt", "folder.jar/x"] {
+            put(root, &format!("mine/a/.minecraft/mods/{name}"), "");
+        }
         put(root, "mine/.tmp/x", "");
         let (launcher, found) = see(root);
         assert_eq!((launcher, found.len()), (OtherLauncher::Prism, 1));
@@ -817,6 +853,7 @@ mod tests {
         assert_eq!(one.options.hooks.as_ref().unwrap().before, "cmd \"a b\"");
         // They are written, but not in use.
         assert_eq!(one.options.jvm_args, None);
+        assert_eq!(one.mods, 2);
         assert!(one.icon.is_some());
         assert!(found[0].game_folder.ends_with(".minecraft"));
     }

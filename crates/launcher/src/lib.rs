@@ -399,8 +399,14 @@ impl Launcher {
     fn add(&self, new: NewInstance, unfinished: bool) -> Result<String, AppError> {
         let name = clean_name(&new.name)?;
         self.check_versions(&new.game, new.loader.as_ref())?;
-        let id = new_id(&name, &self.dirs)?;
-        std::fs::create_dir_all(self.dirs.instance(&id)?)?;
+        let id = {
+            // Two that arrive at once with the same name cannot take the same folder.
+            static NAMING: Mutex<()> = Mutex::new(());
+            let _guard = lock(&NAMING);
+            let id = new_id(&name, &self.dirs)?;
+            std::fs::create_dir_all(self.dirs.instance(&id)?)?;
+            id
+        };
         self.store.add(&Instance {
             id: id.clone(),
             name,

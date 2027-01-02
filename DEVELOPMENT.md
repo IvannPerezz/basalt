@@ -175,6 +175,8 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - Updating a modpack keeps the worlds, the mods of the user and the settings that the user changed, and can be
   undone. The game version of an instance with a modpack only changes with the modpack.
 - The commands of another launcher are shown, and copied only if the user asks for it.
+- Modrinth App, Prism Launcher and CurseForge are always offered when importing, also if they are not found: then their folder
+  can be chosen. Their logos only say which one is which. In development, `BASALT_OTHER_LAUNCHERS` is a folder with invented ones.
 - The file dialogs open from Rust: the window has no permission to open them nor to read files.
 - Our links are `basalt://modrinth/<project>`. `modrinth://` belongs to Modrinth App and is not registered.
 - Pictures of projects only come from `cdn.modrinth.com` and `media.forgecdn.net`; other hosts would learn what the
