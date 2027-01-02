@@ -16,8 +16,8 @@
 
 > [!NOTE]
 > **Status: pre-release (0.x), in active development.** The core and the interface are implemented and covered by
-> automated tests on the three systems. Playing with a real account is not verified yet: it waits for Mojang to enable
-> the application. Behaviour and data formats can still change between versions. What is left is in [TODO.md](TODO.md).
+> automated tests on the three systems. Signing in with a real Microsoft account works. Behaviour and data formats can
+> still change between versions. What is left is in [TODO.md](TODO.md).
 
 ## What it does
 
@@ -49,7 +49,6 @@
 | Undo changes to the content | Yes, the last 10 | No | No |
 | Back up a world | Yes | Yes | No |
 | Restore that backup from the launcher | Yes | No | No |
-| Hosting, friends and shared instances | No | Yes | No |
 
 ## Screenshots
 
