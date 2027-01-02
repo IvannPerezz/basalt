@@ -37,6 +37,8 @@ export const useApp = defineStore('app', () => {
 
   /** A new version of the app. */
   const update = ref<AppUpdate | null>(null)
+  /** While a notice tells it. Later it waits in the side bar. */
+  const announcing = ref(false)
   async function lookForUpdate(): Promise<void> {
     update.value = await commands.findUpdate()
   }
@@ -51,5 +53,5 @@ export const useApp = defineStore('app', () => {
     return Boolean(update.value)
   }
 
-  return { info, settings, online, load, change, update, lookForUpdate, lookQuietly }
+  return { info, settings, online, load, change, update, announcing, lookForUpdate, lookQuietly }
 })

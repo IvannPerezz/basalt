@@ -37,10 +37,13 @@ async function begin(): Promise<void> {
   // For screen readers. The window has its own title.
   document.title = app.info?.name ?? ''
   if (!(await app.lookQuietly())) return
-  notify('info', t('update.new', { version: app.update?.version ?? '' }), {
-    label: t('update.see'),
-    run: () => openSettings('about'),
-  })
+  app.announcing = true
+  notify(
+    'info',
+    t('update.new', { version: app.update?.version ?? '' }),
+    { label: t('update.see'), run: () => openSettings('about') },
+    () => (app.announcing = false),
+  )
 }
 onMounted(() => {
   void useInstances().start()
