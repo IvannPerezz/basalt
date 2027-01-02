@@ -111,6 +111,7 @@ const COMMANDS: &[&str] = &[
     "read_skin",
     "player_skin",
     "game_skins",
+    "game_textures",
     "add_skin",
     "edit_skin",
     "remove_skin",

@@ -160,6 +160,7 @@ export const commands = {
 	readSkin: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<SkinFile>("read_skin", { file }, options),
 	playerSkin: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<SkinFile>("player_skin", { name }, options),
 	gameSkins: (options?: InvokeOptions) => __TAURI_INVOKE<SkinFile[]>("game_skins", undefined, options),
+	gameTextures: (names: string[], download: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GameTexture[]>("game_textures", { names, download }, options),
 	addSkin: (details: SkinDetails, texture: string, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("add_skin", { details, texture }, options),
 	editSkin: (id: number, details: SkinDetails, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("edit_skin", { id, details }, options),
 	removeSkin: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<SavedSkin[]>("remove_skin", { id }, options),
@@ -537,6 +538,13 @@ export type GameOptions = {
 	java?: string | null,
 	/**  Keeps its own settings of the game and resource packs. Only for an instance. */
 	apart?: boolean | null,
+};
+
+export type GameTexture = {
+	/**  Without the folder that all of them share, nor `.png`. */
+	name: string,
+	/**  `data:` address of a PNG. */
+	picture: string,
 };
 
 /**  Version of the game that can be chosen. */

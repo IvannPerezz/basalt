@@ -173,6 +173,7 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::read_skin,
             commands::player_skin,
             commands::game_skins,
+            commands::game_textures,
             commands::add_skin,
             commands::edit_skin,
             commands::remove_skin,

@@ -23,6 +23,7 @@ mod storage;
 mod store;
 #[cfg(test)]
 mod tests;
+mod textures;
 mod upload;
 
 use std::{
@@ -73,6 +74,7 @@ pub use sharing::Share;
 pub use shortcut::read_shortcut;
 pub use skins::{NewLook, SavedSkin, SkinDetails, SkinFile, WornSkin};
 pub use storage::{JavaRuntime, StorageUse};
+pub use textures::GameTexture;
 pub use upload::{LogPlace, SharedLog};
 
 use instance::{Instance, clean_group, clean_name, decode_icon, new_id};

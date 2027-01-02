@@ -70,6 +70,21 @@ export function skinAnswers(): Record<string, (values: Record<string, unknown>) 
   }))
   return {
     game_skins: () => game,
+    // Plain colors with a border: the ones of the game are not ours.
+    game_textures: async ({ names }) => {
+      await wait()
+      return (names as string[]).map((name, i) => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 })
+        const draw = canvas.getContext('2d')
+        if (draw) {
+          draw.fillStyle = `hsl(${i * 47} 45% 35%)`
+          draw.fillRect(0, 0, 64, 64)
+          draw.fillStyle = `hsl(${i * 47} 50% 55%)`
+          draw.fillRect(6, 6, 52, 52)
+        }
+        return { name, picture: canvas.toDataURL('image/png') }
+      })
+    },
     player_skin: async ({ name }) => {
       await wait()
       return { ...game[0], name }

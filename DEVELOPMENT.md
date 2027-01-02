@@ -62,6 +62,8 @@ about 10 events per second.
   reads the textures. `apps/desktop/src/skins` has the 3D view, which is our own WebGL: `model.ts` has the shape of the
   player, `scene.ts` draws it, and `snapshot.ts` makes all the still pictures with one part of the GPU, because a browser
   only gives a few. `birth.ts` is how it leaves the stone: everything there depends only on the time.
+- `crates/launcher/src/textures.rs`: textures of the game for the icons of instances. `instance/symbols.ts` says which ones and
+  their shape, `isometric.ts` draws them, `recipe.ts` makes the icon and `IconDialog.vue` is the editor.
 - `crates/launcher/src/files.rs`: files and screenshots of an instance. `inside` is the only way to a path there: it
   refuses what leaves the game folder, also through links.
 - `crates/launcher/src/sharing.rs`: `options.txt` and resource packs that instances share. The shared settings are in
@@ -214,6 +216,10 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - `icon.icns` keeps the margin that macOS wants. The other icons are `app-icon.svg` without it (`viewBox="64 64 896 896"`),
   or they look smaller than the rest in the taskbar.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
+- An icon keeps how it was made in a text chunk of its own PNG (`note.ts`), so it can be edited again and nothing else is saved.
+- In the icons, blocks are isometric, creatures are seen almost from the front and items are flat, like in the game.
+- The textures of the icons are read from an installed version: they are not ours to distribute. Without one, the program of the
+  last version is downloaded, only if the user asks for it, and it stays as part of that version.
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.
   It is seen at once and goes back if it is refused. Of the capes chosen meanwhile, only the last one is sent.
 - All the skins look to the left. Their canvases have twice the pixels that are seen, or they look blurry in a small window.

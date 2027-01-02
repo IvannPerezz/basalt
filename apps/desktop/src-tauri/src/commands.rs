@@ -15,12 +15,12 @@ use basalt_core::{
 };
 use basalt_launcher::{
     Backup, Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices,
-    ExportRequest, FileEntry, GameChange, GameVersion, InstallPlan, InstanceEdit, InstanceView,
-    Launcher, LoaderVersionId, LogFile, LogKind, LogPlace, ManualFile, NewInstance, NewLook,
-    OtherInstances, PackPlan, PackSource, PlayTarget, PluginServer, ProjectRef, RecentPlace,
-    SavedSkin, Screenshot, Server, ServerForm, ServerGuess, ServerPlace, ServerStatus, Settings,
-    SharedLog, SkinDetails, SkinFile, StorageUse, TextFile, Update, VersionChanges, Worlds,
-    WornSkin, has_discord, total_memory_mb,
+    ExportRequest, FileEntry, GameChange, GameTexture, GameVersion, InstallPlan, InstanceEdit,
+    InstanceView, Launcher, LoaderVersionId, LogFile, LogKind, LogPlace, ManualFile, NewInstance,
+    NewLook, OtherInstances, PackPlan, PackSource, PlayTarget, PluginServer, ProjectRef,
+    RecentPlace, SavedSkin, Screenshot, Server, ServerForm, ServerGuess, ServerPlace, ServerStatus,
+    Settings, SharedLog, SkinDetails, SkinFile, StorageUse, TextFile, Update, VersionChanges,
+    Worlds, WornSkin, has_discord, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -227,6 +227,15 @@ pub async fn bring_files(
     files: Vec<PathBuf>,
 ) -> Result<()> {
     Ok(core.get()?.bring_files(&id, folder, files).await?)
+}
+
+#[tauri::command]
+pub async fn game_textures(
+    core: State<'_, Core>,
+    names: Vec<String>,
+    download: bool,
+) -> Result<Vec<GameTexture>> {
+    Ok(core.get()?.game_textures(names, download).await?)
 }
 
 #[tauri::command]
