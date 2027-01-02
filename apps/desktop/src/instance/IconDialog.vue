@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Dices, ImagePlus, PackageOpen, SearchX, Trash2 } from '@lucide/vue'
+import { Check, Dices, ImagePlus, LayoutGrid, PackageOpen, SearchX, SlidersHorizontal, Trash2 } from '@lucide/vue'
 import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -7,15 +7,17 @@ import { report } from '../errors'
 import { vPress } from '../motion'
 import ColorPicker from '../ui/ColorPicker.vue'
 import SkeletonBox from '../ui/SkeletonBox.vue'
+import StageBox from '../ui/StageBox.vue'
 import StateMessage from '../ui/StateMessage.vue'
 import { notify } from '../ui/toasts'
 import UiButton from '../ui/UiButton.vue'
 import UiModal from '../ui/UiModal.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import BackgroundEditor from './BackgroundEditor.vue'
-import { GRADIENTS, SOLID } from './backgrounds'
+import { GRADIENTS, INKS, SOLID } from './backgrounds'
 import { useGameSymbols } from './gameSymbols'
 import { iconFromFile } from './icon'
+import IconChoices from './IconChoices.vue'
 import { noteOf, withNote } from './note'
 import { background, drawContent, drawRecipe, MAX_LETTERS, paintUnder, plain, readRecipe, split, type Recipe } from './recipe'
 
@@ -41,6 +43,9 @@ const symbol = ref<string | null>(null)
 const search = ref('')
 const input = useTemplateRef('input')
 const saving = ref(false)
+/** The color of the letters is chosen by hand. */
+const custom = ref(false)
+const dragging = ref(false)
 
 const tabs = computed(() => (['letters', 'game', 'image', 'background'] as const).map((value) => ({ value, label: t(`icon.${value}`) })))
 
@@ -51,7 +56,7 @@ watch(open, (isOpen) => {
   symbol.value = made?.symbol ?? null
   image.value = made ? null : icon.value
   tab.value = made?.symbol ? 'game' : image.value ? 'image' : 'letters'
-  painted.value = false
+  painted.value = custom.value = false
   search.value = ''
 }, { immediate: true })
 watch([open, kind], () => open.value && kind.value === 'game' && get(false), { immediate: true })
@@ -77,6 +82,11 @@ const content = computed(() => {
 const lost = computed(() => Boolean(wanted.value.symbol) && !drawing.value)
 const under = computed(() => (lost.value || (kind.value === 'image' && !painted.value) ? undefined : background(recipe)))
 const over = computed(() => (lost.value ? icon.value : content.value))
+/** The letters by themselves, to see them in each color. */
+const shape = computed(() =>
+  tab.value === 'letters' ? drawContent({ letters: recipe.letters.trim() || 'Aa', ink: '#ffffff', symbol: null }, undefined, textures.value) : '',
+)
+const inks = computed(() => INKS.map((ink) => ({ id: ink, ink, background: background(recipe) })))
 const ready = computed(() => (kind.value === 'image' ? Boolean(image.value) : kind.value === 'letters' || drawings.value.length > 0))
 
 const plainText = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase()
@@ -119,6 +129,10 @@ async function read(file: File | undefined): Promise<void> {
   } catch {
     notify('error', t('instance.bad_icon'))
   }
+}
+function drop(event: DragEvent): void {
+  dragging.value = false
+  void read(event.dataTransfer?.files[0])
 }
 async function save(): Promise<void> {
   if (!ready.value || saving.value) return
@@ -168,19 +182,24 @@ function reset(): void {
         </div>
 
         <div v-else-if="tab === 'letters'" class="list">
-          <span class="field letters">
-            <input
-              :value="recipe.letters"
-              :aria-label="t('icon.letters')"
-              autocomplete="off"
-              spellcheck="false"
-              @input="write"
-            >
-          </span>
-          <section class="grid gap-2.5">
-            <h3 class="text-base">{{ t('icon.ink') }}</h3>
-            <ColorPicker v-model="recipe.ink" class="max-w-80" />
-          </section>
+          <div class="flex items-center gap-3">
+            <span class="field flex-1">
+              <input
+                :value="recipe.letters"
+                :aria-label="t('icon.letters')"
+                autocomplete="off"
+                spellcheck="false"
+                @input="write"
+              >
+            </span>
+            <UiButton :aria-pressed="custom" @click="custom = !custom">
+              <component :is="custom ? LayoutGrid : SlidersHorizontal" /> {{ t(custom ? 'icon.ready' : 'icon.custom') }}
+            </UiButton>
+          </div>
+          <StageBox :stage="custom ? 'custom' : 'ready'">
+            <ColorPicker v-if="custom" v-model="recipe.ink" />
+            <IconChoices v-else :choices="inks" :picture="shape" :chosen="recipe.ink" @choose="recipe.ink = INKS[$event] ?? recipe.ink" />
+          </StageBox>
         </div>
 
         <template v-else-if="tab === 'game'">
@@ -218,9 +237,22 @@ function reset(): void {
           </template>
         </template>
 
-        <button v-else type="button" class="drop" @click="input?.click()" @dragover.prevent @drop.prevent="read($event.dataTransfer?.files[0])">
-          <ImagePlus :size="26" /> {{ t('icon.choose') }}
-        </button>
+        <div v-else class="grid flex-1 content-center justify-items-center">
+          <button
+            v-press
+            type="button"
+            class="drop"
+            :class="{ over: dragging, full: image }"
+            :aria-label="t(image ? 'icon.another' : 'icon.choose')"
+            @click="input?.click()"
+            @dragover.prevent="dragging = true"
+            @dragleave="dragging = false"
+            @drop.prevent="drop"
+          >
+            <img v-if="image" :src="image" alt="" draggable="false">
+            <span class="ask"><ImagePlus :size="26" /> {{ t(image ? 'icon.another' : 'icon.choose') }}</span>
+          </button>
+        </div>
         <input ref="input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden @change="read(input?.files?.[0])">
       </div>
     </div>
@@ -252,9 +284,6 @@ function reset(): void {
 .seen img {
   width: 100%;
   height: 100%;
-}
-.letters {
-  width: 160px;
 }
 .list {
   display: grid;
@@ -299,18 +328,52 @@ function reset(): void {
   color: var(--surface-1);
 }
 .drop {
+  position: relative;
   display: grid;
-  flex: 1;
-  align-content: center;
-  justify-items: center;
-  gap: 10px;
-  border: 1px dashed var(--plain-line);
-  border-radius: var(--r-card);
+  width: 220px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 2px dashed color-mix(in srgb, var(--text-soft) 55%, transparent);
+  border-radius: 24%;
   color: var(--text-strong);
   font-weight: 600;
-  transition: background-color 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 .drop:hover {
   background: var(--plain);
+}
+.drop.full {
+  border-color: transparent;
+  background: var(--plain);
+}
+.drop.over {
+  border-color: var(--accent-text);
+}
+.drop img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ask {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.full .ask {
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.full:hover .ask,
+.full:focus-visible .ask {
+  opacity: 1;
 }
 </style>

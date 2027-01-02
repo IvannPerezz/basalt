@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { ArrowLeftRight } from '@lucide/vue'
+import { ArrowLeftRight, LayoutGrid, SlidersHorizontal } from '@lucide/vue'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { vPress } from '../motion'
 import ColorPicker from '../ui/ColorPicker.vue'
+import StageBox from '../ui/StageBox.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import { GRADIENTS, SOLID } from './backgrounds'
+import IconChoices from './IconChoices.vue'
 import { background, type Recipe } from './recipe'
 
 type Colors = Recipe['colors']
@@ -43,8 +45,14 @@ function swap(): void {
   if (last) colors.value = [last, first]
 }
 
+/** The color is chosen by hand, instead of one of those that are ready. */
+const custom = ref(false)
 const ready = computed<Colors[]>(() => (fill.value === 'solid' ? SOLID.map((one): Colors => [one]) : GRADIENTS))
-const same = (one: Colors): boolean => one.join() === colors.value.join()
+const choices = computed(() => ready.value.map((one) => ({ id: one.join(', '), background: background({ colors: one, angle: angle.value }) })))
+function choose(index: number): void {
+  const one = ready.value[index]
+  if (one) colors.value = [...one]
+}
 
 const dial = useTemplateRef('dial')
 function turn(event: PointerEvent): void {
@@ -66,61 +74,53 @@ function step(event: KeyboardEvent): void {
 
 <template>
   <div class="grid content-start gap-4">
-    <UiTabs v-model="fill" :options="fills" :label="t('icon.background')" role="radiogroup" class="justify-self-start" />
-    <div v-if="fill === 'gradient'" class="flex items-center gap-3">
-      <div class="bar" :style="{ background: background({ colors, angle: 90 }) }">
-        <button
-          v-for="index in [0, 1] as const"
-          :key="index"
-          v-press
-          type="button"
-          class="stop"
-          :class="{ on: chosen === index }"
-          :style="{ background: colors[index] }"
-          :aria-label="t(index ? 'icon.second' : 'icon.first')"
-          :title="t(index ? 'icon.second' : 'icon.first')"
-          :aria-pressed="chosen === index"
-          @click="chosen = index"
-        />
-      </div>
-      <UiButton icon :aria-label="t('icon.swap')" :title="t('icon.swap')" @click="swap"><ArrowLeftRight /></UiButton>
-      <div
-        ref="dial"
-        class="dial"
-        role="slider"
-        tabindex="0"
-        :aria-label="t('icon.turn')"
-        :title="t('icon.turn')"
-        aria-valuemin="0"
-        aria-valuemax="345"
-        :aria-valuenow="angle"
-        :aria-valuetext="`${angle}°`"
-        @pointerdown="turn"
-        @pointermove="turn"
-        @keydown="step"
-      >
-        <span :style="{ transform: `rotate(${angle}deg)` }" />
-      </div>
+    <div class="flex items-center justify-between gap-3">
+      <UiTabs v-model="fill" :options="fills" :label="t('icon.background')" role="radiogroup" />
+      <UiButton :aria-pressed="custom" @click="custom = !custom">
+        <component :is="custom ? LayoutGrid : SlidersHorizontal" /> {{ t(custom ? 'icon.ready' : 'icon.custom') }}
+      </UiButton>
     </div>
-    <div class="grid grid-cols-2 items-start gap-5">
-      <ColorPicker v-model="color" />
-      <div class="grid grid-cols-4 gap-2.5">
-        <button
-          v-for="one in ready"
-          :key="one.join()"
-          v-press
-          type="button"
-          class="ready"
-          :class="{ on: same(one) }"
-          :style="{ background: background({ colors: one, angle }) }"
-          :aria-label="one.join(', ')"
-          :aria-pressed="same(one)"
-          @click="colors = [...one]"
-        >
-          <img v-if="content" :src="content" alt="" draggable="false">
-        </button>
+    <StageBox :stage="custom ? 'custom' : 'ready'">
+      <IconChoices v-if="!custom" :choices :picture="content" :chosen="colors.join(', ')" @choose="choose" />
+      <div v-else class="grid gap-4">
+        <div v-if="fill === 'gradient'" class="flex items-center gap-3">
+          <div class="bar" :style="{ background: background({ colors, angle: 90 }) }">
+            <button
+              v-for="index in [0, 1] as const"
+              :key="index"
+              v-press
+              type="button"
+              class="stop"
+              :class="{ on: chosen === index }"
+              :style="{ background: colors[index] }"
+              :aria-label="t(index ? 'icon.second' : 'icon.first')"
+              :title="t(index ? 'icon.second' : 'icon.first')"
+              :aria-pressed="chosen === index"
+              @click="chosen = index"
+            />
+          </div>
+          <UiButton icon :aria-label="t('icon.swap')" :title="t('icon.swap')" @click="swap"><ArrowLeftRight /></UiButton>
+          <div
+            ref="dial"
+            class="dial"
+            role="slider"
+            tabindex="0"
+            :aria-label="t('icon.turn')"
+            :title="t('icon.turn')"
+            aria-valuemin="0"
+            aria-valuemax="345"
+            :aria-valuenow="angle"
+            :aria-valuetext="`${angle}°`"
+            @pointerdown="turn"
+            @pointermove="turn"
+            @keydown="step"
+          >
+            <span :style="{ transform: `rotate(${angle}deg)` }" />
+          </div>
+        </div>
+        <ColorPicker v-model="color" />
       </div>
-    </div>
+    </StageBox>
   </div>
 </template>
 
@@ -191,19 +191,5 @@ function step(event: KeyboardEvent): void {
   background: var(--text-soft);
   content: '';
   transform: translateX(-50%);
-}
-.ready {
-  overflow: hidden;
-  aspect-ratio: 1;
-  border-radius: 24%;
-  box-shadow: inset 0 0 0 1px var(--plain-line);
-}
-.ready.on {
-  outline: 2px solid var(--text-strong);
-  outline-offset: 2px;
-}
-.ready img {
-  width: 100%;
-  height: 100%;
 }
 </style>

@@ -108,7 +108,7 @@ function write(event: Event): void {
   touch-action: none;
 }
 .shades {
-  height: 148px;
+  height: 200px;
   border-radius: 16px;
   background:
     linear-gradient(to top, #000, transparent),
