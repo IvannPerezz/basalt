@@ -95,8 +95,8 @@ your user folder are hidden first. Discord status is off unless you turn it on.
 
 ## Install
 
-There is no published version yet. When there is, you will find the installers in
-[Releases](https://github.com/IvannPerezz/basalt/releases). They are not signed with a Windows or Apple certificate, so
+Download the installer for your system from [Releases](https://github.com/IvannPerezz/basalt/releases/latest): `.exe` for
+Windows, `.dmg` for macOS, and `.AppImage` or `.deb` for Linux. They are not signed with a Windows or Apple certificate, so
 expect a warning the first time you open one.
 
 You need a Microsoft account that owns Minecraft. To use CurseForge, get [a free key](https://console.curseforge.com) and
