@@ -194,17 +194,11 @@ main::-webkit-scrollbar-track {
   color: var(--text);
   cursor: default;
   font-weight: 600;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
+  transition: color 0.15s;
 }
-.side-tab:hover {
-  background: var(--plain);
-  color: var(--text-strong);
-}
-/* What is behind it is a `SlideMark`. */
+/* Only the current one has something behind, which is a `SlideMark`. */
+.side-tab:hover,
 .side-tab.on {
-  background: none;
   color: var(--text-strong);
 }
 ::placeholder {
