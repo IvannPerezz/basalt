@@ -26,15 +26,26 @@ export const split = (text: string): string[] =>
 
 const hueOf = (name: string): number => [...name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 7)
 
-/** Color of an instance without a picture. It depends on its name. */
-export function colorOf(name: string): string {
-  const [hue, saturation, lightness] = [hueOf(name), 0.42, 0.32]
-  const part = (n: number): string => {
+function channels(hue: number, saturation: number, lightness: number): number[] {
+  const reach = saturation * Math.min(lightness, 1 - lightness)
+  return [0, 8, 4].map((n) => {
     const k = (n + hue / 30) % 12
-    const value = lightness - saturation * lightness * Math.max(-1, Math.min(k - 3, 9 - k, 1))
-    return Math.round(value * 255).toString(16).padStart(2, '0')
-  }
-  return `#${part(0)}${part(8)}${part(4)}`
+    return lightness - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+  })
+}
+function contrastWithWhite(color: number[]): number {
+  const [red = 0, green = 0, blue = 0] = color.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05)
+}
+
+/** Color of an instance without a picture. It depends on its name, and is as bright as its white letter allows. */
+export function colorOf(name: string): string {
+  const hue = hueOf(name)
+  let lightness = 0.58
+  while (contrastWithWhite(channels(hue, 0.78, lightness)) < 4.5) lightness -= 0.01
+  return `#${channels(hue, 0.78, lightness)
+    .map((c) => Math.round(c * 255).toString(16).padStart(2, '0'))
+    .join('')}`
 }
 export const letterOf = (name: string): string => split(name.trim())[0]?.toUpperCase() ?? '?'
 
