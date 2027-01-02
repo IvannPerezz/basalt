@@ -152,14 +152,4 @@ function click(): void {
 .running .shape {
   background: var(--danger);
 }
-
-/* Basalt: the main action is slanted too. */
-:global([data-design='basalt'] .play) {
-  border-radius: var(--r-button);
-  font-weight: 800;
-}
-:global([data-design='basalt'] .play .shape) {
-  --clip-round: 7px;
-  transform: skewX(var(--slant));
-}
 </style>

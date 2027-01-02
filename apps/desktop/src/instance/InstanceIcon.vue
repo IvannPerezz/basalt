@@ -44,7 +44,4 @@ img {
   height: 100%;
   object-fit: cover;
 }
-:global([data-design='basalt'] .icon[data-icon]) {
-  border-radius: 12%;
-}
 </style>

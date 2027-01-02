@@ -3,10 +3,9 @@ import { Download, Ellipsis, LoaderCircle, Play, Square } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { appearance } from '../appearance'
 import { useFormat } from '../format'
 import type { InstanceView } from '../ipc/bindings'
-import { motionOf } from '../motion'
+import { motionFeel, motionOf } from '../motion'
 import { flyToDownloads } from '../shell/downloads'
 import { playState, useInstances } from '../stores/instances'
 import UiButton from '../ui/UiButton.vue'
@@ -54,7 +53,7 @@ function act(): void {
   else void instances.stop(instance.id)
 }
 const lift = (up: boolean) => {
-  if (card.value) void motionOf(card.value).to({ y: up && appearance.design === 'glass' ? -3 : 0 }, 'ui')
+  if (card.value) void motionOf(card.value).to({ y: up && motionFeel() === 'soft' ? -3 : 0 }, 'ui')
 }
 </script>
 

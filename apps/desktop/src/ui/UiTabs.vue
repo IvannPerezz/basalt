@@ -129,43 +129,7 @@ async function move(event: KeyboardEvent): Promise<void> {
   height: 38px;
   padding: 0 4px;
 }
-:global([data-design='glass'] .track.separate button:not(.on)) {
+.track.separate button:not(.on) {
   background: var(--plain);
-}
-
-/* Basalt: the chosen option is a slanted slab. The slant always means "you are here". */
-:global([data-design='basalt'] .track) {
-  isolation: isolate;
-  padding: 0;
-  background: none;
-}
-:global([data-design='basalt'] .track.radiogroup) {
-  gap: 4px;
-}
-:global([data-design='basalt'] .track .pill) {
-  --clip-inset: 0px;
-  --clip-round: 6px;
-  background: var(--slab);
-  transform: skewX(var(--slant));
-}
-:global([data-design='basalt'] .track button) {
-  height: 34px;
-  padding: 0 16px;
-}
-:global([data-design='basalt'] .track.radiogroup button::before) {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: 6px;
-  background: var(--surface-3);
-  content: '';
-  transform: skewX(var(--slant));
-  transition: background-color 0.15s;
-}
-:global([data-design='basalt'] .track.radiogroup button:hover::before) {
-  background: var(--surface-4);
-}
-:global([data-design='basalt'] .track button.on) {
-  color: var(--on-accent);
 }
 </style>

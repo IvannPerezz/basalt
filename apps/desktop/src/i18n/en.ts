@@ -703,8 +703,7 @@ export const en = {
     design: {
       label: 'Design',
       help: 'The same screens with another feeling.',
-      glass: 'Design 1',
-      basalt: 'Design 2',
+      obsidian: 'Obsidian',
     },
     theme: {
       label: 'Theme',
@@ -799,7 +798,7 @@ export const en = {
   },
   about: {
     license: 'Free software under the GNU GPL 3.0.',
-    credits: 'Its greys come from Modrinth App (GPL 3.0). The fonts are Inter and Archivo (OFL 1.1), and the icons are Lucide (ISC).',
+    credits: 'Its greys come from Modrinth App (GPL 3.0). The font is Inter (OFL 1.1), and the icons are Lucide (ISC).',
     source: 'Source code',
   },
   plugins: {

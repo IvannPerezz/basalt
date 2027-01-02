@@ -9,9 +9,8 @@ import { isMac } from '../window'
 import SettingRow from './SettingRow.vue'
 
 const { t } = useI18n()
-const designs = computed(() =>
-  (['glass', 'basalt'] as const).map((value) => ({ value, label: t(`appearance.design.${value}`) })),
-)
+/** There is nothing to choose while there is only one. */
+const designs = computed(() => (['obsidian'] as const).map((value) => ({ value, label: t(`appearance.design.${value}`) })))
 const themes = computed(() =>
   (['oled', 'dark', 'light', 'system'] as const).map((value) => ({
     value,
@@ -29,7 +28,7 @@ const buttons = [
 
 <template>
   <div class="grid gap-7">
-    <SettingRow :label="t('appearance.design.label')" :help="t('appearance.design.help')">
+    <SettingRow v-if="designs.length > 1" :label="t('appearance.design.label')" :help="t('appearance.design.help')">
       <UiTabs v-model="appearance.design" :options="designs" :label="t('appearance.design.label')" role="radiogroup" />
     </SettingRow>
     <SettingRow :label="t('appearance.theme.label')">

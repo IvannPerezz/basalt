@@ -56,8 +56,9 @@ const here = computed(() => {
   background: var(--plain);
   color: var(--text-strong);
 }
+/* What is behind it is the `SlideMark` of the bar. */
 .link.here {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  background: none;
   color: var(--accent-text);
 }
 .tip {
@@ -86,15 +87,5 @@ const here = computed(() => {
   opacity: 1;
   transform: none;
   visibility: visible;
-}
-:global([data-design='basalt'] nav.side .link) {
-  border-radius: var(--r-button);
-}
-:global([data-design='basalt'] nav.side .link.here) {
-  background: var(--slab);
-  color: var(--on-accent);
-}
-:global([data-design='basalt'] nav.side .tip) {
-  border-radius: var(--r-item);
 }
 </style>

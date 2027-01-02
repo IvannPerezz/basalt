@@ -2,7 +2,7 @@ import { reactive, watchEffect } from 'vue'
 
 import { setMotionFeel, setMotionLevel, type MotionLevel } from './motion'
 
-export type Design = 'glass' | 'basalt'
+export type Design = 'obsidian'
 export type Theme = 'system' | 'dark' | 'light' | 'oled'
 
 export interface Appearance {
@@ -16,7 +16,7 @@ export interface Appearance {
 
 /** Every accepted value. The first one is the default. */
 const choices: { [K in keyof Appearance]: readonly Appearance[K][] } = {
-  design: ['glass', 'basalt'],
+  design: ['obsidian'],
   theme: ['oled', 'dark', 'light', 'system'],
   motion: ['full', 'reduced', 'none'],
   performance: [false, true],
@@ -73,7 +73,7 @@ export function startAppearance(): void {
   watchEffect(() => {
     const { dataset } = document.documentElement
     dataset.design = appearance.design
-    setMotionFeel(appearance.design === 'glass' ? 'soft' : 'firm')
+    setMotionFeel('soft')
     const fallback = system.light ? 'light' : 'dark'
     dataset.theme = appearance.theme === 'system' ? fallback : appearance.theme
     dataset.performance = String(appearance.performance)

@@ -11,6 +11,7 @@ import DefaultSettings from '../settings/DefaultSettings.vue'
 import JavaSettings from '../settings/JavaSettings.vue'
 import LanguageSettings from '../settings/LanguageSettings.vue'
 import StorageSettings from '../settings/StorageSettings.vue'
+import SlideMark from '../ui/SlideMark.vue'
 import TabPanel from '../ui/TabPanel.vue'
 
 const { section = 'appearance' } = defineProps<{ section?: string }>()
@@ -40,6 +41,7 @@ const current = computed(() => sections[index.value] ?? sections[0])
   <!-- What moves is clipped, or it would show the scrollbar for a moment. -->
   <div class="mx-auto grid min-h-full max-w-5xl grid-cols-[190px_1fr] items-start gap-8 overflow-y-clip p-6">
     <nav class="sticky top-6 grid gap-1" :aria-label="t('nav.settings')">
+      <SlideMark />
       <RouterLink
         v-for="{ name, icon } in sections"
         :key="name"

@@ -100,17 +100,18 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - Own accent color. Modrinth's green is part of its identity; only its neutral greys are reused.
 - Springs are our own: about 200 lines against a dependency, and they keep the velocity when
   interrupted. Pills change their size with `clip-path`, which does not deform their ends.
-- Two designs to choose from, `glass` and `basalt` (`appearance.design`), with the same accent. Style
-  components through the variables of `style.css` and check both, in light and dark.
-- Dialogs, menus and toasts are translucent in both designs (`.glass`). A menu inside a dialog is
+- Each design has a name of its own (`appearance.design`). Now there is only `obsidian`, so the setting is hidden. Style
+  components through the variables of `style.css` and check them in light and dark.
+- What is behind the current option of a menu is `ui/SlideMark.vue`, which slides to the next one.
+- Dialogs, menus and toasts are translucent (`.glass`). A menu inside a dialog is
   mounted next to its panel, not in it, or it would not see the page. Text on `.glass` must keep AA
   over a white picture, or a black one in light.
 - OLED is the default theme, not the plain dark one. Only what
   differs from the defaults is saved.
 - The appearance is saved in `localStorage`, not SQLite: it must be known before the first paint.
-- Inter and Archivo come inside the app. The page never requests fonts.
+- Inter comes inside the app. The page never requests fonts.
 - A minimized WebView2 still says that the page is visible: use the window events to pause things.
-- Springs bounce a little on purpose, in both designs.
+- Springs bounce a little on purpose.
 - Never order or parse game versions as semver; use the Mojang manifest.
 - Quilt and NeoForge lists arrive unsorted and must be ordered by us. Fabric and Quilt answer with an
   error for a game they do not support, so ask for the list of games first.

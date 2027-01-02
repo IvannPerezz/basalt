@@ -128,10 +128,6 @@ function press(down: boolean): void {
   border-radius: 50%;
   box-shadow: inset 0 0 0 2px var(--text-soft);
 }
-:global([data-design='basalt'] .card .box),
-:global([data-design='basalt'] .card .mark) {
-  border-radius: 5px;
-}
 .mark {
   display: grid;
   width: 100%;

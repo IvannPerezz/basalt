@@ -16,7 +16,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import { appearance } from '../appearance'
-import { FlipGroup, motionLevel, motionOf, setTimeScale } from '../motion'
+import { FlipGroup, motionFeel, motionLevel, motionOf, setTimeScale } from '../motion'
 import DownloadIndicator from '../ui/DownloadIndicator.vue'
 import PlayButton, { type PlayState } from '../ui/PlayButton.vue'
 import ProgressBar from '../ui/ProgressBar.vue'
@@ -39,10 +39,6 @@ import DragDemo from './DragDemo.vue'
  * Pieces of the interface, to be reviewed before building the screens. Only in development, so
  * its texts are not translated. Nothing here is connected to the engine.
  */
-const designs = [
-  { value: 'glass', label: 'Diseño 1' },
-  { value: 'basalt', label: 'Diseño 2' },
-] as const
 const themes = [
   { value: 'dark', label: 'Oscuro' },
   { value: 'light', label: 'Claro' },
@@ -145,7 +141,7 @@ function enter(): void {
   })
 }
 const lift = (event: PointerEvent, up: boolean) =>
-  void motionOf(event.currentTarget as HTMLElement).to({ y: up && appearance.design === 'glass' ? -3 : 0 }, 'ui')
+  void motionOf(event.currentTarget as HTMLElement).to({ y: up && motionFeel() === 'soft' ? -3 : 0 }, 'ui')
 onMounted(enter)
 </script>
 
@@ -153,7 +149,6 @@ onMounted(enter)
   <TitleBar>
     <strong class="text-strong" data-tauri-drag-region>Basalt</strong>
     <span class="text-soft" data-tauri-drag-region>Galería de componentes</span>
-    <UiTabs v-model="appearance.design" :options="designs" label="Diseño" class="ml-4" />
     <template #end>
       <DownloadIndicator ref="indicator" :count="downloads" label="Descargas" />
     </template>

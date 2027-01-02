@@ -702,8 +702,7 @@ export const es: Messages = {
     design: {
       label: 'Diseño',
       help: 'Las mismas pantallas con otro aire.',
-      glass: 'Diseño 1',
-      basalt: 'Diseño 2',
+      obsidian: 'Obsidiana',
     },
     theme: {
       label: 'Tema',
@@ -798,7 +797,7 @@ export const es: Messages = {
   },
   about: {
     license: 'Software libre con licencia GNU GPL 3.0.',
-    credits: 'Sus grises vienen de Modrinth App (GPL 3.0). Las fuentes son Inter y Archivo (OFL 1.1), y los iconos, Lucide (ISC).',
+    credits: 'Sus grises vienen de Modrinth App (GPL 3.0). La fuente es Inter (OFL 1.1), y los iconos, Lucide (ISC).',
     source: 'Código fuente',
   },
   plugins: {

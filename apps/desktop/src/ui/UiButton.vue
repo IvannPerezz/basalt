@@ -76,25 +76,4 @@ const { variant = 'plain', loading = false, disabled = false } = defineProps<{
 .button[aria-expanded='true']:not(.primary, .danger) {
   background: var(--plain-hover);
 }
-
-/* Basalt: filled blocks without outline. */
-:global([data-design='basalt'] .button) {
-  border-radius: var(--r-button);
-}
-:global([data-design='basalt'] .button.plain) {
-  background: var(--surface-4);
-  box-shadow: none;
-}
-:global([data-design='basalt'] .button.plain:hover:enabled) {
-  background: var(--surface-5);
-}
-:global([data-design='basalt'] .glass .button.plain) {
-  background: var(--plain-hover);
-}
-:global([data-design='basalt'] .glass .button.plain:hover:enabled) {
-  background: color-mix(in srgb, var(--text-strong) 22%, transparent);
-}
-:global([data-design='basalt'] .button.primary) {
-  font-weight: 700;
-}
 </style>

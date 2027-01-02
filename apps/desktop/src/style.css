@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 /* Inside the app: nothing is requested to a font service. `opsz` adapts the drawing to the size. */
 @import '@fontsource-variable/inter/opsz.css';
-@import '@fontsource-variable/archivo';
 
 /* Neutral greys of Modrinth App (GPL-3.0-only, see THIRD_PARTY.md). The accent is our own. */
 :root {
@@ -75,7 +74,7 @@
   --glass-solid: #151519;
 }
 
-/* Shapes and depth of each design. */
+/* Shapes. */
 :root {
   --font: 'Inter Variable';
   --r-pill: 999px;
@@ -84,60 +83,6 @@
   --r-menu: 14px;
   --r-item: 9px;
   --r-area: 12px;
-}
-/* The other design: warm stone, filled blocks and slanted slabs. */
-[data-design='basalt'] {
-  --font: 'Archivo Variable';
-  --r-button: 7px;
-  --slant: -12deg;
-  --r-card: 8px;
-  --r-panel: 8px;
-  --r-menu: 6px;
-  --r-item: 3px;
-  --r-area: 5px;
-  --surface-1: #171411;
-  --surface-2: #201c18;
-  --surface-3: #2b2621;
-  --surface-4: #3d362f;
-  --surface-5: #544a40;
-  --text: #d2cac0;
-  --text-soft: #b0a699;
-  --glass: rgba(38, 31, 25, 0.66);
-  --glass-solid: var(--surface-3);
-  --glass-line: rgba(255, 235, 210, 0.16);
-  --glass-shine: transparent;
-  --text-strong: #fff8ef;
-  --plain: rgba(255, 235, 210, 0.07);
-  --plain-hover: rgba(255, 235, 210, 0.14);
-  --plain-line: rgba(255, 235, 210, 0.13);
-}
-[data-design='basalt'][data-theme='light'] {
-  --surface-1: #e4ddd3;
-  --surface-2: #efe9e1;
-  --surface-3: #f7f3ed;
-  --surface-4: #fffdfa;
-  --surface-5: #cfc5b8;
-  --text: #3b322b;
-  --text-soft: #5a5048;
-  --accent-text: #8f3405;
-  --glass: rgba(249, 243, 235, 0.72);
-  --glass-line: rgba(70, 45, 20, 0.16);
-  --text-strong: #2a211a;
-  --plain: rgba(70, 45, 20, 0.08);
-  --plain-hover: rgba(70, 45, 20, 0.15);
-  --plain-line: rgba(70, 45, 20, 0.16);
-}
-[data-design='basalt'][data-theme='oled'] {
-  --surface-1: #000000;
-  --surface-2: #0f0d0b;
-  --surface-3: #1a1714;
-  --surface-4: #2b2621;
-  --surface-5: #453d35;
-  --glass: rgba(16, 12, 9, 0.66);
-}
-[data-design='basalt'] :is(h1, h2, h3) {
-  font-weight: 800;
-  letter-spacing: 0;
 }
 
 @theme inline {
@@ -237,6 +182,7 @@ main::-webkit-scrollbar-track {
 }
 /* Sections in a column. */
 .side-tab {
+  position: relative;
   text-align: left;
   white-space: nowrap;
   display: flex;
@@ -256,25 +202,16 @@ main::-webkit-scrollbar-track {
   background: var(--plain);
   color: var(--text-strong);
 }
+/* What is behind it is a `SlideMark`. */
 .side-tab.on {
-  background: var(--plain-hover);
+  background: none;
   color: var(--text-strong);
-}
-[data-design='basalt'] .side-tab {
-  border-radius: var(--r-button);
-}
-[data-design='basalt'] .side-tab.on {
-  background: var(--slab);
-  color: var(--on-accent);
 }
 ::placeholder {
   color: var(--text-soft);
 }
 .field.invalid {
   box-shadow: inset 0 0 0 2px var(--danger-text);
-}
-[data-design='basalt'] .field {
-  border-radius: var(--r-button);
 }
 input[type='range'] {
   accent-color: var(--accent);
@@ -295,10 +232,6 @@ input[type='range'] {
     inset 0 0 0 1px var(--glass-line),
     inset 0 1px 0 var(--glass-shine),
     var(--shadow);
-}
-[data-design='basalt'] .glass {
-  --text: #e8e0d6;
-  --text-soft: #ddd5ca;
 }
 [data-theme='light'] .glass {
   --text: #232528;

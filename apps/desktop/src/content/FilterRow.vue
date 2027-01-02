@@ -48,11 +48,4 @@ watch(model, async (on) => {
   background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent-text);
 }
-:global([data-design='basalt'] button.row) {
-  border-radius: var(--r-button);
-}
-:global([data-design='basalt'] button.row.on) {
-  background: var(--accent);
-  color: var(--on-accent);
-}
 </style>

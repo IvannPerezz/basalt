@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import InstanceIcon from '../instance/InstanceIcon.vue'
 import InstanceMenu from '../instance/InstanceMenu.vue'
 import { useInstances } from '../stores/instances'
+import SlideMark from '../ui/SlideMark.vue'
 import { openCreate } from './dialogs'
 import SideLink from './SideLink.vue'
 
@@ -25,6 +26,7 @@ const recent = computed(() => instances.recent.slice(0, room.value))
 
 <template>
   <nav class="side" :aria-label="t('nav.main')">
+    <SlideMark class="mark" />
     <SideLink :to="{ name: 'home' }" :label="t('nav.home')"><House /></SideLink>
     <SideLink :to="{ name: 'library' }" :label="t('nav.library')"><Library /></SideLink>
     <SideLink :to="{ name: 'discover' }" :label="t('nav.discover')"><Compass /></SideLink>
@@ -51,12 +53,17 @@ const recent = computed(() => instances.recent.slice(0, room.value))
 
 <style scoped>
 .side {
+  position: relative;
   z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   padding: 52px 0 12px;
+}
+.side .mark {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 hr {
   width: 28px;
@@ -73,9 +80,5 @@ hr {
   border: 2px solid var(--surface-1);
   border-radius: 50%;
   background: var(--good-text);
-}
-:global([data-design='basalt'] nav.side) {
-  background: var(--surface-2);
-  box-shadow: inset -1px 0 0 var(--plain-line);
 }
 </style>
