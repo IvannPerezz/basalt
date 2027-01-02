@@ -798,7 +798,6 @@ export const en = {
   },
   about: {
     license: 'Free software under the GNU GPL 3.0.',
-    credits: 'Its greys come from Modrinth App (GPL 3.0). The font is Inter (OFL 1.1), and the icons are Lucide (ISC).',
     source: 'Source code',
   },
   plugins: {

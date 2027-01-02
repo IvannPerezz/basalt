@@ -12,6 +12,7 @@ commit that ports something. Dependencies from crates.io and npm are not listed 
 | `apps/desktop/src/instance/LauncherLogo.vue` (logos of Modrinth and CurseForge, only to say which launcher is which) | `simple-icons/simple-icons`, version 16.42.0 | CC0-1.0; the trademarks belong to their owners |
 | `apps/desktop/src/instance/prism-launcher.svg` (logo of Prism Launcher, for the same) | `PrismLauncher/PrismLauncher`, `program_info/org.prismlauncher.PrismLauncher.svg`, by AutiOne, Boba, ely, Fulmine, gon sawa, Pankakes, tobimori and Zeke | CC-BY-SA-4.0 |
 | Inter typeface, bundled from `@fontsource-variable/inter` | `rsms/inter` | OFL-1.1 |
+| Lucide icons, bundled from `@lucide/vue` | `lucide-icons/lucide` | ISC |
 
 ## Allowed sources
 
