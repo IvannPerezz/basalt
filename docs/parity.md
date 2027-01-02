@@ -5,7 +5,7 @@ with the real service or the real game is in `TODO.md`.
 
 | Area | Basalt | Notes |
 |---|---|---|
-| Microsoft accounts, several at once | Built | The last step waits for the approval of Mojang |
+| Microsoft accounts, several at once | Built | |
 | Instances: create, edit, icon, groups, duplicate, delete, repair | Built | |
 | Vanilla, Fabric, Quilt, Forge and NeoForge | Built | |
 | Change the version or the loader, with what it breaks | Built | Can be undone |
