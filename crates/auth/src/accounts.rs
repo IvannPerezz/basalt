@@ -94,6 +94,14 @@ impl AccountManager {
         })
     }
 
+    /// Copies the accounts to another file. The key of their tokens stays in the system.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub fn copy_to(&self, target: &std::path::Path) -> Result<(), AppError> {
+        self.store.copy_to(target)
+    }
+
     #[must_use]
     pub fn auth(&self) -> &AuthClient {
         &self.auth

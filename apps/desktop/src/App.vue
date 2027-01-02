@@ -14,6 +14,7 @@ import GroupDialog from './instance/GroupDialog.vue'
 import ImportDialog from './instance/ImportDialog.vue'
 import OptionsDialog from './instance/OptionsDialog.vue'
 import RemoveDialog from './instance/RemoveDialog.vue'
+import MissingData from './settings/MissingData.vue'
 import SettingsDialog from './settings/SettingsDialog.vue'
 import { openSettings } from './shell/dialogs'
 import { listenToOpenings } from './shell/openings'
@@ -72,6 +73,7 @@ onMounted(() => {
     <ExportDialog />
     <ManualDialog />
     <SignInDialog />
+    <MissingData />
     <ToastList />
   </template>
 </template>

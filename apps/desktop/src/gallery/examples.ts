@@ -70,7 +70,7 @@ export function startExamples(): void {
     accounts = [player]
     return player
   }
-  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false }, discord: false, notices: true, playtime: true, quick_install: false }
+  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false, servers: true, commands: false, hotbars: false }, discord: false, notices: true, playtime: true, quick_install: false }
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
   const find = (id: unknown) => list.find((instance) => instance.id === id)
@@ -286,9 +286,15 @@ export function startExamples(): void {
     storage: () => ({
       instances: 2.1e9,
       game_files: 7.4e8,
-      cache: 3.2e6,
+      cache: 3.2e7,
+      unused: 4.1e8,
       java: [{ id: 'mojang/java-runtime-epsilon/25.0.1', size: 2.4e8 }],
     }),
+    data_folder: () => ({ path: 'C:\\Users\\Alex\\AppData\\Local\\Basalt', usual: true, left: null }),
+    missing_data_folder: () => null,
+    clear_unused: () => null,
+    plan_move: () => ({ path: 'D:\\Juegos\\Basalt', size: 3.2e9, task: 'move' }),
+    save_diagnosis: () => true,
     curseforge_key: () => curseforgeKey,
     set_curseforge_key: ({ key }) => (curseforgeKey = key ? 'saved' : 'missing'),
     accounts: () => accounts,

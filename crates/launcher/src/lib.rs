@@ -7,6 +7,7 @@ mod curseforge;
 mod files;
 mod foreign;
 mod instance;
+mod location;
 mod logs;
 mod manual;
 mod nbt;
@@ -24,13 +25,19 @@ mod store;
 #[cfg(test)]
 mod tests;
 mod textures;
+mod together;
+mod trouble;
+mod unused;
 mod upload;
 
 use std::{
     collections::HashMap,
     fs::{File, TryLockError},
     path::PathBuf,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -63,6 +70,7 @@ pub use curseforge::CurseForgeKey;
 pub use files::{FileEntry, Screenshot, TextFile};
 pub use foreign::{OtherInstance, OtherInstances, OtherLauncher};
 pub use instance::{Activity, InstanceEdit, InstanceView, LoaderVersionId, NewInstance};
+pub use location::{DataFolder, DataMove, LeftData, forget_location, locate};
 pub use logs::{Console, LogFile, LogKind};
 pub use manual::ManualFile;
 pub use ping::ServerStatus;
@@ -155,6 +163,10 @@ pub struct Launcher {
     store: Store,
     events: Box<dyn Events>,
     active: Mutex<HashMap<String, Active>>,
+    /// Something needs that no instance is used. Only changed with `active` taken.
+    paused: AtomicBool,
+    /// Where the data goes if the user accepts it.
+    moving_to: Mutex<Option<(PathBuf, TaskId)>>,
     /// The last list of loader versions that was asked for. A new one replaces it.
     listing: Mutex<CancellationToken>,
     redactor: Redactor,
@@ -240,6 +252,9 @@ impl Launcher {
         modrinth: impl FnOnce(Client) -> Modrinth,
     ) -> Result<Arc<Self>, AppError> {
         let guard = claim(&dirs)?;
+        if let Err(error) = trouble::back_up(dirs.root()) {
+            tracing::warn!(%error, "the database was not copied");
+        }
         let store = Store::open(&dirs.root().join("launcher.db"))?;
         let https_only = config.https_only;
         let net = Client::new(NetConfig {
@@ -288,6 +303,8 @@ impl Launcher {
             dirs,
             events,
             active: Mutex::default(),
+            paused: AtomicBool::default(),
+            moving_to: Mutex::default(),
             listing: Mutex::default(),
             redactor: Redactor::new(dirs::home_dir().as_deref()),
             _lock: guard,
@@ -322,7 +339,7 @@ impl Launcher {
     /// Takes an instance, so nothing else uses it at the same time.
     fn reserve(&self, id: &str, activity: Option<Activity>) -> Result<CancellationToken, AppError> {
         let mut active = lock(&self.active);
-        if active.contains_key(id) {
+        if active.contains_key(id) || self.paused.load(Ordering::Relaxed) {
             return Err(AppError::Busy(id.into()));
         }
         let stop = CancellationToken::new();
@@ -441,6 +458,7 @@ impl Launcher {
         self.store.edit(&instance)?;
         if joins {
             self.join_shared_options(id)?;
+            self.join_shared_lists(id)?;
         }
         self.announce(id)
     }
@@ -511,11 +529,12 @@ impl Launcher {
     /// Invalid values or database errors.
     pub fn save_settings(&self, settings: &Settings) -> Result<(), AppError> {
         settings.check()?;
-        let shared = self.store.settings()?.share.options;
+        let before = self.store.settings()?.share;
         self.store.save_settings(settings)?;
-        if settings.share.options && !shared {
+        if settings.share.options && !before.options {
             self.forget_shared_options()?;
         }
+        self.forget_shared_lists(before, settings.share)?;
         self.net.set_concurrency(settings.concurrency as usize);
         self.show_playing();
         Ok(())

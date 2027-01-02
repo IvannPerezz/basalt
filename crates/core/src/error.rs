@@ -39,6 +39,7 @@ pub enum ErrorCode {
     NotText,
     NoWorld,
     AlreadyRunning,
+    NoDataFolder,
     NoAccount,
     KeyRefused,
     NoKey,
@@ -133,6 +134,9 @@ pub enum AppError {
     NoWorld,
     #[error("another launcher is using the same data folder")]
     AlreadyRunning,
+    /// The user moved the data to a folder that is not there now.
+    #[error("the data folder is not there: {0}")]
+    NoDataFolder(String),
     #[error("no account; sign in first")]
     NoAccount,
     /// A source does not accept the key of the user.
@@ -188,6 +192,7 @@ impl AppError {
             Self::NotText(_) => ErrorCode::NotText,
             Self::NoWorld => ErrorCode::NoWorld,
             Self::AlreadyRunning => ErrorCode::AlreadyRunning,
+            Self::NoDataFolder(_) => ErrorCode::NoDataFolder,
             Self::NoAccount => ErrorCode::NoAccount,
             Self::KeyRefused(_) => ErrorCode::KeyRefused,
             Self::NoKey(_) => ErrorCode::NoKey,
@@ -231,7 +236,10 @@ impl From<AppError> for IpcError {
             code: error.code(),
             retryable: error.retryable(),
             message: error.to_string(),
-            details: None,
+            details: match error {
+                AppError::NoDataFolder(path) => Some(path),
+                _ => None,
+            },
         }
     }
 }

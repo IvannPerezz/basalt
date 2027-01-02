@@ -5,7 +5,11 @@ mod opening;
 mod update;
 mod window;
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::Duration,
+};
 
 use basalt_auth::SystemKeyStore;
 use basalt_core::{
@@ -19,9 +23,12 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, RunEvent};
 use tauri_specta::{Builder, Event as _, collect_commands, collect_events};
 
-use commands::{Core, SignIn};
+use commands::{Core, SignIn, Usual};
 use opening::{OpeningArrived, Waiting};
 use window::Playing;
+
+/// From this size, the log of the app starts again and the one before stays apart.
+const MAX_LOG: u64 = 1 << 20;
 
 /// Task event as seen by the frontend.
 #[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
@@ -92,6 +99,14 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::detect_java,
             commands::check_java,
             commands::storage,
+            commands::clear_unused,
+            commands::data_folder,
+            commands::plan_move,
+            commands::move_data,
+            commands::remove_left_data,
+            commands::missing_data_folder,
+            commands::find_data_folder,
+            commands::save_diagnosis,
             commands::remove_java,
             commands::clear_cache,
             commands::search_content,
@@ -199,8 +214,8 @@ fn ipc() -> Builder<tauri::Wry> {
         .disable_serde_phases()
 }
 
-/// Folder of the data. `BASALT_DATA_DIR` changes it, to try things apart from the real one.
-fn data_dirs() -> Result<DataDirs, AppError> {
+/// Usual folder of the data. `BASALT_DATA_DIR` changes it, to try things apart from the real one.
+fn usual_dirs() -> Result<DataDirs, AppError> {
     let variable = format!("{}_DATA_DIR", identity::NAME.to_uppercase());
     match std::env::var_os(variable).map(PathBuf::from) {
         Some(path) if path.is_absolute() => Ok(DataDirs::new(path)),
@@ -208,18 +223,53 @@ fn data_dirs() -> Result<DataDirs, AppError> {
     }
 }
 
-fn open_launcher(app: &AppHandle) -> Core {
-    let opened = data_dirs().and_then(|dirs| {
+fn open_launcher(app: &AppHandle, usual: &DataDirs) -> Core {
+    let open = || {
         Launcher::open(
-            dirs,
+            basalt_launcher::locate(usual)?,
             Box::new(SystemKeyStore),
             Box::new(ToWindow(app.clone())),
         )
-    });
+    };
+    let mut opened = open();
+    // After starting again, the one before may still be closing.
+    for _ in 0..20 {
+        if !matches!(opened, Err(AppError::AlreadyRunning)) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        opened = open();
+    }
     if let Err(error) = &opened {
         tracing::error!(%error, "the launcher could not open its data");
     }
     Core(opened.map_err(IpcError::from))
+}
+
+/// What goes wrong is written to `logs/basalt.log`, next to the data.
+fn start_log(usual: &DataDirs) {
+    let log =
+        tracing_subscriber::fmt().with_max_level(tracing_subscriber::filter::LevelFilter::WARN);
+    if cfg!(debug_assertions) {
+        return log.init();
+    }
+    let file = basalt_launcher::locate(usual).and_then(|dirs| {
+        let folder = dirs.root().join("logs");
+        std::fs::create_dir_all(&folder)?;
+        let path = folder.join("basalt.log");
+        if std::fs::metadata(&path).is_ok_and(|meta| meta.len() > MAX_LOG) {
+            std::fs::rename(&path, folder.join("basalt.old.log"))?;
+        }
+        let options = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(path)?;
+        Ok(options)
+    });
+    // Without a file there is nowhere to say it.
+    if let Ok(file) = file {
+        log.with_ansi(false).with_writer(Mutex::new(file)).init();
+    }
 }
 
 /// Starts the desktop app and blocks until it exits.
@@ -227,10 +277,8 @@ fn open_launcher(app: &AppHandle) -> Core {
 /// # Errors
 /// Returns an error if the webview or the main window cannot be created.
 pub fn run() -> tauri::Result<()> {
-    #[cfg(debug_assertions)]
-    tracing_subscriber::fmt()
-        .with_max_level(tracing_subscriber::filter::LevelFilter::WARN)
-        .init();
+    let usual = usual_dirs().map_err(|e| tauri::Error::Anyhow(e.into()))?;
+    start_log(&usual);
     let ipc = ipc();
     let app = tauri::Builder::default()
         // First of all: a second copy only brings the first one to the front.
@@ -258,7 +306,8 @@ pub fn run() -> tauri::Result<()> {
                 .collect();
             let folder = std::env::current_dir().unwrap_or_default();
             opening::receive(app.handle(), opening::from_arguments(&arguments, &folder));
-            let core = open_launcher(app.handle());
+            let core = open_launcher(app.handle(), &usual);
+            app.manage(Usual(usual));
             if let Ok(launcher) = &core.0 {
                 let launcher = launcher.clone();
                 let app = app.handle().clone();

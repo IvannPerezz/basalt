@@ -209,6 +209,9 @@ mod tests {
             r#"{"concurrency":4,"on_play":"dance","old":1,"game":{"memory_mb":2048}}"#,
         );
         assert_eq!(settings.concurrency, 4);
+        // What was shared stays when there is more to share.
+        let old = Settings::parse(r#"{"share":{"options":true,"resource_packs":true}}"#);
+        assert!(old.share.options && old.share.resource_packs && !old.share.servers);
         assert_eq!(settings.on_play, OnPlay::Keep);
         assert_eq!(settings.game.memory_mb, Some(2048));
         assert_eq!(Settings::parse("nonsense"), Settings::default());

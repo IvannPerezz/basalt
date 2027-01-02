@@ -45,7 +45,7 @@ struct Answer {
 }
 
 /// Hides the addresses of servers and players, except those of the own computer.
-fn hide_addresses(text: &str) -> String {
+pub(crate) fn hide_addresses(text: &str) -> String {
     #[allow(clippy::unwrap_used)] // A constant pattern, used by the tests.
     static ADDRESS: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"\b\d{1,3}(?:\.\d{1,3}){3}\b|[0-9a-fA-F]*:[0-9a-fA-F:]*:[0-9a-fA-F:]*").unwrap()

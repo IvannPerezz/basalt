@@ -185,6 +185,10 @@ impl Store {
         self.db.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub fn copy_to(&self, target: &Path) -> Result<(), AppError> {
+        crate::trouble::copy_database(&self.db(), target)
+    }
+
     pub fn list(&self) -> Result<Vec<Instance>, AppError> {
         let db = self.db();
         let mut query = db

@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 use basalt_core::error::AppError;
 use serde::Serialize;
 
-use crate::{Launcher, blocking, lock};
+use crate::{Launcher, blocking, unused};
 
 /// Bytes of each part of the data folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -14,6 +14,8 @@ pub struct StorageUse {
     pub instances: u64,
     /// Versions, libraries, sounds and textures, shared by every instance.
     pub game_files: u64,
+    /// The ones that no instance uses. They are not in `game_files`.
+    pub unused: u64,
     pub cache: u64,
     pub java: Vec<JavaRuntime>,
 }
@@ -81,14 +83,24 @@ impl Launcher {
     /// # Errors
     /// Only if the work cannot run. Folders that cannot be read count as empty.
     pub async fn storage(&self) -> Result<StorageUse, AppError> {
-        let dirs = self.dirs.clone();
+        let (dirs, used) = (self.dirs.clone(), self.used_versions()?);
         blocking(move || {
             let java = dirs.java();
+            let unused = unused::find(&dirs, &used).unwrap_or_else(|error| {
+                tracing::warn!(%error, "what is not used is unknown");
+                Vec::new()
+            });
+            let unused = unused.iter().map(|(_, size)| size).sum();
             let shared = [dirs.versions(), dirs.libraries(), dirs.assets()];
             Ok(StorageUse {
                 instances: size_of(&dirs.root().join("instances"))
                     + size_of(&dirs.root().join("previous")),
-                game_files: shared.iter().map(|dir| size_of(dir)).sum(),
+                game_files: shared
+                    .iter()
+                    .map(|dir| size_of(dir))
+                    .sum::<u64>()
+                    .saturating_sub(unused),
+                unused,
                 cache: size_of(&dirs.cache()),
                 java: runtimes(&java)
                     .into_iter()
@@ -102,19 +114,12 @@ impl Launcher {
         .await
     }
 
-    fn idle(&self) -> Result<(), AppError> {
-        match lock(&self.active).keys().next() {
-            Some(id) => Err(AppError::Busy(id.clone())),
-            None => Ok(()),
-        }
-    }
-
     /// Removes a Java listed by [`Self::storage`]. It is downloaded again if it is needed.
     ///
     /// # Errors
     /// [`AppError::Busy`] while something is installed or played; unknown folder or I/O errors.
     pub async fn remove_java(&self, id: &str) -> Result<(), AppError> {
-        self.idle()?;
+        let _paused = self.pause()?;
         let (java, id) = (self.dirs.java(), id.to_owned());
         blocking(move || {
             // Only names from the list: `id` never becomes a path otherwise.
@@ -130,7 +135,7 @@ impl Launcher {
     /// # Errors
     /// [`AppError::Busy`] while something is installed or played; I/O errors.
     pub async fn clear_cache(&self) -> Result<(), AppError> {
-        self.idle()?;
+        let _paused = self.pause()?;
         let cache = self.dirs.cache();
         blocking(move || match fs::remove_dir_all(cache) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),

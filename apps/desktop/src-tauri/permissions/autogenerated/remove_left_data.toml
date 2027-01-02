@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-left-data"
+description = "Enables the remove_left_data command without any pre-configured scope."
+commands.allow = ["remove_left_data"]
+
+[[permission]]
+identifier = "deny-remove-left-data"
+description = "Denies the remove_left_data command without any pre-configured scope."
+commands.deny = ["remove_left_data"]

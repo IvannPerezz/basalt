@@ -25,7 +25,7 @@ use crate::{
 };
 
 /// Longest accepted chain of `inheritsFrom`.
-const MAX_PARENTS: usize = 4;
+pub(crate) const MAX_PARENTS: usize = 4;
 
 pub struct Installer<'a> {
     pub net: &'a Client,

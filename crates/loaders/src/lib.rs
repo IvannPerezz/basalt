@@ -9,7 +9,7 @@ mod profile;
 use std::{fmt, str::FromStr};
 
 pub use catalog::{Catalog, LoaderVersion, ReleaseChannel, Unavailable, preselected};
-pub use install::LoaderInstaller;
+pub use install::{LoaderInstaller, generated_files};
 
 use basalt_core::error::AppError;
 use serde::{Deserialize, Serialize};

@@ -68,6 +68,10 @@ about 10 events per second.
   refuses what leaves the game folder, also through links.
 - `crates/launcher/src/sharing.rs`: `options.txt` and resource packs that instances share. The shared settings are in
   `shared/options.txt`, and `run/<id>/options.txt` is what the instance had the last time, to know what the user changed.
+- `crates/launcher/src/together.rs`: servers, commands and hotbars that instances share. `run/<id>` keeps what each one had.
+- `crates/launcher/src/location.rs`: where the data is. Moving it copies, verifies and writes `location.json` in the usual folder.
+- `crates/launcher/src/unused.rs`: game files that no instance needs. `trouble.rs`: daily copies of `launcher.db` and the ZIP
+  with the diagnosis.
 - `crates/launcher/src/shortcut.rs`: shortcuts on the desktop. `upload.rs`: sends a log to mclo.gs.
 - `crates/launcher/src/backups.rs`: backups of worlds. `recent.rs`: worlds and servers of the home page.
 - `crates/launcher/src/presence.rs`: what Discord shows, with our own client of its local protocol.
@@ -200,6 +204,11 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
   the same form: versions write some in different ways, and one that is wrong makes the game forget all of them.
 - Only ZIP packs are shared, not those of a modpack, as hard links. Each instance chooses which ones it uses, and one
   that was removed from an instance does not come back to it.
+- Servers are shared by their address. Hotbars carry the version of the data of the game and never go to an older one. Of the
+  commands, the last 50 stay.
+- The data is moved by copying it: the folder that was used before stays until the user deletes it. If the folder is not there
+  the app says so, and does not start with an empty one by itself.
+- A build for users writes its log to `logs/basalt.log`, up to 1 MiB. The diagnosis hides tokens, IP addresses and the folder of the user.
 - Shortcuts call the app with `--play <instance>`, not with a link: pages can open links, so those never start a game.
 - A log is only sent to mclo.gs after a dialog. It also hides IP addresses, and what allows to delete it stays in memory.
 - A backup comes back as another world, never over the one that is there.
@@ -246,5 +255,8 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - The letters of the greeting (`ui/pixelLetters.ts`) are our own drawing: the font of the game is not ours to distribute.
 - The settings are a dialog over the page, not a page, so nobody loses where they were. It draws the buttons of the window again,
   because those of the page are blurred behind it.
+- Every language has to have the same texts, values and plurals as `en.ts`: a test checks it. Flags are our own drawings,
+  because Windows has none.
+- A new version is told with a notice. When the notice goes, a button stays above the settings until the app is updated.
 - "Skip minor warnings" only skips a plan that adds finished files. One that replaces something, has a problem or needs the user is
   always shown.

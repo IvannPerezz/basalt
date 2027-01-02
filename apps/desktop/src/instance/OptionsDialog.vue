@@ -115,7 +115,7 @@ const groups = computed(() => [
   { value: '', label: t('library.no_group') },
   ...instances.groups.map((value) => ({ value, label: value })),
 ])
-const shares = computed(() => app.settings?.share.options || app.settings?.share.resource_packs)
+const shares = computed(() => Object.values(app.settings?.share ?? {}).some(Boolean))
 const loader = computed(() => instance.value?.loader)
 
 const copying = ref(false)
