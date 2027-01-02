@@ -53,7 +53,7 @@ as `.mrpack` files.
 Each instance can have its own icon: up to three letters, a picture, or one of 168 blocks, items and mobs taken from the
 game you have installed. The background can be a plain color or a gradient of any two.
 
-![Skins in 3D, with the ones you have saved](docs/screenshots/skins.png)
+![Skins in 3D, with the ones you have saved](docs/screenshots/skin-library.png)
 
 Type the name of any player to get their skin and keep a copy of it. Basalt also remembers the skins you have worn, so
 you can go back to an old one.
