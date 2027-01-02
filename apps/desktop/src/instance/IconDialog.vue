@@ -29,7 +29,10 @@ type Kind = 'letters' | 'game' | 'image'
 const kind = ref<Kind>('letters')
 /** The background is apart: it stays the same under anything. */
 const tab = ref<Kind | 'background'>('letters')
-watch(tab, (value) => value !== 'background' && (kind.value = value))
+watch(tab, (value) => {
+  // Without a picture yet, what was there stays.
+  if (value !== 'background' && (value !== 'image' || image.value)) kind.value = value
+})
 const recipe = reactive<Recipe>(plain(''))
 const image = ref<string | null>(null)
 /** A picture keeps its transparent parts until a background is chosen. */
@@ -112,6 +115,7 @@ async function read(file: File | undefined): Promise<void> {
   if (!file) return
   try {
     image.value = await iconFromFile(file)
+    if (image.value) kind.value = 'image'
   } catch {
     notify('error', t('instance.bad_icon'))
   }
@@ -147,7 +151,7 @@ function reset(): void {
             <img v-if="over" :src="over" alt="">
           </span>
         </div>
-        <UiButton v-if="kind !== 'image' || tab === 'background'" @click="random"><Dices /> {{ t('icon.random') }}</UiButton>
+        <UiButton v-if="tab !== 'image'" @click="random"><Dices /> {{ t('icon.random') }}</UiButton>
       </aside>
 
       <div class="flex min-h-0 min-w-0 flex-col gap-4">
