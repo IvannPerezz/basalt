@@ -8,39 +8,82 @@
   </picture>
 </p>
 <p align="center">
-  Free and open source launcher for Minecraft: Java Edition.<br>
-  Rust, Tauri and Vue. Windows, Linux and macOS.
+  A launcher for Minecraft: Java Edition. Free, open source, and for Windows, macOS and Linux.
 </p>
 
-![Home page, with the player and the last instance](docs/images/home.png)
+![Home page, with your player and the last instance you opened](docs/images/home.png)
+
+Basalt shows you what an install or an update is going to change before it touches anything, and lets you undo it
+afterwards. It searches Modrinth and CurseForge together, brings back worlds from their backups and can also take care of
+the plugins on your own server. It works with Fabric, Quilt, Forge, NeoForge and plain vanilla.
 
 > [!NOTE]
-> **Status: pre-release (0.x), in active development.** The core and the interface are implemented and covered by
-> automated tests on the three systems. Signing in with a real Microsoft account works. Behaviour and data formats can
-> still change between versions. What is left is in [TODO.md](TODO.md).
+> Basalt is still a pre-release. You can sign in with Microsoft and play, but some parts have had little use with the real
+> game so far, and the way it stores things may still change. [TODO.md](TODO.md) says what is missing.
 
-## What it does
+## Finding mods
 
-- **Instances** apart from each other, with Vanilla, Fabric, Quilt, Forge or NeoForge, and Java downloaded for you.
-- **Mods, resource packs, data packs, shaders and modpacks** from Modrinth and CurseForge, with their dependencies.
-- **Modpacks**: install, update and export `.mrpack` files.
-- **Worlds, servers, screenshots, logs and files** of each instance, without leaving the launcher.
-- **Skins and capes**, with a 3D preview and the skin of any player by their name.
-- **Plugins** for the folders of your own Paper, Velocity and similar servers.
-- **Import** from Prism, MultiMC, CurseForge, Modrinth App, ATLauncher and the official launcher. It copies, and never
-  changes the original.
+![Searching for mods, with filters for version, loader and category](docs/images/discover.png)
 
-## What is different
+Mods, modpacks, resource packs, data packs and shaders are all in one search. Results come from Modrinth and, if you add
+a key, from CurseForge as well. When a mod needs other mods, Basalt finds them too, and it notices if you already have
+one of them from the other site.
 
-- **You see it before it happens.** Installing, updating or changing the version of the game shows a plan first, also
-  with what would stop working.
-- **You can go back.** The last 10 changes to the content of an instance can be undone. If one fails halfway, nothing
-  changes.
-- **Modrinth and CurseForge in the same search**, and a mod is not installed twice because it is in both.
-- **Backups of worlds that can be restored** from the launcher, always as another world, never over the one you have.
-- **Two designs**, each with OLED, dark and light themes.
-- **Private by default.** Tokens are encrypted, logs hide them before you share anything, and Discord is off until you
-  turn it on.
+Before anything is installed, you see the list of files that will be added, replaced or removed. Updates work the same
+way: if a new version would break another mod, it tells you and leaves that one unticked.
+
+## Looking after an instance
+
+![The mods of an instance](docs/images/instance.png)
+
+If an update goes wrong, press undo. Basalt remembers the last ten changes you made to an instance's content. If one of
+them fails halfway, your files stay as they were.
+
+You can also back up a world and restore it from the launcher. The restored copy appears next to the original and never
+replaces it.
+
+Already using another launcher? You can import your instances from Modrinth App, Prism Launcher, MultiMC, CurseForge,
+ATLauncher or the official one. They are copied, and the originals are left alone. Modpacks can be installed and exported
+as `.mrpack` files.
+
+## Making it yours
+
+![Choosing an icon for an instance](docs/images/icon.png)
+
+Each instance can have its own icon: up to three letters, a picture, or one of 168 blocks, items and mobs taken from the
+game you have installed. The background can be a plain color or a gradient of any two.
+
+![Skins in 3D, with the ones you have saved](docs/images/skins.png)
+
+Type the name of any player to get their skin and keep a copy of it. Basalt also remembers the skins you have worn, so
+you can go back to an old one.
+
+![The player breaking out of the stone](docs/images/greeting.png)
+
+And this is how it says hello when you open it.
+
+<details>
+<summary>More screenshots</summary>
+
+![The library, with instances in groups](docs/images/library.png)
+
+![The page of a mod](docs/images/project.png)
+
+![Java and memory settings of an instance](docs/images/settings.png)
+
+</details>
+
+## If you run a server
+
+Point Basalt at the folder of a Paper, Spigot, Folia or Velocity server and it will find, install and update its plugins.
+It only touches the plugins folder.
+
+## Your data
+
+Your session is stored encrypted, with a key kept by your operating system. If you share a log, tokens, IP addresses and
+your user folder are hidden first. Discord status is off unless you turn it on.
+
+## Compared with other launchers
 
 | | Basalt | Modrinth App | Prism Launcher |
 |---|---|---|---|
@@ -50,42 +93,30 @@
 | Back up a world | Yes | Yes | No |
 | Restore that backup from the launcher | Yes | No | No |
 
-## Screenshots
+## Install
 
-| Greeting | Skins |
-|---|---|
-| ![The player leaves the stone when the launcher opens](docs/images/greeting.png) | ![Skins in 3D, with those of other players](docs/images/skins.png) |
-| **Library** | **Instance** |
-| ![Instances in groups](docs/images/library.png) | ![Mods of an instance](docs/images/instance.png) |
-| **Discover** | **Project** |
-| ![Search of mods with filters](docs/images/discover.png) | ![Page of a project](docs/images/project.png) |
-| **Settings of an instance** | **The other design** |
-| ![Java and memory of an instance](docs/images/settings.png) | ![The same instance in the Basalt design](docs/images/design.png) |
+Download the installer for your system from [Releases](https://github.com/IvannPerezz/basalt/releases/latest): `.exe` for
+Windows, `.dmg` for macOS, and `.AppImage` or `.deb` for Linux. They are not signed with a Windows or Apple certificate, so
+expect a warning the first time you open one.
 
-## Install it
+You need a Microsoft account that owns Minecraft. To use CurseForge, get [a free key](https://console.curseforge.com) and
+paste it in Settings.
 
-The first version is not published yet. When it is, the installers will be in
-[Releases](https://github.com/IvannPerezz/basalt/releases). They are not signed with a certificate of Windows or Apple,
-so both systems will warn about them.
+## Build it yourself
 
-You need a Microsoft account that owns the game. CurseForge needs [a key of your own](https://console.curseforge.com),
-in the settings; without it, everything else works.
-
-## Build it
-
-Needs Rust, Node 24 or newer and the [requirements of Tauri](https://tauri.app/start/prerequisites/).
+You need Rust, Node 24 or newer and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ```
 npm ci
 npm run tauri -- build
 ```
 
-[DEVELOPMENT.md](DEVELOPMENT.md) has the architecture and the decisions, and [docs/release.md](docs/release.md) how a
-version is published.
+The interface is written in Vue and everything else in Rust. [DEVELOPMENT.md](DEVELOPMENT.md) explains how the code is
+organised and why, and [docs/release.md](docs/release.md) how a version is published.
 
 ## License
 
-[GPL-3.0-only](LICENSE). Third-party notices: [THIRD_PARTY.md](THIRD_PARTY.md).
+[GPL-3.0-only](LICENSE). The work of others that Basalt uses is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
-Not affiliated with Modrinth, CurseForge or Prism Launcher either.
+Basalt is not affiliated with Modrinth, CurseForge or Prism Launcher either.
