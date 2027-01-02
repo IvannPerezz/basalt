@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-game-textures"
+description = "Enables the game_textures command without any pre-configured scope."
+commands.allow = ["game_textures"]
+
+[[permission]]
+identifier = "deny-game-textures"
+description = "Denies the game_textures command without any pre-configured scope."
+commands.deny = ["game_textures"]

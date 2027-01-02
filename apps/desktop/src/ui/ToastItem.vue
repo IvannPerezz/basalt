@@ -94,8 +94,4 @@ onBeforeUnmount(hold)
   font-weight: 700;
   white-space: nowrap;
 }
-
-:global([data-design='basalt'] .toast) {
-  border-radius: var(--r-card);
-}
 </style>

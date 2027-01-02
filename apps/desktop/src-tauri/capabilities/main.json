@@ -111,6 +111,7 @@
     "allow-read-skin",
     "allow-player-skin",
     "allow-game-skins",
+    "allow-game-textures",
     "allow-add-skin",
     "allow-edit-skin",
     "allow-remove-skin",

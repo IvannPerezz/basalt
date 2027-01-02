@@ -62,6 +62,8 @@ about 10 events per second.
   reads the textures. `apps/desktop/src/skins` has the 3D view, which is our own WebGL: `model.ts` has the shape of the
   player, `scene.ts` draws it, and `snapshot.ts` makes all the still pictures with one part of the GPU, because a browser
   only gives a few. `birth.ts` is how it leaves the stone: everything there depends only on the time.
+- `crates/launcher/src/textures.rs`: textures of the game for the icons of instances. `instance/symbols.ts` says which ones and
+  their shape, `isometric.ts` draws them, `recipe.ts` makes the icon and `IconDialog.vue` is the editor.
 - `crates/launcher/src/files.rs`: files and screenshots of an instance. `inside` is the only way to a path there: it
   refuses what leaves the game folder, also through links.
 - `crates/launcher/src/sharing.rs`: `options.txt` and resource packs that instances share. The shared settings are in
@@ -100,17 +102,18 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - Own accent color. Modrinth's green is part of its identity; only its neutral greys are reused.
 - Springs are our own: about 200 lines against a dependency, and they keep the velocity when
   interrupted. Pills change their size with `clip-path`, which does not deform their ends.
-- Two designs to choose from, `glass` and `basalt` (`appearance.design`), with the same accent. Style
-  components through the variables of `style.css` and check both, in light and dark.
-- Dialogs, menus and toasts are translucent in both designs (`.glass`). A menu inside a dialog is
+- Each design has a name of its own (`appearance.design`). Now there is only `obsidian`, so the setting is hidden. Style
+  components through the variables of `style.css` and check them in light and dark.
+- What is behind the current option of a menu is `ui/SlideMark.vue`, which slides to the next one.
+- Dialogs, menus and toasts are translucent (`.glass`). A menu inside a dialog is
   mounted next to its panel, not in it, or it would not see the page. Text on `.glass` must keep AA
   over a white picture, or a black one in light.
 - OLED is the default theme, not the plain dark one. Only what
   differs from the defaults is saved.
 - The appearance is saved in `localStorage`, not SQLite: it must be known before the first paint.
-- Inter and Archivo come inside the app. The page never requests fonts.
+- Inter comes inside the app. The page never requests fonts.
 - A minimized WebView2 still says that the page is visible: use the window events to pause things.
-- Springs bounce a little on purpose, in both designs.
+- Springs bounce a little on purpose.
 - Never order or parse game versions as semver; use the Mojang manifest.
 - Quilt and NeoForge lists arrive unsorted and must be ordered by us. Fabric and Quilt answer with an
   error for a game they do not support, so ask for the list of games first.
@@ -175,6 +178,8 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - Updating a modpack keeps the worlds, the mods of the user and the settings that the user changed, and can be
   undone. The game version of an instance with a modpack only changes with the modpack.
 - The commands of another launcher are shown, and copied only if the user asks for it.
+- Modrinth App, Prism Launcher and CurseForge are always offered when importing, also if they are not found: then their folder
+  can be chosen. Their logos only say which one is which. In development, `BASALT_OTHER_LAUNCHERS` is a folder with invented ones.
 - The file dialogs open from Rust: the window has no permission to open them nor to read files.
 - Our links are `basalt://modrinth/<project>`. `modrinth://` belongs to Modrinth App and is not registered.
 - Pictures of projects only come from `cdn.modrinth.com` and `media.forgecdn.net`; other hosts would learn what the
@@ -211,6 +216,10 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - `icon.icns` keeps the margin that macOS wants. The other icons are `app-icon.svg` without it (`viewBox="64 64 896 896"`),
   or they look smaller than the rest in the taskbar.
 - The icon of an instance is drawn again as a 128 px PNG in the page, so no path or metadata arrives.
+- An icon keeps how it was made in a text chunk of its own PNG (`note.ts`), so it can be edited again and nothing else is saved.
+- In the icons, blocks are isometric, creatures are seen almost from the front and items are flat, like in the game.
+- The textures of the icons are read from an installed version: they are not ours to distribute. Without one, the program of the
+  last version is downloaded, only if the user asks for it, and it stays as part of that version.
 - Changing a skin or a cape is sent only once: insisting after a 429 can suspend the account of the player.
   It is seen at once and goes back if it is refused. Of the capes chosen meanwhile, only the last one is sent.
 - All the skins look to the left. Their canvases have twice the pixels that are seen, or they look blurry in a small window.

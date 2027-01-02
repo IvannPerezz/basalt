@@ -33,7 +33,8 @@ export type OptionsSection = 'general' | 'installation' | 'window' | 'java' | 'h
 /** Dialogs that can be opened from anywhere. */
 export const dialogs = reactive({
   create: false,
-  /** Where the creation dialog grows from. */
+  import: false,
+  /** Where those two grow from. */
   origin: null as HTMLElement | null,
   options: { open: false, id: '', section: 'general' as OptionsSection },
   remove: { open: false, id: '' },
@@ -51,6 +52,10 @@ export const dialogs = reactive({
 export function openCreate(event?: Event): void {
   dialogs.origin = (event?.currentTarget as HTMLElement | null | undefined) ?? null
   dialogs.create = true
+}
+export function openImport(event: Event): void {
+  dialogs.origin = event.currentTarget as HTMLElement | null
+  dialogs.import = true
 }
 export function openOptions(id: string, section: OptionsSection = 'general'): void {
   dialogs.options = { open: true, id, section }

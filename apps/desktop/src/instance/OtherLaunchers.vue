@@ -1,138 +1,148 @@
 <script setup lang="ts">
-import { Check, FolderOpen, FolderSearch, TriangleAlert } from '@lucide/vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { Box, FolderOpen, TriangleAlert } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
-import ProjectIcon from '../content/ProjectIcon.vue'
-import { errorCode, errorText, report } from '../errors'
-import { commands, type OtherInstance, type OtherInstances, type OtherLauncher } from '../ipc/bindings'
+import LoaderPill from '../content/LoaderPill.vue'
+import { platformsOf, type Platform } from '../content/platforms'
+import type { OtherInstance } from '../ipc/bindings'
+import { vPress } from '../motion'
 import CollapseBox from '../ui/CollapseBox.vue'
 import SkeletonBox from '../ui/SkeletonBox.vue'
-import StateMessage from '../ui/StateMessage.vue'
+import StageBox from '../ui/StageBox.vue'
 import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiButton from '../ui/UiButton.vue'
-import { iconFromUrl } from './icon'
-import { loaderNames } from './loaders'
+import CheckMark from './CheckMark.vue'
+import InstanceIcon from './InstanceIcon.vue'
+import LauncherLogo from './LauncherLogo.vue'
+import { launcherNames, riskOf, type Others } from './others'
 
-/** Instances of other launchers, to copy one. */
-const ready = defineModel<boolean>('ready', { required: true })
+/** Launchers to choose, and then their instances. */
+const { others, anywhere = false } = defineProps<{
+  others: Others
+  /** Any other folder can be looked at too. */
+  anywhere?: boolean
+}>()
+const { found, step, from, withCommands, failure, sources, lists, risky, toggle, look, isChosen, choose } = others
 const { t } = useI18n()
 
-/** Names of products. */
-const names: Record<OtherLauncher, string> = {
-  prism: 'Prism Launcher / MultiMC',
-  modrinth_app: 'Modrinth App',
-  curse_forge: 'CurseForge',
-  at_launcher: 'ATLauncher',
-  official: 'Minecraft Launcher',
-}
-const found = ref<OtherInstances[]>()
-const chosen = ref<{ folder: string; item: OtherInstance }>()
-const withCommands = ref(false)
-const failure = ref('')
-
-onMounted(async () => {
-  try {
-    found.value = await commands.otherLaunchers()
-  } catch (error) {
-    found.value = []
-    failure.value = errorText(error)
-  }
-})
-watch(chosen, () => {
-  ready.value = Boolean(chosen.value)
-  withCommands.value = false
-})
-
-async function look(): Promise<void> {
-  failure.value = ''
-  try {
-    const [folder] = await commands.choose('folder')
-    if (!folder) return
-    const one = await commands.otherInstances(folder)
-    if (!one.items.length) failure.value = t('other.unknown')
-    else found.value = [one, ...(found.value ?? []).filter((other) => other.folder !== one.folder)]
-  } catch (error) {
-    failure.value = errorCode(error) === 'not_found' ? t('other.unknown') : errorText(error)
-  }
-}
-
-const describe = ({ game, loader }: OtherInstance) => `${loaderNames[loader?.kind ?? 'vanilla']} ${game}`
-const isChosen = (folder: string, item: OtherInstance) =>
-  chosen.value?.folder === folder && chosen.value.item.id === item.id
-/** What could run anything on the computer. */
-const risky = computed(() => {
-  const { hooks, jvm_args } = chosen.value?.item.options ?? {}
-  return [hooks?.before, hooks?.wrapper, hooks?.after, jvm_args].filter((one): one is string => Boolean(one))
-})
-
-/** Starts to copy it. The instance appears in the library with its progress. */
-async function bring(): Promise<void> {
-  if (!chosen.value) return
-  const { folder, item } = chosen.value
-  const accepted = withCommands.value
-  const icon = await iconFromUrl(item.icon)
-  commands.importInstance(folder, item.id, icon, accepted).catch(report)
-}
-defineExpose({ bring })
+const platformOf = ({ loader }: OtherInstance): Platform =>
+  (loader ? platformsOf([loader.kind])[0] : undefined) ?? { name: 'Vanilla', icon: Box }
+const hasAll = (folder: string, items: readonly OtherInstance[]) => items.every((item) => isChosen(folder, item))
 </script>
 
 <template>
-  <div class="grid gap-4">
-    <div v-if="!found" class="grid gap-2" aria-busy="true"><SkeletonBox v-for="i in 3" :key="i" class="h-13" /></div>
-    <StateMessage v-else-if="!found.length" :icon="FolderSearch" :title="t('other.none')" :text="t('other.none_help')" />
-    <div v-else class="grid max-h-80 gap-4 overflow-y-auto" role="radiogroup" :aria-label="t('create.from.other')">
-      <section v-for="one in found" :key="one.folder">
-        <h3 class="mb-1.5 text-sm" :title="one.folder">{{ names[one.launcher] }}</h3>
-        <ul class="grid gap-1.5">
-          <li v-for="item in one.items" :key="item.id">
-            <button
-              type="button"
-              role="radio"
-              class="other"
-              :class="{ on: isChosen(one.folder, item) }"
-              :aria-checked="isChosen(one.folder, item)"
-              @click="chosen = { folder: one.folder, item }"
-            >
-              <ProjectIcon :url="item.icon" :size="36" />
-              <span class="min-w-0 flex-1">
-                <span class="block truncate font-semibold text-strong">{{ item.name }}</span>
-                <span class="block truncate text-xs text-soft">{{ describe(item) }}</span>
-              </span>
-              <Check v-if="isChosen(one.folder, item)" :size="17" class="text-strong" />
-            </button>
-          </li>
-        </ul>
-      </section>
+  <StageBox :stage="step">
+    <div v-if="step === 'from'" class="grid gap-3">
+      <div v-if="!found" class="grid gap-2" aria-busy="true"><SkeletonBox v-for="i in 3" :key="i" class="h-16" /></div>
+      <ul v-else class="grid gap-2">
+        <li v-for="source in sources" :key="source.found?.folder ?? source.launcher">
+          <button
+            v-if="source.found"
+            v-press
+            type="button"
+            role="checkbox"
+            class="other"
+            :class="{ on: from.includes(source.found.folder) }"
+            :aria-checked="from.includes(source.found.folder)"
+            :title="source.found.folder"
+            @click="toggle(source.found.folder)"
+          >
+            <LauncherLogo :launcher="source.launcher" :size="34" class="flex-none" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-semibold text-strong">{{ launcherNames[source.launcher] }}</span>
+              <span class="block text-xs text-soft">{{ t('other.count', source.found.items.length) }}</span>
+            </span>
+            <CheckMark :on="from.includes(source.found.folder)" />
+          </button>
+          <div v-else class="other missing">
+            <LauncherLogo :launcher="source.launcher" :size="34" class="flex-none" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-semibold text-strong">{{ launcherNames[source.launcher] }}</span>
+              <span class="block text-xs text-soft">{{ t('other.missing') }}</span>
+            </span>
+            <UiButton :aria-label="`${t('other.look')}: ${launcherNames[source.launcher]}`" @click="look"><FolderOpen /> {{ t('other.look') }}</UiButton>
+          </div>
+        </li>
+      </ul>
+      <UiButton v-if="anywhere && found" class="justify-self-end" @click="look"><FolderOpen /> {{ t('other.elsewhere') }}</UiButton>
     </div>
-    <CollapseBox :open="risky.length > 0">
-      <div class="grid gap-2">
-        <p class="flex gap-2 text-(--warn-text)">
-          <TriangleAlert :size="16" class="mt-0.5 flex-none" /> {{ t('other.commands') }}
-        </p>
-        <code v-for="one in risky" :key="one" class="command">{{ one }}</code>
-        <label class="flex items-center justify-between gap-3 font-semibold text-strong">
-          {{ t('other.with_commands') }}
-          <ToggleSwitch v-model="withCommands" :label="t('other.with_commands')" />
-        </label>
+
+    <div v-else class="grid gap-4">
+      <div class="list" :class="{ short: risky.length }">
+        <section v-for="one in lists" :key="one.folder">
+          <header class="mb-2 flex items-center gap-2.5">
+            <LauncherLogo :launcher="one.launcher" :size="20" />
+            <h3 class="min-w-0 flex-1 truncate text-sm" :title="one.folder">{{ launcherNames[one.launcher] }}</h3>
+            <UiButton variant="quiet" @click="choose(one.folder, one.items, !hasAll(one.folder, one.items))">
+              {{ t(hasAll(one.folder, one.items) ? 'other.none' : 'other.all') }}
+            </UiButton>
+          </header>
+          <ul class="grid gap-2">
+            <li v-for="item in one.items" :key="item.id">
+              <button
+                v-press
+                type="button"
+                role="checkbox"
+                class="other"
+                :class="{ on: isChosen(one.folder, item) }"
+                :aria-checked="isChosen(one.folder, item)"
+                @click="choose(one.folder, [item], !isChosen(one.folder, item))"
+              >
+                <InstanceIcon :instance="item" :size="44" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate font-semibold text-strong">{{ item.name }}</span>
+                  <span class="mt-1 flex flex-wrap gap-1.5">
+                    <span class="pill">{{ item.game }}</span>
+                    <LoaderPill :platform="platformOf(item)" />
+                    <span class="pill">{{ t('other.mods', item.mods) }}</span>
+                  </span>
+                </span>
+                <CheckMark :on="isChosen(one.folder, item)" />
+              </button>
+            </li>
+          </ul>
+        </section>
       </div>
-    </CollapseBox>
-    <p v-if="failure" role="alert" class="text-(--danger-text)">{{ failure }}</p>
-    <div class="flex items-center justify-between gap-3">
-      <p class="text-soft">{{ t('other.copy') }}</p>
-      <UiButton @click="look"><FolderOpen /> {{ t('other.look') }}</UiButton>
+      <CollapseBox :open="risky.length > 0">
+        <div class="grid gap-2">
+          <p class="flex gap-2 text-(--warn-text)">
+            <TriangleAlert :size="16" class="mt-0.5 flex-none" /> {{ t('other.commands') }}
+          </p>
+          <div class="grid max-h-32 gap-2 overflow-y-auto">
+            <div v-for="{ folder, item } in risky" :key="`${folder}/${item.id}`" class="grid gap-1">
+              <span class="text-xs font-semibold text-strong">{{ item.name }}</span>
+              <code v-for="line in riskOf(item)" :key="line" class="command">{{ line }}</code>
+            </div>
+          </div>
+          <label class="flex items-center justify-between gap-3 font-semibold text-strong">
+            {{ t('other.with_commands') }}
+            <ToggleSwitch v-model="withCommands" :label="t('other.with_commands')" />
+          </label>
+        </div>
+      </CollapseBox>
     </div>
-  </div>
+  </StageBox>
+  <p v-if="failure" role="alert" class="mt-3 text-(--danger-text)">{{ failure }}</p>
 </template>
 
 <style scoped>
+.list {
+  display: grid;
+  max-height: min(430px, calc(100vh - 330px));
+  gap: 18px;
+  overflow-y: auto;
+}
+/* The commands of the instances need their own room. */
+.list.short {
+  max-height: max(150px, min(430px, calc(100vh - 510px)));
+}
 .other {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 12px;
-  border-radius: var(--r-area);
-  padding: 8px 14px 8px 10px;
+  gap: 14px;
+  border-radius: var(--r-card);
+  padding: 11px 14px;
   background: var(--plain);
   box-shadow: inset 0 0 0 1.5px transparent;
   text-align: left;
@@ -140,12 +150,23 @@ defineExpose({ bring })
     background-color 0.2s,
     box-shadow 0.2s;
 }
-.other:hover {
+button.other:hover {
   background: var(--plain-hover);
 }
-.other.on {
+.other.on,
+button.other.on:hover {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.missing :is(img, svg):first-child {
+  opacity: 0.55;
+}
+.pill {
+  border-radius: var(--r-pill);
+  padding: 1px 8px;
+  background: var(--plain);
+  font-size: 12px;
+  font-weight: 600;
 }
 .command {
   max-height: 90px;

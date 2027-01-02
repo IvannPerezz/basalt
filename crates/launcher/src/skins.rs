@@ -89,8 +89,8 @@ const SLIM: [&str; 4] = ["Alex", "Efe", "Makena", "Noor"];
 /// Some folders of versions belong to loaders, and have no pictures.
 const LOOKED_AT: usize = 8;
 
-/// Skins of the game, from the last version that was installed and has them.
-fn game_skins(versions: &Path) -> Vec<SkinFile> {
+/// The programs of the installed versions, from the last one that was installed.
+pub(crate) fn newest_games(versions: &Path) -> impl Iterator<Item = PathBuf> {
     let folders = fs::read_dir(versions).into_iter().flatten().flatten();
     let mut jars: Vec<_> = folders
         .filter_map(|folder| {
@@ -102,7 +102,12 @@ fn game_skins(versions: &Path) -> Vec<SkinFile> {
         })
         .collect();
     jars.sort_by_key(|(changed, _)| std::cmp::Reverse(*changed));
-    let found = jars.into_iter().take(LOOKED_AT).map(|(_, jar)| {
+    jars.into_iter().take(LOOKED_AT).map(|(_, jar)| jar)
+}
+
+/// Skins of the game, from the last version that was installed and has them.
+fn game_skins(versions: &Path) -> Vec<SkinFile> {
+    let found = newest_games(versions).map(|jar| {
         let mut skins = Vec::new();
         let read = read_zip(
             &jar,
@@ -146,7 +151,7 @@ fn game_skins(versions: &Path) -> Vec<SkinFile> {
         .unwrap_or_default()
 }
 
-fn data_url(png: &[u8]) -> String {
+pub(crate) fn data_url(png: &[u8]) -> String {
     format!("{DATA_URL}{}", STANDARD.encode(png))
 }
 

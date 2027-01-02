@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { colorOf, letterOf } from './recipe'
+
 /** Picture of an instance, or its first letter over a color that depends on its name. */
 const { instance, size = 48 } = defineProps<{
   instance: { name: string; icon?: string | null }
   size?: number
 }>()
 
-const letter = computed(() => [...instance.name.trim()][0]?.toUpperCase() ?? '?')
-const hue = computed(() => [...instance.name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 7))
+const letter = computed(() => letterOf(instance.name))
+const color = computed(() => colorOf(instance.name))
 </script>
 
 <template>
@@ -20,7 +22,7 @@ const hue = computed(() => [...instance.name].reduce((sum, c) => (sum * 31 + c.c
       width: `${size}px`,
       height: `${size}px`,
       fontSize: `${size * 0.48}px`,
-      background: instance.icon ? undefined : `hsl(${hue} 42% 32%)`,
+      background: instance.icon ? undefined : color,
     }"
   >
     <img v-if="instance.icon" :src="instance.icon" alt="" draggable="false">
@@ -43,8 +45,5 @@ img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-:global([data-design='basalt'] .icon[data-icon]) {
-  border-radius: 12%;
 }
 </style>

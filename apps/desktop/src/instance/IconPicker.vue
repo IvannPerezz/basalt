@@ -1,48 +1,32 @@
 <script setup lang="ts">
-import { ImagePlus, Trash2 } from '@lucide/vue'
-import { useTemplateRef } from 'vue'
+import { Pencil } from '@lucide/vue'
+import { ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { notify } from '../ui/toasts'
-import { iconFromFile } from './icon'
+import IconDialog from './IconDialog.vue'
 import InstanceIcon from './InstanceIcon.vue'
 
 defineProps<{ name: string }>()
 const model = defineModel<string | null>({ required: true })
 const { t } = useI18n()
-const input = useTemplateRef('input')
-
-/** The first click takes the picture away and the next one looks for another. */
-function press(): void {
-  if (model.value) model.value = null
-  else input.value?.click()
-}
-
-async function read(): Promise<void> {
-  const file = input.value?.files?.[0]
-  if (input.value) input.value.value = ''
-  if (!file) return
-  try {
-    model.value = await iconFromFile(file)
-  } catch {
-    notify('error', t('instance.bad_icon'))
-  }
-}
+const open = ref(false)
+const button = useTemplateRef('button')
 </script>
 
 <template>
   <div class="relative flex-none">
     <button
+      ref="button"
       type="button"
       class="pick"
-      :aria-label="model ? t('instance.remove_icon') : t('instance.choose_icon')"
-      :title="model ? t('instance.remove_icon') : t('instance.choose_icon')"
-      @click="press"
+      :aria-label="t('instance.choose_icon')"
+      :title="t('instance.choose_icon')"
+      @click="open = true"
     >
       <InstanceIcon :instance="{ name: name || '?', icon: model }" :size="76" />
-      <span class="over"><component :is="model ? Trash2 : ImagePlus" :size="22" /></span>
+      <span class="over"><Pencil :size="22" /></span>
     </button>
-    <input ref="input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden @change="read">
+    <IconDialog v-model:open="open" v-model:icon="model" :name="name || '?'" :origin="button" />
   </div>
 </template>
 

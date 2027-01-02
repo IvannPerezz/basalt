@@ -44,20 +44,23 @@ const here = computed(() => {
   border-radius: 14px;
   color: var(--text-soft);
   cursor: default;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
+  transition: color 0.15s;
 }
 .link :deep(svg) {
   width: 22px;
   height: 22px;
 }
+.link :deep([data-icon]) {
+  transition: filter 0.15s;
+}
+/* Only the current one has something behind, which is the `SlideMark` of the bar. */
 .link:hover {
-  background: var(--plain);
   color: var(--text-strong);
 }
+.link:hover :deep([data-icon]) {
+  filter: brightness(1.2);
+}
 .link.here {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent-text);
 }
 .tip {
@@ -86,15 +89,5 @@ const here = computed(() => {
   opacity: 1;
   transform: none;
   visibility: visible;
-}
-:global([data-design='basalt'] nav.side .link) {
-  border-radius: var(--r-button);
-}
-:global([data-design='basalt'] nav.side .link.here) {
-  background: var(--slab);
-  color: var(--on-accent);
-}
-:global([data-design='basalt'] nav.side .tip) {
-  border-radius: var(--r-item);
 }
 </style>

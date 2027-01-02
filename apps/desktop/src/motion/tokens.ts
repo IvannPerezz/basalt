@@ -14,13 +14,15 @@ export const springs = {
   pop: { damping: 0.75, response: 0.35 },
   /** Tab pill, switches, chips, finished installs. */
   bouncy: { damping: 0.62, response: 0.42 },
+  /** What marks the current option of a menu: it hardly goes past it. */
+  slide: { damping: 0.82, response: 0.34 },
   /** Release of a drag, with the velocity of the pointer. */
   gesture: { damping: 0.8, response: 0.35 },
   /** Anything leaving. */
   exit: { damping: 1, response: 0.22 },
 } satisfies Record<string, SpringConfig>
 
-/** Same names for the `basalt` design: short and without bounce. */
+/** Same names for a design that is firm: short and without bounce. */
 const firm: Record<keyof typeof springs, SpringConfig> = {
   ui: { damping: 1, response: 0.2 },
   scene: { damping: 1, response: 0.45 },
@@ -28,6 +30,7 @@ const firm: Record<keyof typeof springs, SpringConfig> = {
   press: { damping: 1, response: 0.12 },
   pop: { damping: 1, response: 0.18 },
   bouncy: { damping: 1, response: 0.2 },
+  slide: { damping: 1, response: 0.2 },
   gesture: { damping: 1, response: 0.28 },
   exit: { damping: 1, response: 0.12 },
 }

@@ -5,9 +5,9 @@ import { changedAppearance, parseAppearance } from './appearance'
 const defaults = parseAppearance(null)
 
 it('keeps what was saved', () => {
-  const saved = { ...defaults, design: 'basalt', theme: 'dark', performance: true } as const
+  const saved = { ...defaults, theme: 'dark', performance: true } as const
   const changed = changedAppearance(saved)
-  expect(changed).toEqual({ design: 'basalt', theme: 'dark', performance: true })
+  expect(changed).toEqual({ theme: 'dark', performance: true })
   expect(parseAppearance(JSON.stringify(changed))).toEqual(saved)
 })
 

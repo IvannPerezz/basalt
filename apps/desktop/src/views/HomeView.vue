@@ -4,7 +4,7 @@ let greeted = false
 </script>
 
 <script setup lang="ts">
-import { Earth, LogIn, Plus, Server, Settings } from '@lucide/vue'
+import { Earth, FolderInput, LogIn, Plus, Server, Settings } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 
@@ -17,7 +17,7 @@ import { useRecentPlaces } from '../instance/recentPlaces'
 import RecentPlaces from '../instance/RecentPlaces.vue'
 import { commands, type SkinFile } from '../ipc/bindings'
 import { motionLevel, motionOf, vPress } from '../motion'
-import { openCreate, openOptions } from '../shell/dialogs'
+import { openCreate, openImport, openOptions } from '../shell/dialogs'
 import LoadGate from '../shell/LoadGate.vue'
 import SkinViewer from '../skins/SkinViewer.vue'
 import { useAccounts } from '../stores/accounts'
@@ -267,8 +267,9 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
                 <template #name><PixelText :text="accounts.active?.name ?? ''" /></template>
               </I18nT>
               <!-- Its room is kept while the stone breaks, so the greeting does not move. -->
-              <div v-if="!last" ref="first" :class="{ invisible: greeting }">
+              <div v-if="!last" ref="first" class="flex flex-wrap justify-center gap-4" :class="{ invisible: greeting }">
                 <UiButton variant="primary" class="large" @click="openCreate"><Plus /> {{ t('create.title') }}</UiButton>
+                <UiButton class="large" @click="openImport"><FolderInput /> {{ t('other.title') }}</UiButton>
               </div>
             </template>
             <template v-else-if="last">

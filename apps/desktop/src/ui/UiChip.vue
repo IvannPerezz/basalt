@@ -53,10 +53,4 @@ watch(model, async (on) => {
   box-shadow: inset 0 0 0 1px var(--accent-text);
   color: var(--accent-text);
 }
-
-:global([data-design='basalt'] .chip.on) {
-  background: var(--accent);
-  box-shadow: none;
-  color: var(--on-accent);
-}
 </style>

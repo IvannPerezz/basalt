@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Compass, FileArchive } from '@lucide/vue'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
@@ -15,6 +15,7 @@ import UiTabs from '../ui/UiTabs.vue'
 import IconPicker from './IconPicker.vue'
 import { loaderNames } from './loaders'
 import OtherLaunchers from './OtherLaunchers.vue'
+import { useOthers } from './others'
 import VersionFields from './VersionFields.vue'
 import { useVersions } from './versions'
 
@@ -31,8 +32,8 @@ const icon = ref<string | null>(null)
 const versions = useVersions()
 const { loader, game, loaderVersion, failure, ready, load } = versions
 const creating = ref(false)
-const others = useTemplateRef('others')
-const chosen = ref(false)
+const others = useOthers(true)
+const { step, chosen, ready: canGoOn } = others
 
 const suggested = computed(() => `${loaderNames[loader.value]} ${game.value}`.trim())
 watch(
@@ -46,7 +47,7 @@ watch(
     if (!ready.value) load()
   },
 )
-watch(from, () => (chosen.value = false))
+watch(from, (way) => way === 'other' && void others.start())
 
 async function create(): Promise<void> {
   if (!ready.value || creating.value) return
@@ -83,8 +84,8 @@ async function open(): Promise<void> {
     report(error)
   }
 }
-async function bring(): Promise<void> {
-  await others.value?.bring()
+function bring(): void {
+  others.bring()
   dialogs.create = false
   void router.push({ name: 'library' })
 }
@@ -118,16 +119,18 @@ async function bring(): Promise<void> {
           <FileArchive :size="26" /> {{ t('create.open') }}
         </button>
       </div>
-      <OtherLaunchers v-else ref="others" v-model:ready="chosen" />
+      <OtherLaunchers v-else :others anywhere />
     </StageBox>
     <template #actions>
-      <UiButton @click="dialogs.create = false">{{ t('state.cancel') }}</UiButton>
+      <UiButton v-if="from === 'other' && step === 'which'" @click="step = 'from'">{{ t('other.back') }}</UiButton>
+      <UiButton v-else @click="dialogs.create = false">{{ t('state.cancel') }}</UiButton>
       <UiButton v-if="from === 'nothing'" type="submit" form="create" variant="primary" :disabled="!ready" :loading="creating">
         {{ t('create.confirm') }}
       </UiButton>
-      <UiButton v-else-if="from === 'other'" variant="primary" :disabled="!chosen" @click="bring">
-        {{ t('other.bring') }}
-      </UiButton>
+      <template v-else-if="from === 'other'">
+        <UiButton v-if="step === 'from'" variant="primary" :disabled="!canGoOn" @click="others.goOn">{{ t('other.next') }}</UiButton>
+        <UiButton v-else variant="primary" :disabled="!canGoOn" @click="bring">{{ t('other.bring', chosen.length) }}</UiButton>
+      </template>
     </template>
   </UiModal>
 </template>

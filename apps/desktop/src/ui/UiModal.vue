@@ -15,6 +15,8 @@ const { origin = null } = defineProps<{
   full?: boolean
   /** With its own height, for what has sections. The content decides what scrolls. */
   large?: boolean
+  /** With `large`, for what also has a long list. */
+  tall?: boolean
 }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
@@ -77,7 +79,7 @@ watch(
       @cancel.prevent="open = false"
     >
       <div ref="scrim" class="scrim" @click="open = false" />
-      <section ref="panel" class="panel glass" :class="{ wide, full, large }">
+      <section ref="panel" class="panel glass" :class="{ wide, full, large, tall }">
         <header class="mb-4 flex items-center justify-between gap-4">
           <h2 :id class="min-w-0 text-xl"><slot name="title">{{ title }}</slot></h2>
           <UiButton icon variant="quiet" :aria-label="t('window.close')" @click="open = false">
@@ -137,6 +139,10 @@ watch(
   height: min(450px, calc(100vh - 96px));
   flex-direction: column;
   overflow: hidden;
+}
+.panel.large.tall {
+  width: min(840px, calc(100vw - 48px));
+  height: min(640px, calc(100vh - 96px));
 }
 .panel.full {
   width: min(1400px, calc(100vw - 48px));

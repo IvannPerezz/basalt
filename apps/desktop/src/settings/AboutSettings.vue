@@ -54,7 +54,6 @@ const open = () => commands.openPlace({ type: 'repository' }).catch(report)
     <p lang="en" class="text-strong">
       NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
     </p>
-    <p>{{ t('about.credits') }}</p>
     <UiButton @click="open"><Code /> {{ t('about.source') }}</UiButton>
   </div>
 </template>

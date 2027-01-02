@@ -1,6 +1,8 @@
 <script setup lang="ts" generic="T extends string">
 import { nextTick, useTemplateRef, type Component } from 'vue'
 
+import SlideMark from './SlideMark.vue'
+
 /** Sections in a column, each one with its icon. */
 const { options } = defineProps<{ options: readonly { value: T; label: string; icon: Component }[]; label: string }>()
 const model = defineModel<T>({ required: true })
@@ -21,7 +23,8 @@ async function move(event: KeyboardEvent): Promise<void> {
 </script>
 
 <template>
-  <div class="grid content-start gap-1" role="tablist" aria-orientation="vertical" :aria-label="label" @keydown="move">
+  <div class="relative grid content-start gap-1" role="tablist" aria-orientation="vertical" :aria-label="label" @keydown="move">
+    <SlideMark />
     <button
       v-for="option in options"
       :key="option.value"
