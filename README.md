@@ -19,7 +19,7 @@ the plugins on your own server. It works with Fabric, Quilt, Forge, NeoForge and
 
 > [!NOTE]
 > Basalt is still a pre-release. You can sign in with Microsoft and play, but some parts have had little use with the real
-> game so far, and the way it stores things may still change. [TODO.md](TODO.md) says what is missing.
+> game so far, and the way it stores things may still change. [ROADMAP.md](ROADMAP.md) says what is missing.
 
 ## Finding mods
 

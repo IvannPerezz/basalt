@@ -94,7 +94,7 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 
 - Conventional Commits, small, each one building and passing the tests.
 - No `unwrap()`/`expect()` outside tests, no `unsafe` without a `SAFETY` comment.
-- No feature that looks finished but is not: hide it and add it to `TODO.md`.
+- No feature that looks finished but is not: hide it and add it to `ROADMAP.md`.
 - Record ported code in `THIRD_PARTY.md` in the same commit.
 - Commit with the GitHub noreply address. No personal data or secrets in this public repository.
 

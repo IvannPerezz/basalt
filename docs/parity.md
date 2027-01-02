@@ -1,7 +1,7 @@
 # Parity with Modrinth App
 
 What Modrinth App does and where Basalt stands. "Built" means that it works in the app; what could not be checked
-with the real service or the real game is in `TODO.md`.
+with the real service or the real game is in `ROADMAP.md`.
 
 | Area | Basalt | Notes |
 |---|---|---|

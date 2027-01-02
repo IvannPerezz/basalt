@@ -1,4 +1,4 @@
-# Pending work
+# Roadmap
 
 The UI never shows anything listed here.
 
@@ -37,5 +37,5 @@ The UI never shows anything listed here.
   - Uploading to mclo.gs was only tested with an invented service: the real one was asked for its errors and limits
   - Shortcuts of macOS and Linux were not opened, only written by the tests
 - [ ] Phase 9: release. The installers, the updates and the notices of the system are built. Left:
-  - Installing a signed version over an older one was not tested: it needs two published versions
+  - Installing a signed version over an older one was not tested yet. Now there are two published versions to do it
   - Notices were not seen on macOS and Linux
