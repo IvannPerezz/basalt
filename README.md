@@ -11,7 +11,7 @@
   A launcher for Minecraft: Java Edition. Free, open source, and for Windows, macOS and Linux.
 </p>
 
-![Home page, with your player and the last instance you opened](docs/images/home.png)
+![Home page, with your player and the last instance you opened](docs/screenshots/home.png)
 
 Basalt shows you what an install or an update is going to change before it touches anything, and lets you undo it
 afterwards. It searches Modrinth and CurseForge together, brings back worlds from their backups and can also take care of
@@ -23,7 +23,7 @@ the plugins on your own server. It works with Fabric, Quilt, Forge, NeoForge and
 
 ## Finding mods
 
-![Searching for mods, with filters for version, loader and category](docs/images/discover.png)
+![Searching for mods, with filters for version, loader and category](docs/screenshots/discover.png)
 
 Mods, modpacks, resource packs, data packs and shaders are all in one search. Results come from Modrinth and, if you add
 a key, from CurseForge as well. When a mod needs other mods, Basalt finds them too, and it notices if you already have
@@ -34,7 +34,7 @@ way: if a new version would break another mod, it tells you and leaves that one 
 
 ## Looking after an instance
 
-![The mods of an instance](docs/images/instance.png)
+![The mods of an instance](docs/screenshots/instance.png)
 
 If an update goes wrong, press undo. Basalt remembers the last ten changes you made to an instance's content. If one of
 them fails halfway, your files stay as they were.
@@ -48,28 +48,28 @@ as `.mrpack` files.
 
 ## Making it yours
 
-![Choosing an icon for an instance](docs/images/icon.png)
+![Choosing an icon for an instance](docs/screenshots/icon.png)
 
 Each instance can have its own icon: up to three letters, a picture, or one of 168 blocks, items and mobs taken from the
 game you have installed. The background can be a plain color or a gradient of any two.
 
-![Skins in 3D, with the ones you have saved](docs/images/skins.png)
+![Skins in 3D, with the ones you have saved](docs/screenshots/skins.png)
 
 Type the name of any player to get their skin and keep a copy of it. Basalt also remembers the skins you have worn, so
 you can go back to an old one.
 
-![The player breaking out of the stone](docs/images/greeting.png)
+![The player breaking out of the stone](docs/screenshots/greeting.png)
 
 And this is how it says hello when you open it.
 
 <details>
 <summary>More screenshots</summary>
 
-![The library, with instances in groups](docs/images/library.png)
+![The library, with instances in groups](docs/screenshots/library.png)
 
-![The page of a mod](docs/images/project.png)
+![The page of a mod](docs/screenshots/project.png)
 
-![Java and memory settings of an instance](docs/images/settings.png)
+![Java and memory settings of an instance](docs/screenshots/settings.png)
 
 </details>
 
