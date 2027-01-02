@@ -244,3 +244,7 @@ Data lives in `%LOCALAPPDATA%\Basalt` (or the equivalent); `BASALT_DATA_DIR` cha
 - In development, `?signed-out` starts the invented data without an account, and `?no-instances` without instances.
 - In the page of skins the player stands on a column of basalt, drawn in the same 3D scene. In the home page it floats.
 - The letters of the greeting (`ui/pixelLetters.ts`) are our own drawing: the font of the game is not ours to distribute.
+- The settings are a dialog over the page, not a page, so nobody loses where they were. It draws the buttons of the window again,
+  because those of the page are blurred behind it.
+- "Skip minor warnings" only skips a plan that adds finished files. One that replaces something, has a problem or needs the user is
+  always shown.

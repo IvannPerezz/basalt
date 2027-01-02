@@ -30,6 +30,20 @@ export interface ToServer {
 
 export type OptionsSection = 'general' | 'installation' | 'window' | 'java' | 'hooks'
 
+export type SettingsSection =
+  | 'appearance'
+  | 'behavior'
+  | 'language'
+  | 'accounts'
+  | 'curseforge'
+  | 'java'
+  | 'window'
+  | 'hooks'
+  | 'sync'
+  | 'resources'
+  | 'trouble'
+  | 'about'
+
 /** Dialogs that can be opened from anywhere. */
 export const dialogs = reactive({
   create: false,
@@ -37,6 +51,7 @@ export const dialogs = reactive({
   /** Where those two grow from. */
   origin: null as HTMLElement | null,
   options: { open: false, id: '', section: 'general' as OptionsSection },
+  settings: { open: false, section: 'appearance' as SettingsSection, origin: null as HTMLElement | null },
   remove: { open: false, id: '' },
   group: { open: false, id: '' },
   game: { open: false, id: '' },
@@ -59,6 +74,14 @@ export function openImport(event: Event): void {
 }
 export function openOptions(id: string, section: OptionsSection = 'general'): void {
   dialogs.options = { open: true, id, section }
+}
+/** Without a section, the last one that was seen. */
+export function openSettings(section?: SettingsSection, event?: Event): void {
+  dialogs.settings = {
+    open: true,
+    section: section ?? dialogs.settings.section,
+    origin: (event?.currentTarget as HTMLElement | null | undefined) ?? null,
+  }
 }
 export function openNewGroup(id: string): void {
   dialogs.group = { open: true, id }

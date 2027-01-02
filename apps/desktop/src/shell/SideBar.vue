@@ -7,7 +7,7 @@ import InstanceIcon from '../instance/InstanceIcon.vue'
 import InstanceMenu from '../instance/InstanceMenu.vue'
 import { useInstances } from '../stores/instances'
 import SlideMark from '../ui/SlideMark.vue'
-import { openCreate } from './dialogs'
+import { openCreate, openSettings } from './dialogs'
 import SideLink from './SideLink.vue'
 
 const { t } = useI18n()
@@ -45,7 +45,7 @@ const recent = computed(() => instances.recent.slice(0, room.value))
       </SideLink>
     </InstanceMenu>
     <SideLink :label="t('nav.create')" @click="openCreate"><Plus /></SideLink>
-    <SideLink class="mt-auto" :to="{ name: 'settings' }" :label="t('nav.settings')">
+    <SideLink class="mt-auto" :label="t('nav.settings')" @click="openSettings(undefined, $event)">
       <Settings />
     </SideLink>
   </nav>

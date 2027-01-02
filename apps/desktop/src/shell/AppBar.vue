@@ -41,7 +41,6 @@ const crumbs = computed(() => {
     const name = servers.byId(String(route.params.id))?.name ?? ''
     return [{ text: t('nav.servers'), to: { name: 'servers' } }, { text: name }]
   }
-  if (route.name === 'settings') return [{ text: t('nav.settings') }]
   if (route.name === 'discover') return [{ text: t('nav.discover') }]
   if (route.name === 'project') {
     return [{ text: t('nav.discover'), to: { name: 'discover' } }, { text: pageTitle.value }]

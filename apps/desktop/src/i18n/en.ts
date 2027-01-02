@@ -479,6 +479,7 @@ export const en = {
     own: 'This instance has its own settings.',
     shared: 'It uses the general settings of Basalt.',
     reset: 'Reset',
+    for_all: 'Every instance uses this, unless it has its own options.',
     general: 'General settings',
     share: 'Use what the instances share',
     share_help: 'The game settings and packs that you chose in Settings.',
@@ -689,13 +690,18 @@ export const en = {
     unknown: 'The reason is not known. The log below can help.',
   },
   settings: {
+    group: { app: 'App', accounts: 'Accounts', instances: 'Instances', system: 'System' },
     appearance: 'Appearance',
+    behavior: 'Behavior',
     language: 'Language',
     accounts: 'Accounts',
-    defaults: 'Game',
-    java: 'Java',
-    storage: 'Storage',
     curseforge: 'CurseForge',
+    java: 'Java and memory',
+    window: 'Window',
+    hooks: 'Commands',
+    sync: 'Syncing',
+    resources: 'Resources',
+    trouble: 'Troubleshooting',
     about: 'About',
   },
   appearance: {
@@ -722,18 +728,15 @@ export const en = {
     performance: 'Performance mode',
     performance_help: 'No blur and no animations.',
   },
-  defaults: {
+  behavior: {
+    playtime: 'Show playtime',
+    playtime_help: 'How long you have played each instance.',
+    quick_install: 'Skip minor warnings',
+    quick_install_help: 'What only adds files is installed at once. If something is replaced or has problems, you see it first.',
     notices: 'System notices',
     notices_help: 'When something ends or fails and you are not looking at this window.',
     discord: 'Show in Discord',
     discord_help: 'The version of the game and how long you have played. Never the name of the instance, the world or the server.',
-    help: 'Every instance uses this, unless it has its own options.',
-    share: {
-      options: 'Share game settings',
-      options_help: 'Controls, language, sound and video. What you change in an instance reaches the others when you open them.',
-      resource_packs: 'Share resource packs',
-      resource_packs_help: 'Each instance receives those of the others when it opens. You choose which ones to use.',
-    },
     channel: {
       label: 'Versions of mods',
       help: 'The less finished ones can fail more. If there is no other, it is used anyway.',
@@ -745,6 +748,16 @@ export const en = {
       minimize: 'Minimize',
       close: 'Close',
     },
+  },
+  sync: {
+    options: 'Share game settings',
+    options_help: 'Controls, language, sound and video. What you change in an instance reaches the others when you open them.',
+    resource_packs: 'Share resource packs',
+    resource_packs_help: 'Each instance receives those of the others when it opens. You choose which ones to use.',
+  },
+  trouble: {
+    data: 'Data folder',
+    data_help: 'Instances, game files and settings of Basalt.',
   },
   storage: {
     concurrency: 'Simultaneous downloads',
@@ -759,7 +772,6 @@ export const en = {
     java: 'Downloaded Java',
     java_help: 'If you remove one that is needed, it is downloaded again.',
     remove_java: 'Remove Java {name}',
-    open: 'Open the data folder',
   },
   manual: {
     title: 'Downloads from their page',

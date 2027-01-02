@@ -25,12 +25,6 @@ const routes: RouteRecordRaw[] = [
   { path: '/servers', name: 'servers', component: () => import('./views/ServersView.vue') },
   { path: '/server/:id', name: 'server', component: () => import('./views/ServerView.vue'), props: true },
   { path: '/screenshots', name: 'screenshots', component: () => import('./views/ScreenshotsView.vue') },
-  {
-    path: '/settings/:section?',
-    name: 'settings',
-    component: () => import('./views/SettingsView.vue'),
-    props: true,
-  },
   { path: '/:rest(.*)', redirect: '/' },
 ]
 

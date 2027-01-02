@@ -78,6 +78,10 @@ pub struct Settings {
     pub discord: bool,
     /// Notices of the system when something ends and the window is not in front.
     pub notices: bool,
+    /// Shows how long each instance was played.
+    pub playtime: bool,
+    /// Installs at once what only adds files. Anything else is always shown first.
+    pub quick_install: bool,
 }
 
 impl Default for Settings {
@@ -91,6 +95,8 @@ impl Default for Settings {
             share: Share::default(),
             discord: false,
             notices: true,
+            playtime: true,
+            quick_install: false,
         }
     }
 }

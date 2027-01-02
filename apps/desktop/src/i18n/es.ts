@@ -478,6 +478,7 @@ export const es: Messages = {
     own: 'Esta instancia tiene sus propios ajustes.',
     shared: 'Usa los ajustes generales de Basalt.',
     reset: 'Restablecer',
+    for_all: 'Lo usan todas las instancias, salvo que tengan sus propias opciones.',
     general: 'Ajustes generales',
     share: 'Usar lo que comparten las instancias',
     share_help: 'Los ajustes del juego y los packs que elegiste en Ajustes.',
@@ -688,13 +689,18 @@ export const es: Messages = {
     unknown: 'No se sabe el motivo. El registro de abajo puede ayudar.',
   },
   settings: {
+    group: { app: 'Aplicación', accounts: 'Cuentas', instances: 'Instancias', system: 'Sistema' },
     appearance: 'Apariencia',
+    behavior: 'Comportamiento',
     language: 'Idioma',
     accounts: 'Cuentas',
-    defaults: 'Juego',
-    java: 'Java',
-    storage: 'Almacenamiento',
     curseforge: 'CurseForge',
+    java: 'Java y memoria',
+    window: 'Ventana',
+    hooks: 'Comandos',
+    sync: 'Sincronización',
+    resources: 'Recursos',
+    trouble: 'Solución de problemas',
     about: 'Acerca de',
   },
   appearance: {
@@ -721,18 +727,15 @@ export const es: Messages = {
     performance: 'Modo rendimiento',
     performance_help: 'Sin desenfoques ni animaciones.',
   },
-  defaults: {
+  behavior: {
+    playtime: 'Mostrar el tiempo de juego',
+    playtime_help: 'Cuánto has jugado a cada instancia.',
+    quick_install: 'Omitir avisos poco importantes',
+    quick_install_help: 'Lo que solo añade archivos se instala al momento. Si algo se sustituye o da problemas, se muestra antes.',
     notices: 'Avisos del sistema',
     notices_help: 'Cuando algo termina o falla y no estás mirando esta ventana.',
     discord: 'Mostrar en Discord',
     discord_help: 'La versión del juego y cuánto llevas jugando. Nunca el nombre de la instancia, del mundo ni del servidor.',
-    help: 'Lo usan todas las instancias, salvo que tengan sus propias opciones.',
-    share: {
-      options: 'Compartir ajustes del juego',
-      options_help: 'Controles, idioma, sonido y vídeo. Lo que cambies en una instancia llega a las demás cuando las abras.',
-      resource_packs: 'Compartir resource packs',
-      resource_packs_help: 'Cada instancia recibe los de las demás al abrirla. Tú eliges cuáles activar.',
-    },
     channel: {
       label: 'Versiones de los mods',
       help: 'Las menos terminadas pueden fallar más. Si no hay otra, se usa la que haya.',
@@ -744,6 +747,16 @@ export const es: Messages = {
       minimize: 'Minimizarla',
       close: 'Cerrarla',
     },
+  },
+  sync: {
+    options: 'Compartir ajustes del juego',
+    options_help: 'Controles, idioma, sonido y vídeo. Lo que cambies en una instancia llega a las demás cuando las abras.',
+    resource_packs: 'Compartir resource packs',
+    resource_packs_help: 'Cada instancia recibe los de las demás al abrirla. Tú eliges cuáles activar.',
+  },
+  trouble: {
+    data: 'Carpeta de datos',
+    data_help: 'Instancias, archivos del juego y ajustes de Basalt.',
   },
   storage: {
     concurrency: 'Descargas simultáneas',
@@ -758,7 +771,6 @@ export const es: Messages = {
     java: 'Java descargado',
     java_help: 'Si quitas uno que hace falta, se vuelve a descargar.',
     remove_java: 'Quitar Java {name}',
-    open: 'Abrir la carpeta de datos',
   },
   manual: {
     title: 'Descargas desde su página',

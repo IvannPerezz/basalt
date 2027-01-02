@@ -6,6 +6,7 @@ import { describe } from '../instance/loaders'
 import { errorText } from '../errors'
 import { commands, type InstallPlan } from '../ipc/bindings'
 import { dialogs } from '../shell/dialogs'
+import { useApp } from '../stores/app'
 import { useContent } from '../stores/content'
 import { useInstances } from '../stores/instances'
 import SkeletonBox from '../ui/SkeletonBox.vue'
@@ -13,14 +14,17 @@ import UiButton from '../ui/UiButton.vue'
 import UiModal from '../ui/UiModal.vue'
 import UiSelect from '../ui/UiSelect.vue'
 import UiTabs from '../ui/UiTabs.vue'
+
 import type { Kind } from './kinds'
 import OptionalItems from './OptionalItems.vue'
+import { onlyAdds } from './plan'
 import PlanList from './PlanList.vue'
 
 /** Says everything that will be installed, before doing it. */
 const { t } = useI18n()
 const instances = useInstances()
 const content = useContent()
+const app = useApp()
 
 const id = ref('')
 const kind = ref<Kind>('mod')
@@ -33,6 +37,8 @@ const plan = ref<InstallPlan>()
 const optional = ref<InstallPlan['optional']>([])
 const loading = ref(false)
 const failure = ref('')
+/** Still finding out whether there is something that the user should see. */
+const quiet = ref(false)
 
 const what = computed(() => dialogs.install)
 const instance = computed(() => instances.byId(id.value))
@@ -94,11 +100,16 @@ watch(
       what.value.kinds.find((one) => one !== 'mod' || !wanted || wanted.loader) ?? what.value.kinds[0] ?? 'mod'
     id.value = wanted?.id ?? choices.value[0]?.value ?? ''
     world.value = what.value.world ?? ''
-    void review(true)
+    quiet.value = Boolean(app.settings?.quick_install && wanted && what.value.kinds.length === 1 && kind.value !== 'datapack')
+    void review(true).then(() => {
+      if (!quiet.value || !what.value.open) return
+      quiet.value = false
+      if (onlyAdds(plan.value) && !blocked.value && !instance.value?.activity) install()
+    })
   },
 )
 watch([id, kind], () => {
-  if (!what.value.open) return
+  if (!what.value.open || quiet.value) return
   if (!choices.value.some(({ value }) => value === id.value)) id.value = choices.value[0]?.value ?? ''
   void review(true)
 })
@@ -124,7 +135,7 @@ function install(): void {
 </script>
 
 <template>
-  <UiModal v-model:open="dialogs.install.open" :title="t('content.install_title', { name: what.project.title })">
+  <UiModal :open="dialogs.install.open && !quiet" :title="t('content.install_title', { name: what.project.title })" @update:open="dialogs.install.open = $event">
     <div class="grid gap-4">
       <UiTabs v-if="kinds.length > 1" v-model="kind" :options="kinds" :label="t('content.kind')" role="radiogroup" />
       <p v-if="!choices.length" class="text-soft">

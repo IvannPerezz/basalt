@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, FolderOpen, Trash2 } from '@lucide/vue'
+import { CircleAlert, Trash2 } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -40,7 +40,6 @@ async function free(what: string, action: () => Promise<unknown>): Promise<void>
     working.value = ''
   }
 }
-const folder = () => commands.openPlace({ type: 'data' }).catch(report)
 /** The last part is a hash or the name of the release. */
 const javaName = (id: string) => id.split('/').slice(1).join(' ')
 </script>
@@ -98,6 +97,5 @@ const javaName = (id: string) => id.split('/').slice(1).join(' ')
         </ul>
       </section>
     </template>
-    <UiButton class="justify-self-start" @click="folder"><FolderOpen /> {{ t('storage.open') }}</UiButton>
   </div>
 </template>

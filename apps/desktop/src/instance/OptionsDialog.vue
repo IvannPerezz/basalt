@@ -16,14 +16,14 @@ import {
 } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 
 import PackCard from '../content/PackCard.vue'
 import { errorText } from '../errors'
 import { commands, type GameOptions, type InstanceEdit } from '../ipc/bindings'
 import JavaPath from '../settings/JavaPath.vue'
 import SettingRow from '../settings/SettingRow.vue'
-import { dialogs, openGame, openNewGroup, openRemove, type OptionsSection } from '../shell/dialogs'
+import { dialogs, openGame, openNewGroup, openRemove, openSettings, type OptionsSection } from '../shell/dialogs'
 import { useApp } from '../stores/app'
 import { useInstances } from '../stores/instances'
 import SideTabs from '../ui/SideTabs.vue'
@@ -41,7 +41,6 @@ import { loaderNames } from './loaders'
 /** Settings of an instance. Each change is saved by itself. */
 const { t } = useI18n()
 const route = useRoute()
-const router = useRouter()
 const app = useApp()
 const instances = useInstances()
 
@@ -146,7 +145,11 @@ function reset(): void {
   const none = Object.fromEntries(parts[part.value].map((key) => [key, null]))
   change({ options: { ...draft.value.options, ...none } })
 }
-const general = () => router.push({ name: 'settings', params: { section: 'defaults' } })
+function general(): void {
+  const section = part.value
+  close()
+  openSettings(section)
+}
 </script>
 
 <template>

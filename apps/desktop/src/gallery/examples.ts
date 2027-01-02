@@ -70,7 +70,7 @@ export function startExamples(): void {
     accounts = [player]
     return player
   }
-  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false }, discord: false, notices: true }
+  let settings: Settings = { game: {}, java: {}, concurrency: 16, on_play: 'keep', channel: 'release', share: { options: true, resource_packs: false }, discord: false, notices: true, playtime: true, quick_install: false }
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
   const find = (id: unknown) => list.find((instance) => instance.id === id)

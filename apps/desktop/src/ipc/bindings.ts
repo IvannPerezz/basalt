@@ -1015,6 +1015,10 @@ export type Settings = {
 	discord: boolean,
 	/**  Notices of the system when something ends and the window is not in front. */
 	notices: boolean,
+	/**  Shows how long each instance was played. */
+	playtime: boolean,
+	/**  Installs at once what only adds files. Anything else is always shown first. */
+	quick_install: boolean,
 };
 
 /**  What the instances have in common. */
