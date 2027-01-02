@@ -7,16 +7,11 @@ import ToggleSwitch from '../ui/ToggleSwitch.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import { isMac } from '../window'
 import SettingRow from './SettingRow.vue'
+import ThemeCards from './ThemeCards.vue'
 
 const { t } = useI18n()
 /** There is nothing to choose while there is only one. */
 const designs = computed(() => (['obsidian'] as const).map((value) => ({ value, label: t(`appearance.design.${value}`) })))
-const themes = computed(() =>
-  (['oled', 'dark', 'light', 'system'] as const).map((value) => ({
-    value,
-    label: t(`appearance.theme.${value}`),
-  })),
-)
 const levels = computed(() =>
   (['full', 'reduced', 'none'] as const).map((value) => ({ value, label: t(`appearance.motion.${value}`) })),
 )
@@ -31,9 +26,7 @@ const buttons = [
     <SettingRow v-if="designs.length > 1" :label="t('appearance.design.label')" :help="t('appearance.design.help')">
       <UiTabs v-model="appearance.design" :options="designs" :label="t('appearance.design.label')" role="radiogroup" />
     </SettingRow>
-    <SettingRow :label="t('appearance.theme.label')">
-      <UiTabs v-model="appearance.theme" :options="themes" :label="t('appearance.theme.label')" role="radiogroup" />
-    </SettingRow>
+    <ThemeCards />
     <SettingRow v-if="!isMac" :label="t('appearance.buttons')">
       <UiTabs v-model="appearance.windowButtons" :options="buttons" :label="t('appearance.buttons')" role="radiogroup" />
     </SettingRow>

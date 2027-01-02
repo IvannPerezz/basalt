@@ -125,7 +125,7 @@ async fn main() -> ExitCode {
 async fn run(cli: Cli, cancel: &CancellationToken) -> Result<(), AppError> {
     let dirs = match cli.data_dir {
         Some(path) => DataDirs::new(std::path::absolute(path)?),
-        None => DataDirs::default_location()?,
+        None => basalt_launcher::locate(&DataDirs::default_location()?)?,
     };
     if let Command::Instance(command) = cli.command {
         return instance::run(command, &dirs, cancel).await;

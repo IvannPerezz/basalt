@@ -27,9 +27,22 @@ const PACKS: &str = "resourcepacks";
 /// What the instances have in common.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(default)]
 pub struct Share {
     pub options: bool,
     pub resource_packs: bool,
+    /// List of servers.
+    pub servers: bool,
+    /// History of commands.
+    pub commands: bool,
+    /// Hotbars saved in creative mode.
+    pub hotbars: bool,
+}
+
+impl Share {
+    pub(crate) fn any_list(self) -> bool {
+        self.servers || self.commands || self.hotbars
+    }
 }
 
 /// They describe the instance or the window, not what the player likes.
@@ -201,6 +214,12 @@ fn write(path: &Path, options: &Options) -> Result<(), AppError> {
         return Err(e.into());
     }
     write_text(path, None, &options.text())
+}
+
+/// Number of the data of the game that last wrote the settings of an instance.
+pub(crate) fn data_version(game: &Path) -> Result<Option<u32>, AppError> {
+    let version = read(&game.join(FILE))?.map(|options| options.version());
+    Ok(version.filter(|version| *version > 0))
 }
 
 /// Where the settings of an instance are.
@@ -523,6 +542,7 @@ mod tests {
         settings.share = Share {
             options: true,
             resource_packs: true,
+            ..Share::default()
         };
         launcher.save_settings(&settings).unwrap();
     }

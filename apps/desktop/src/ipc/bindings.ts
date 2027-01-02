@@ -42,6 +42,25 @@ export const commands = {
 	detectJava: (options?: InvokeOptions) => __TAURI_INVOKE<JavaInstall[]>("detect_java", undefined, options),
 	checkJava: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<JavaInstall>("check_java", { path }, options),
 	storage: (options?: InvokeOptions) => __TAURI_INVOKE<StorageUse>("storage", undefined, options),
+	clearUnused: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_unused", undefined, options),
+	dataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<DataFolder>("data_folder", undefined, options),
+	/**
+	 * Asks for a folder and says what moving the data there means. Nothing if the user changed their
+	 * mind.
+	 */
+	planMove: (options?: InvokeOptions) => __TAURI_INVOKE<DataMove | null>("plan_move", undefined, options),
+	/** Moves the data to the folder of the last [`plan_move`] and starts the app again. */
+	moveData: (options?: InvokeOptions) => __TAURI_INVOKE<null>("move_data", undefined, options),
+	removeLeftData: (options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_left_data", undefined, options),
+	/** The folder of the data, if it is not where it should be. */
+	missingDataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("missing_data_folder", undefined, options),
+	/** Starts the app again, to look for the folder of the data or to go back to the usual one. */
+	findDataFolder: (forget: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("find_data_folder", { forget }, options),
+	/**
+	 * Asks where to save what helps to understand a problem. Returns false if the user changed their
+	 * mind.
+	 */
+	saveDiagnosis: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("save_diagnosis", undefined, options),
 	removeJava: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_java", { id }, options),
 	clearCache: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_cache", undefined, options),
 	/** In all the sources if none is chosen. Asking again cancels the previous search. */
@@ -453,6 +472,22 @@ export type CurseForgeKey = "missing" | "saved" |
 /**  From the environment of whoever develops the app. */
 "environment";
 
+/**  What the page of resources shows about the folder. */
+export type DataFolder = {
+	path: string,
+	usual: boolean,
+	/**  What a move left behind. */
+	left?: LeftData | null,
+};
+
+/**  A move that waits for the user to accept it. */
+export type DataMove = {
+	path: string,
+	size: number,
+	/**  Receives its progress. */
+	task: TaskId,
+};
+
 export type Dependency = {
 	by: string,
 	needs: string,
@@ -477,7 +512,7 @@ export type Environment = "client" | "server" |
 "both" | "singleplayer";
 
 /**  Stable identifier the frontend uses to pick a translated message. */
-export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "file_in_use" | "changed" | "not_text" | "no_world" | "already_running" | "no_account" | "key_refused" | "no_key" | "hook_failed" | "cancelled" | "internal";
+export type ErrorCode = "io" | "invalid_input" | "invalid_data" | "unsafe_path" | "forbidden_host" | "not_found" | "network" | "hash_mismatch" | "disk_full" | "java_unavailable" | "rate_limited" | "sign_in_failed" | "sign_in_declined" | "sign_in_timeout" | "sign_in_expired" | "xbox_banned" | "xbox_no_profile" | "xbox_region" | "xbox_age_verification" | "xbox_child_account" | "xbox_denied" | "app_not_approved" | "game_not_owned" | "no_game_profile" | "secret_storage" | "busy" | "conflict" | "file_in_use" | "changed" | "not_text" | "no_world" | "already_running" | "no_data_folder" | "no_account" | "key_refused" | "no_key" | "hook_failed" | "cancelled" | "internal";
 
 export type ExportChoices = {
 	entries: ExportEntry[],
@@ -642,6 +677,11 @@ export type JavaInstall = {
 export type JavaRuntime = {
 	/**  Its folder, relative to the one for Java. */
 	id: string,
+	size: number,
+};
+
+export type LeftData = {
+	path: string,
 	size: number,
 };
 
@@ -847,6 +887,8 @@ export type Picture = {
 
 /**  The only places the UI can open outside the app. */
 export type Place = { type: "data" } | 
+/**  Copies of the database. */
+{ type: "backups" } | 
 /**  A folder of an instance. An empty path is the game folder. */
 { type: "folder"; id: string; path: string } | { type: "instance"; id: string } | 
 /**  Folder of a server. */
@@ -1015,12 +1057,22 @@ export type Settings = {
 	discord: boolean,
 	/**  Notices of the system when something ends and the window is not in front. */
 	notices: boolean,
+	/**  Shows how long each instance was played. */
+	playtime: boolean,
+	/**  Installs at once what only adds files. Anything else is always shown first. */
+	quick_install: boolean,
 };
 
 /**  What the instances have in common. */
 export type Share = {
-	options: boolean,
-	resource_packs: boolean,
+	options?: boolean,
+	resource_packs?: boolean,
+	/**  List of servers. */
+	servers?: boolean,
+	/**  History of commands. */
+	commands?: boolean,
+	/**  Hotbars saved in creative mode. */
+	hotbars?: boolean,
 };
 
 export type SharedLog = {
@@ -1068,6 +1120,8 @@ export type StorageUse = {
 	instances: number,
 	/**  Versions, libraries, sounds and textures, shared by every instance. */
 	game_files: number,
+	/**  The ones that no instance uses. They are not in `game_files`. */
+	unused: number,
 	cache: number,
 	java: JavaRuntime[],
 };

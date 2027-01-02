@@ -369,6 +369,9 @@ impl Launcher {
     /// Unknown instance, or a list that cannot be read.
     pub async fn servers(&self, id: &str) -> Result<Vec<Server>, AppError> {
         self.store.get(id)?;
+        if let Err(error) = self.share_servers(id).await {
+            tracing::warn!(id, %error, "the servers were not shared");
+        }
         let game = self.dirs.instance(id)?;
         blocking(move || list_servers(&game)).await
     }
@@ -392,28 +395,32 @@ impl Launcher {
             return Err(AppError::InvalidInput("name of the server".into()));
         }
         let name = if name.is_empty() { &address } else { name }.to_owned();
-        self.on_files(id, move |game| {
-            change_servers(game, |list| {
-                let mut new = Compound::default();
-                let one = match &which {
-                    Some(which) => same_server(list, which)?,
-                    None => &mut new,
-                };
-                if one.text("ip").as_ref() != Some(&address) {
-                    one.remove("icon");
-                }
-                one.set("name", nbt::text(&name));
-                one.set("ip", nbt::text(&address));
-                if which.is_none() {
-                    // The hidden ones go last, like the game leaves them.
-                    let visible = |tag: &Tag| !matches!(tag, Tag::Compound(c) if c.flag("hidden"));
-                    let end = list.iter().rposition(visible).map_or(0, |last| last + 1);
-                    list.insert(end, Tag::Compound(new));
-                }
-                Ok(())
+        let list = self
+            .on_files(id, move |game| {
+                change_servers(game, |list| {
+                    let mut new = Compound::default();
+                    let one = match &which {
+                        Some(which) => same_server(list, which)?,
+                        None => &mut new,
+                    };
+                    if one.text("ip").as_ref() != Some(&address) {
+                        one.remove("icon");
+                    }
+                    one.set("name", nbt::text(&name));
+                    one.set("ip", nbt::text(&address));
+                    if which.is_none() {
+                        // The hidden ones go last, like the game leaves them.
+                        let visible =
+                            |tag: &Tag| !matches!(tag, Tag::Compound(c) if c.flag("hidden"));
+                        let end = list.iter().rposition(visible).map_or(0, |last| last + 1);
+                        list.insert(end, Tag::Compound(new));
+                    }
+                    Ok(())
+                })
             })
-        })
-        .await
+            .await?;
+        self.share_servers(id).await?;
+        Ok(list)
     }
 
     /// # Errors
@@ -423,14 +430,17 @@ impl Launcher {
         id: &str,
         which: ServerPlace,
     ) -> Result<Vec<Server>, AppError> {
-        self.on_files(id, move |game| {
-            change_servers(game, |list| {
-                same_server(list, &which)?;
-                list.remove(which.index as usize);
-                Ok(())
+        let list = self
+            .on_files(id, move |game| {
+                change_servers(game, |list| {
+                    same_server(list, &which)?;
+                    list.remove(which.index as usize);
+                    Ok(())
+                })
             })
-        })
-        .await
+            .await?;
+        self.share_servers(id).await?;
+        Ok(list)
     }
 
     /// Asks a server how it is.

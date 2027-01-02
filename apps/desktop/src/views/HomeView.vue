@@ -21,6 +21,7 @@ import { openCreate, openImport, openOptions } from '../shell/dialogs'
 import LoadGate from '../shell/LoadGate.vue'
 import SkinViewer from '../skins/SkinViewer.vue'
 import { useAccounts } from '../stores/accounts'
+import { useApp } from '../stores/app'
 import { useInstances } from '../stores/instances'
 import PixelText from '../ui/PixelText.vue'
 import UiButton from '../ui/UiButton.vue'
@@ -28,6 +29,13 @@ import WordMark from '../ui/WordMark.vue'
 
 const { t } = useI18n()
 const { ago, duration } = useFormat()
+const app = useApp()
+const lastPlayed = computed(() => {
+  const one = last.value
+  if (!one?.last_played) return t('instance.never')
+  const when = ago(one.last_played)
+  return app.settings?.playtime === false ? when : t('home.played', { ago: when, time: duration(one.played_seconds) })
+})
 const instances = useInstances()
 const accounts = useAccounts()
 
@@ -282,7 +290,7 @@ watch(size, () => !whole.value && !greeting.value && figure.value && void motion
                   </h1>
                   <p class="mt-1">{{ describe(last) }}</p>
                   <p class="text-soft">
-                    {{ last.last_played ? t('home.played', { ago: ago(last.last_played), time: duration(last.played_seconds) }) : t('instance.never') }}
+                    {{ lastPlayed }}
                   </p>
                 </div>
               </div>

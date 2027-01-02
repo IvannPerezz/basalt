@@ -5,7 +5,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use basalt_core::{error::AppError, paths::safe_join};
+use basalt_core::{
+    error::AppError,
+    paths::{DataDirs, safe_join},
+};
 use basalt_minecraft::install::{Installed, Installer};
 use basalt_net::{Hash, Verify};
 use serde::{Deserialize, Serialize};
@@ -29,6 +32,25 @@ pub(crate) struct Generated {
     pub path: String,
     pub sha1: String,
     pub size: u64,
+}
+
+/// Files that the installer of `id` made or brought. None if it has no loader.
+///
+/// # Errors
+/// A list that cannot be read: those files cannot be downloaded again.
+pub fn generated_files(dirs: &DataDirs, id: &str) -> Result<Vec<PathBuf>, AppError> {
+    let path = safe_join(&dirs.versions(), &format!("{id}/generated.json"))?;
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e.into()),
+    };
+    let list: Vec<Generated> = serde_json::from_slice(&bytes)
+        .map_err(|e| AppError::InvalidData(format!("{}: {e}", path.display())))?;
+    let libraries = dirs.libraries();
+    list.iter()
+        .map(|one| safe_join(&libraries, &one.path))
+        .collect()
 }
 
 impl LoaderInstaller<'_> {

@@ -26,7 +26,10 @@ with the real service or the real game is in `TODO.md`.
 | Screenshots | Built | |
 | Logs: live, stored, crashes, share in mclo.gs | Built | |
 | Skins and capes | Built | Also those of the game and of other players |
-| Shared settings and resource packs | Built | Off by default. Packs that are folders stay apart |
+| Shared settings, resource packs, servers, commands and hotbars | Built | Off by default. Packs that are folders stay apart |
+| Used space, unused files and folder of the data | Built | |
+| Backups of the database and diagnosis | Built | |
+| Languages | Built | English, Spanish, German, French, Italian and Brazilian Portuguese |
 | Shortcuts of instances, worlds and servers | Built | |
 | Discord | Built | Off by default |
 | Plugins of servers | Built | Folders that the user registers |

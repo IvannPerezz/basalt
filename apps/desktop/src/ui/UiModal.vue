@@ -17,6 +17,10 @@ const { origin = null } = defineProps<{
   large?: boolean
   /** With `large`, for what also has a long list. */
   tall?: boolean
+  /** With `large`, for the settings of the app. */
+  huge?: boolean
+  /** What is behind is blurred, not only darker. */
+  blur?: boolean
 }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
@@ -78,8 +82,8 @@ watch(
       :aria-labelledby="id"
       @cancel.prevent="open = false"
     >
-      <div ref="scrim" class="scrim" @click="open = false" />
-      <section ref="panel" class="panel glass" :class="{ wide, full, large, tall }">
+      <div ref="scrim" class="scrim" :class="{ blur }" @click="open = false" />
+      <section ref="panel" class="panel glass" :class="{ wide, full, large: large || huge, tall, huge }">
         <header class="mb-4 flex items-center justify-between gap-4">
           <h2 :id class="min-w-0 text-xl"><slot name="title">{{ title }}</slot></h2>
           <UiButton icon variant="quiet" :aria-label="t('window.close')" @click="open = false">
@@ -91,6 +95,7 @@ watch(
           <slot name="actions" />
         </footer>
       </section>
+      <slot name="over" />
     </dialog>
   </Teleport>
 </template>
@@ -120,6 +125,12 @@ watch(
   inset: 0;
   background: var(--scrim);
 }
+.scrim.blur {
+  backdrop-filter: blur(18px);
+}
+:global([data-performance='true'] .scrim.blur) {
+  backdrop-filter: none;
+}
 .panel {
   /* The scrim already darkens what is behind. */
   --glass-dim: 1;
@@ -143,6 +154,10 @@ watch(
 .panel.large.tall {
   width: min(840px, calc(100vw - 48px));
   height: min(640px, calc(100vh - 96px));
+}
+.panel.large.huge {
+  width: min(1000px, calc(100vw - 48px));
+  height: min(720px, calc(100vh - 96px));
 }
 .panel.full {
   width: min(1400px, calc(100vw - 48px));

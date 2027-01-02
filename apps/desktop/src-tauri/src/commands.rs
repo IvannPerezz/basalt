@@ -8,19 +8,20 @@ use std::{
 use basalt_auth::{Account, DeviceLogin, Look, MicrosoftTokens};
 use basalt_content::{Category, Project, SearchPage, SearchQuery, Source, Version};
 use basalt_core::{
-    error::{AppError, IpcError},
+    error::{AppError, ErrorCode, IpcError},
     identity,
+    paths::DataDirs,
     secret::Secret,
     task::TaskId,
 };
 use basalt_launcher::{
-    Backup, Chosen, Console, ContentList, ContentRequest, CurseForgeKey, ExportChoices,
-    ExportRequest, FileEntry, GameChange, GameTexture, GameVersion, InstallPlan, InstanceEdit,
-    InstanceView, Launcher, LoaderVersionId, LogFile, LogKind, LogPlace, ManualFile, NewInstance,
-    NewLook, OtherInstances, PackPlan, PackSource, PlayTarget, PluginServer, ProjectRef,
-    RecentPlace, SavedSkin, Screenshot, Server, ServerForm, ServerGuess, ServerPlace, ServerStatus,
-    Settings, SharedLog, SkinDetails, SkinFile, StorageUse, TextFile, Update, VersionChanges,
-    Worlds, WornSkin, has_discord, total_memory_mb,
+    Backup, Chosen, Console, ContentList, ContentRequest, CurseForgeKey, DataFolder, DataMove,
+    ExportChoices, ExportRequest, FileEntry, GameChange, GameTexture, GameVersion, InstallPlan,
+    InstanceEdit, InstanceView, Launcher, LoaderVersionId, LogFile, LogKind, LogPlace, ManualFile,
+    NewInstance, NewLook, OtherInstances, PackPlan, PackSource, PlayTarget, PluginServer,
+    ProjectRef, RecentPlace, SavedSkin, Screenshot, Server, ServerForm, ServerGuess, ServerPlace,
+    ServerStatus, Settings, SharedLog, SkinDetails, SkinFile, StorageUse, TextFile, Update,
+    VersionChanges, Worlds, WornSkin, has_discord, total_memory_mb,
 };
 use basalt_loaders::{Loader, LoaderVersion};
 use basalt_minecraft::{java::JavaInstall, output::Line};
@@ -47,6 +48,9 @@ impl Core {
         self.0.as_ref().map_err(Clone::clone)
     }
 }
+
+/// The folder of a launcher whose data was never moved.
+pub struct Usual(pub DataDirs);
 
 /// The sign-in in progress. A new one replaces it.
 #[derive(Default)]
@@ -340,6 +344,88 @@ pub async fn check_java(core: State<'_, Core>, path: String) -> Result<JavaInsta
 #[tauri::command]
 pub async fn storage(core: State<'_, Core>) -> Result<StorageUse> {
     Ok(core.get()?.storage().await?)
+}
+
+#[tauri::command]
+pub async fn clear_unused(core: State<'_, Core>) -> Result<()> {
+    Ok(core.get()?.clear_unused().await?)
+}
+
+#[tauri::command]
+pub async fn data_folder(core: State<'_, Core>, usual: State<'_, Usual>) -> Result<DataFolder> {
+    Ok(core.get()?.data_folder(&usual.0).await?)
+}
+
+/// Asks for a folder and says what moving the data there means. Nothing if the user changed their
+/// mind.
+#[tauri::command]
+pub async fn plan_move(window: WebviewWindow, core: State<'_, Core>) -> Result<Option<DataMove>> {
+    let dialog = window.dialog().file().set_parent(&window);
+    let chosen = ask(|answer| dialog.pick_folder(move |path| answer(path.into_iter().collect())));
+    let Some(folder) = chosen.await?.into_iter().next() else {
+        return Ok(None);
+    };
+    Ok(Some(core.get()?.plan_move(folder).await?))
+}
+
+/// Moves the data to the folder of the last [`plan_move`] and starts the app again.
+#[tauri::command]
+pub async fn move_data(
+    app: AppHandle,
+    core: State<'_, Core>,
+    usual: State<'_, Usual>,
+) -> Result<()> {
+    core.get()?.move_data(&usual.0).await?;
+    app.request_restart();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remove_left_data(core: State<'_, Core>, usual: State<'_, Usual>) -> Result<()> {
+    Ok(core.get()?.remove_left_data(&usual.0).await?)
+}
+
+/// The folder of the data, if it is not where it should be.
+#[tauri::command]
+pub fn missing_data_folder(core: State<'_, Core>) -> Option<String> {
+    let error = core.0.as_ref().err()?;
+    (error.code == ErrorCode::NoDataFolder)
+        .then(|| error.details.as_ref().unwrap_or(&error.message).clone())
+}
+
+/// Starts the app again, to look for the folder of the data or to go back to the usual one.
+#[tauri::command]
+pub fn find_data_folder(
+    app: AppHandle,
+    core: State<'_, Core>,
+    usual: State<'_, Usual>,
+    forget: bool,
+) -> Result<()> {
+    if missing_data_folder(core).is_none() {
+        return Ok(());
+    }
+    if forget {
+        basalt_launcher::forget_location(&usual.0)?;
+    }
+    app.request_restart();
+    Ok(())
+}
+
+/// Asks where to save what helps to understand a problem. Returns false if the user changed their
+/// mind.
+#[tauri::command]
+pub async fn save_diagnosis(window: WebviewWindow, core: State<'_, Core>) -> Result<bool> {
+    let dialog = window.dialog().file().set_parent(&window);
+    let dialog = dialog
+        .add_filter("ZIP", &["zip"])
+        .set_file_name(format!("{}-diagnosis.zip", identity::NAME.to_lowercase()));
+    let chosen = ask(|answer| dialog.save_file(move |path| answer(path.into_iter().collect())));
+    let Some(path) = chosen.await?.into_iter().next() else {
+        return Ok(false);
+    };
+    let app = format!("{} {}", identity::NAME, window.package_info().version);
+    core.get()?.save_diagnosis(&app, path).await?;
+    Ok(true)
 }
 
 #[tauri::command]
@@ -812,6 +898,8 @@ pub async fn choose(window: WebviewWindow, choice: Choice) -> Result<Vec<PathBuf
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Place {
     Data,
+    /// Copies of the database.
+    Backups,
     /// A folder of an instance. An empty path is the game folder.
     Folder {
         id: String,
@@ -844,6 +932,7 @@ pub async fn open_place(
 ) -> Result<()> {
     match place {
         Place::Data => open_outside(core.get()?.data_dirs().root()),
+        Place::Backups => open_outside(core.get()?.backups_folder()?),
         Place::Instance { id } => open_outside(core.get()?.folder(&id)?),
         Place::Folder { id, path } => open_outside(core.get()?.folder_of(&id, path).await?),
         Place::Server { id } => open_outside(core.get()?.plugin_server_folder(&id)?),

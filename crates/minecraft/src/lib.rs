@@ -11,4 +11,5 @@ mod native_text;
 pub mod output;
 pub mod process;
 pub mod rules;
+pub mod stored;
 pub mod version;

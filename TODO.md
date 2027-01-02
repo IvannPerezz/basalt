@@ -31,7 +31,8 @@ The UI never shows anything listed here.
   - Changing the skin works with the real service. Changing the cape was only tested with an invented one
   - Plugins were tested with an invented folder, not with a server that is running. Those of CurseForge do not say
     which software they are for, so they are taken as Bukkit ones
-  - Shared settings were tested without the real game.
+  - Shared settings, servers, commands and hotbars were tested without the real game.
+  - German, French, Italian and Portuguese were not reviewed by native speakers
   - Discord: the real one accepts our application, but what it shows was only tested with an invented server
   - Uploading to mclo.gs was only tested with an invented service: the real one was asked for its errors and limits
   - Shortcuts of macOS and Linux were not opened, only written by the tests

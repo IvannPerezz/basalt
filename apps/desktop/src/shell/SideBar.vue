@@ -1,25 +1,34 @@
 <script setup lang="ts">
-import { Camera, Compass, House, Library, Plus, Server, Settings, Shirt } from '@lucide/vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { Camera, CircleArrowUp, Compass, House, Library, Plus, Server, Settings, Shirt } from '@lucide/vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import InstanceIcon from '../instance/InstanceIcon.vue'
 import InstanceMenu from '../instance/InstanceMenu.vue'
+import { usePresence } from '../motion'
+import { useApp } from '../stores/app'
 import { useInstances } from '../stores/instances'
 import SlideMark from '../ui/SlideMark.vue'
-import { openCreate } from './dialogs'
+import { openCreate, openSettings } from './dialogs'
 import SideLink from './SideLink.vue'
 
 const { t } = useI18n()
 const instances = useInstances()
+const app = useApp()
+
+/** A new version that the user left for later. */
+const waiting = computed(() => Boolean(app.update) && !app.announcing)
+const update = useTemplateRef('update')
+const updateShown = usePresence(waiting, update, () => ({ scale: 0.5, opacity: 0 }))
 
 /** As many as fit: the links that are always there take 457 px, and each instance 48. */
-const room = ref(5)
-const measure = () => (room.value = Math.min(5, Math.max(0, Math.floor((window.innerHeight - 457) / 48))))
-onMounted(() => {
-  measure()
-  window.addEventListener('resize', measure)
+const height = ref(window.innerHeight)
+const measure = () => (height.value = window.innerHeight)
+const room = computed(() => {
+  const free = height.value - 457 - (updateShown.value ? 48 : 0)
+  return Math.min(5, Math.max(0, Math.floor(free / 48)))
 })
+onMounted(() => window.addEventListener('resize', measure))
 onUnmounted(() => window.removeEventListener('resize', measure))
 const recent = computed(() => instances.recent.slice(0, room.value))
 </script>
@@ -45,7 +54,16 @@ const recent = computed(() => instances.recent.slice(0, room.value))
       </SideLink>
     </InstanceMenu>
     <SideLink :label="t('nav.create')" @click="openCreate"><Plus /></SideLink>
-    <SideLink class="mt-auto" :to="{ name: 'settings' }" :label="t('nav.settings')">
+    <span class="mt-auto" />
+    <div v-if="updateShown" ref="update" class="update">
+      <SideLink
+        :label="t('update.new', { version: app.update?.version ?? '' })"
+        @click="openSettings('about', $event)"
+      >
+        <CircleArrowUp />
+      </SideLink>
+    </div>
+    <SideLink :label="t('nav.settings')" @click="openSettings(undefined, $event)">
       <Settings />
     </SideLink>
   </nav>
@@ -64,6 +82,9 @@ const recent = computed(() => instances.recent.slice(0, room.value))
 .side .mark {
   border-radius: 14px;
   background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.update :deep(.link) {
+  color: var(--accent-text);
 }
 hr {
   width: 28px;

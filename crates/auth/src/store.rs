@@ -123,6 +123,17 @@ impl Store {
         })
     }
 
+    /// Copies the whole database, also while it is used. The tokens stay encrypted.
+    pub fn copy_to(&self, target: &Path) -> Result<(), AppError> {
+        let path = target
+            .to_str()
+            .ok_or_else(|| AppError::UnsafePath(target.display().to_string()))?;
+        lock(&self.db)
+            .execute("VACUUM INTO ?1", [path])
+            .map_err(database)?;
+        Ok(())
+    }
+
     pub fn list(&self) -> Result<Vec<Account>, AppError> {
         let db = lock(&self.db);
         let mut query = db

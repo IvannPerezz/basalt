@@ -19,6 +19,7 @@ import ServersPanel from '../instance/ServersPanel.vue'
 import WorldsPanel from '../instance/WorldsPanel.vue'
 import { openOptions } from '../shell/dialogs'
 import LoadGate from '../shell/LoadGate.vue'
+import { useApp } from '../stores/app'
 import { useInstances } from '../stores/instances'
 import StateMessage from '../ui/StateMessage.vue'
 import TabPanel from '../ui/TabPanel.vue'
@@ -29,6 +30,7 @@ const { id } = defineProps<{ id: string }>()
 const { t } = useI18n()
 const { ago, duration } = useFormat()
 const instances = useInstances()
+const app = useApp()
 const instance = computed(() => instances.byId(id))
 
 const TABS = ['content', 'files', 'worlds', 'servers', 'screenshots', 'logs'] as const
@@ -43,7 +45,7 @@ const facts = computed(() => {
   return [
     it.game,
     it.loader ? `${loaderNames[it.loader.kind]} ${it.loader.version}` : loaderNames.vanilla,
-    ...(it.played_seconds >= 60 ? [t('instance.time', { time: duration(it.played_seconds) })] : []),
+    ...(app.settings?.playtime !== false && it.played_seconds >= 60 ? [t('instance.time', { time: duration(it.played_seconds) })] : []),
     it.last_played ? t('instance.last', { ago: ago(it.last_played) }) : t('instance.never'),
   ]
 })

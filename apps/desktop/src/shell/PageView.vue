@@ -9,7 +9,7 @@ const route = useRoute()
 const page = useTemplateRef('page')
 
 watch(
-  () => (route.name === 'settings' || route.name === 'discover' ? route.name : route.path),
+  () => (route.name === 'discover' ? route.name : route.path),
   async () => {
     await nextTick()
     if (!page.value) return
@@ -21,12 +21,6 @@ watch(
   },
 )
 
-// Each section of the settings starts at its top.
-watch(
-  () => route.params.section,
-  () => page.value?.scrollTo(0, 0),
-  { flush: 'post' },
-)
 </script>
 
 <template>

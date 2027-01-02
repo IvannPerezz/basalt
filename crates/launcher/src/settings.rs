@@ -78,6 +78,10 @@ pub struct Settings {
     pub discord: bool,
     /// Notices of the system when something ends and the window is not in front.
     pub notices: bool,
+    /// Shows how long each instance was played.
+    pub playtime: bool,
+    /// Installs at once what only adds files. Anything else is always shown first.
+    pub quick_install: bool,
 }
 
 impl Default for Settings {
@@ -91,6 +95,8 @@ impl Default for Settings {
             share: Share::default(),
             discord: false,
             notices: true,
+            playtime: true,
+            quick_install: false,
         }
     }
 }
@@ -203,6 +209,9 @@ mod tests {
             r#"{"concurrency":4,"on_play":"dance","old":1,"game":{"memory_mb":2048}}"#,
         );
         assert_eq!(settings.concurrency, 4);
+        // What was shared stays when there is more to share.
+        let old = Settings::parse(r#"{"share":{"options":true,"resource_packs":true}}"#);
+        assert!(old.share.options && old.share.resource_packs && !old.share.servers);
         assert_eq!(settings.on_play, OnPlay::Keep);
         assert_eq!(settings.game.memory_mb, Some(2048));
         assert_eq!(Settings::parse("nonsense"), Settings::default());

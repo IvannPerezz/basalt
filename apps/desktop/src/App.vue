@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 
 import SignInDialog from './accounts/SignInDialog.vue'
 import ManualDialog from './content/ManualDialog.vue'
@@ -15,6 +14,9 @@ import GroupDialog from './instance/GroupDialog.vue'
 import ImportDialog from './instance/ImportDialog.vue'
 import OptionsDialog from './instance/OptionsDialog.vue'
 import RemoveDialog from './instance/RemoveDialog.vue'
+import MissingData from './settings/MissingData.vue'
+import SettingsDialog from './settings/SettingsDialog.vue'
+import { openSettings } from './shell/dialogs'
 import { listenToOpenings } from './shell/openings'
 import PluginDialog from './servers/PluginDialog.vue'
 import ServerDialog from './servers/ServerDialog.vue'
@@ -28,7 +30,6 @@ import ToastList from './ui/ToastList.vue'
 import { notify } from './ui/toasts'
 
 const { t } = useI18n()
-const router = useRouter()
 
 async function begin(): Promise<void> {
   const app = useApp()
@@ -36,10 +37,13 @@ async function begin(): Promise<void> {
   // For screen readers. The window has its own title.
   document.title = app.info?.name ?? ''
   if (!(await app.lookQuietly())) return
-  notify('info', t('update.new', { version: app.update?.version ?? '' }), {
-    label: t('update.see'),
-    run: () => void router.push({ name: 'settings', params: { section: 'about' } }),
-  })
+  app.announcing = true
+  notify(
+    'info',
+    t('update.new', { version: app.update?.version ?? '' }),
+    { label: t('update.see'), run: () => openSettings('about') },
+    () => (app.announcing = false),
+  )
 }
 onMounted(() => {
   void useInstances().start()
@@ -58,6 +62,7 @@ onMounted(() => {
       <SideBar />
       <PageView />
     </div>
+    <SettingsDialog />
     <CreateDialog />
     <ImportDialog />
     <OptionsDialog />
@@ -71,6 +76,7 @@ onMounted(() => {
     <ExportDialog />
     <ManualDialog />
     <SignInDialog />
+    <MissingData />
     <ToastList />
   </template>
 </template>
